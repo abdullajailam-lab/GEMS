@@ -9988,6 +9988,46 @@ function indIcpApply() {
   ACT.mtF = d => { S.mtF = d.v; render(); };
 })();
 
+/* ==================== More page: clean grouped list (profile card, Teaching / Students / School / Settings) ==================== */
+(function () {
+  const css = `.mo-pr{background:#0B1B4D;color:#fff;border-radius:22px;padding:16px;display:flex;align-items:center;gap:14px;position:relative;overflow:hidden}
+.mo-pr:before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,#2747A8 0%,transparent 55%)}.mo-pr>*{position:relative}
+.mo-av{width:50px;height:50px;border-radius:15px;background:rgba(255,255,255,.14);display:grid;place-items:center;font-weight:800;font-size:16px;flex:none}
+.mo-pr .t{flex:1;min-width:0}.mo-pr b{font-size:17px;display:block}.mo-pr span{font-size:12.5px;opacity:.75}
+.mo-sy{font-size:11.5px;font-weight:600;background:rgba(255,255,255,.12);padding:6px 10px;border-radius:9px;display:flex;align-items:center;gap:6px;flex:none}.mo-sy i{width:7px;height:7px;border-radius:50%;background:#4ADE80;display:block}.mo-sy i.off{background:#94A3B8}
+.mo-sec{font-size:12px;font-weight:700;color:#64748B;margin:22px 6px 8px;letter-spacing:.6px;text-transform:uppercase}
+.mo-card{background:#fff;border:1px solid #EBEEF3;border-radius:20px}
+.mo-r{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid #F1F3F7;cursor:pointer}.mo-r:first-child{border:0}
+.mo-ic{width:34px;height:34px;border-radius:10px;background:#1E3A8A;color:#fff;display:grid;place-items:center;flex:none}
+.mo-ic svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mo-r b{flex:1;font-size:14.5px;font-weight:600;color:#0F172A}.mo-ch{color:#CBD5E1;font-size:20px}
+.mo-ok{font-size:11px;font-weight:700;padding:3px 8px;border-radius:7px;background:#DCFCE7;color:#15803D}.mo-ok.off{background:#F1F5F9;color:#64748B}
+.mo-out{display:block;margin:20px auto 6px;border:0;background:none;color:#B91C1C;font-weight:600;font-size:14px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const I = { plan: '<path d="M4 5h7v15H4zM13 5h7v15h-7z"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', book: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>', bars: '<path d="M5 20V10M12 20V4M19 20v-7"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 010 7"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', meet: '<path d="M8 3h8v3H8z"/><path d="M6 5H5v16h14V5h-1"/><path d="M9 12h6M9 16h4"/>', doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', cloud: '<path d="M7 18a4 4 0 01-.5-8A6 6 0 0118 9a4.5 4.5 0 01-1 9z"/>' };
+  const row = (i, l, a, v, right) => `<div class="mo-r" data-a="${a}" data-v="${v}"><div class="mo-ic"><svg viewBox="0 0 24 24">${I[i]}</svg></div><b>${l}</b>${right || '<span class="mo-ch">›</span>'}</div>`;
+  const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading files', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators']]],
+    ['Students', [['up', 'Import students', 'stack', 'import'], ['bars', 'Import levels', 'stack', 'levelsFile'], ['users', 'Profile report', 'stack', 'profileReport']]],
+    ['School', [['cal', 'Academic calendar', 'stack', 'calendar'], ['meet', 'Meetings', 'tab', 'meetings'], ['doc', 'Key documents', 'stack', 'docs'], ['dl', 'Reports and export', 'stack', 'reports']]]];
+  vMore = function () {
+    const me = tchOf(DB.me), name = me ? String(me.name).trim().replace(/\s+/g, ' ') : 'GEMS';
+    const ini = name.split(' ').slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+    let on = false; try { on = !!(sbSession() && sbActive()); } catch (e) { on = false; }
+    const n = me ? teacherStudents(me.id).length : 0;
+    return `<div class="at-hd" style="margin:4px 4px 14px"><div><h1 style="font-size:28px;letter-spacing:-.7px;margin:0">More</h1></div></div>
+    <div class="mo-pr"><div class="mo-av">${esc(ini)}</div><div class="t"><b>${esc(name)}</b><span>${esc(me && me.role ? me.role : 'Teacher')}${n ? ' · ' + n + ' students' : ''}</span></div><div class="mo-sy"><i class="${on ? '' : 'off'}"></i>${on ? 'Synced' : 'This device'}</div></div>
+    ${G.map(([t, xs]) => `<div class="mo-sec">${t}</div><div class="mo-card">${xs.map(x => row(...x)).join('')}</div>`).join('')}
+    <div class="mo-sec">Settings</div><div class="mo-card">${row('gear', 'Settings', 'stack', 'settings')}${row('cloud', 'Cloud', 'stack', 'cloud', `<span class="mo-ok ${on ? '' : 'off'}">${on ? 'Connected' : 'Not connected'}</span>`)}</div>
+    ${on ? '<button class="mo-out" data-a="sbSignOut">Sign out</button>' : ''}`;
+  };
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const h = prevRoute();
+    if (cur() || S.tab !== 'more' || !h.includes('class="mo-pr"')) return h;
+    return h.slice(h.indexOf('<div class="at-hd"'));   // drop the old 'Meetings and minutes' card; Meetings is in the list
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
