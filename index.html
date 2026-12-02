@@ -9708,7 +9708,8 @@ function indIcpApply() {
 .hm-av.ok{background:#F1F5F9;color:#64748B}.hm-av svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hm-bt{font-size:12.5px;font-weight:600;color:#fff;background:#1E3A8A;padding:7px 12px;border-radius:10px;border:0;flex:none}
 .hm-dt{width:42px;flex:none;text-align:center}.hm-dt b{display:block;font-size:18px;letter-spacing:-.4px;line-height:1.1;color:#0F172A}.hm-dt span{display:block;font-size:10px;font-weight:700;color:#94A3B8;letter-spacing:.6px}
-.hm-none{padding:16px 14px;font-size:13px;color:#64748B}`;
+.hm-none{padding:16px 14px;font-size:13px;color:#64748B}
+.hm-tg{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:11px;background:#E8EDF7;color:#1E3A8A;font-size:13.5px;font-weight:700}.hm-tg svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const SV = { check: '<path d="M5 12l5 5L20 7"/>', grid: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>' };
   const sv = k => `<svg viewBox="0 0 24 24">${SV[k]}</svg>`;
@@ -9734,7 +9735,7 @@ function indIcpApply() {
       const not = T.filter(x => !done.includes(x));
       const rows = not.map(x => { const n = teacherStudents(x.id); const g = [...new Set(n.map(s => clsName(s.cls)).filter(Boolean))].join(', '); return `<div class="hm-it"><div class="hm-av">${esc(ini(x.name))}</div><div class="t"><b>${esc(x.name)}</b><span>${g ? esc(g) + ' · ' : ''}${n.length} student${n.length === 1 ? "" : "s"}</span></div><button class="hm-bt" data-a="hmRemind" data-v="${x.id}">Remind</button></div>`; }).join('')
         + (done.length ? `<div class="hm-it"><div class="hm-av ok">${sv('check')}</div><div class="t"><b>${esc(done.map(x => x.name).join(', '))}</b><span>Marked today</span></div></div>` : '');
-      attHtml = `<div class="hm-sec"><b>Attendance not marked</b><span>${not.length} of ${T.length} teachers</span></div><div class="hm-card">${not.length || done.length ? rows : '<div class="hm-none">No teachers with students yet.</div>'}${T.length && !not.length ? '' : ''}</div>`;
+      attHtml = `<div class="hm-sec"><b>Attendance not marked</b><span>${not.length} of ${T.length} teachers</span></div><div class="hm-card">${not.length || done.length ? rows : '<div class="hm-none">No teachers with students yet.</div>'}${not.length ? `<div class="hm-it"><button class="hm-tg" data-a="hmTelegram"><svg viewBox="0 0 24 24"><path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l12-9"/></svg>Send to Telegram group</button></div>` : ''}</div>`;
     }
     const ev = allEvents().filter(e => (e.e || e.s) >= t && e.k !== 'tr').sort((a, b) => a.s.localeCompare(b.s)).slice(0, 3);
     const when = e => { if (e.s <= t) return e.e && e.e !== t ? 'Until ' + fmtShort(e.e) : 'Today'; const d = dayDiff(t, e.s); return d === 1 ? 'Tomorrow' : 'In ' + d + ' days'; };
@@ -9749,6 +9750,15 @@ function indIcpApply() {
     ${attHtml}
     <div class="hm-sec"><b>Coming up</b><button data-a="stack" data-v="calendar">Calendar</button></div><div class="hm-card">${evHtml}</div>`;
   };
+  ACT.hmTelegram = () => {
+    const t = today(), T = DB.teachers.filter(x => teacherStudents(x.id).length);
+    const not = T.filter(x => !Object.keys(DB.att[t + '|T:' + x.id] || {}).length);
+    if (!not.length) { toast('All teachers have marked'); return; }
+    const day = dOf(t).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' });
+    const msg = `Attendance not marked yet (${day}):\n` + not.map(x => '• ' + x.name).join('\n') + '\n\nPlease mark today\'s attendance in GEMS. Thank you.';
+    const url = location.protocol.startsWith('http') ? location.origin : 'https://gems.vercel.app';
+    window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(msg), '_blank');
+  };
   ACT.hmRemind = d => {
     const x = tchOf(d.v); if (!x) return;
     const msg = `Assalaamu alaikum ${x.name}, please mark today's attendance in GEMS. Thank you.`;
@@ -9762,6 +9772,80 @@ function indIcpApply() {
     const home = S.tab === 'home' && !cur();
     document.body.classList.toggle('hm', home);
     const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = home ? '#F5F6FA' : '#0A2F72';
+  };
+})();
+
+/* ==================== Attendance page: modern layout (teacher circles, week strip, summary card, one-line student rows) ==================== */
+(function () {
+  const css = `.at-hd{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 4px 14px}.at-hd small{font-size:12.5px;color:#64748B;font-weight:500}.at-hd h1{font-size:28px;letter-spacing:-.7px;margin:2px 0 0}
+.at-rep{height:38px;padding:0 12px;border-radius:12px;background:#fff;border:1px solid #E7EAF0;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#1E3A8A}
+.at-ic{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.at-tch{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 4px;scrollbar-width:none}.at-tch::-webkit-scrollbar{display:none}
+.at-t{width:62px;flex:none;text-align:center;border:0;background:none;padding:0}.at-t .c{width:54px;height:54px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font-weight:700;font-size:14px;background:#E8EDF7;color:#1E3A8A;position:relative}
+.at-t.on .c{background:#1E3A8A;color:#fff;box-shadow:0 0 0 3px #F5F6FA,0 0 0 5px #1E3A8A}
+.at-t .c em{position:absolute;right:-2px;bottom:-2px;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #F5F6FA;display:grid;place-items:center}
+.at-t .c em svg{width:11px;height:11px;stroke-width:3;stroke:#1E3A8A;fill:none;stroke-linecap:round;stroke-linejoin:round}.at-t .c em.no{background:#F59E0B}
+.at-t small{display:block;margin-top:7px;font-size:11.5px;font-weight:600;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.at-t span{display:block;font-size:10.5px;color:#94A3B8;font-weight:600}
+.at-wk{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #EBEEF3;border-radius:18px;padding:8px 6px;margin-top:14px}
+.at-ar{width:26px;height:44px;border:0;background:none;color:#94A3B8;font-size:20px;flex:none;padding:0}
+.at-days{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.at-d{text-align:center;padding:7px 0;border-radius:12px;border:0;background:none;color:#0F172A}.at-d span{display:block;font-size:11px;color:#94A3B8;font-weight:600}.at-d b{font-size:16px}.at-d i{display:block;width:5px;height:5px;border-radius:50%;margin:4px auto 0;background:transparent}.at-d i.y{background:#1E3A8A}
+.at-d.on{background:#1E3A8A;color:#fff}.at-d.on span{color:#C7D2FE}.at-d.on i.y{background:#fff}.at-d.off{opacity:.45}
+.at-sum{margin-top:14px;background:#0B1B4D;color:#fff;border-radius:22px;padding:16px;position:relative;overflow:hidden}
+.at-sum:before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,#2747A8 0%,transparent 55%)}.at-sum>*{position:relative}
+.at-sr{display:flex;justify-content:space-between;align-items:center;gap:10px}.at-sr small{font-size:12px;opacity:.75}.at-sr b{display:block;font-size:22px;letter-spacing:-.4px}
+.at-all{font-size:13px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;border:0;padding:8px 12px;border-radius:10px;flex:none}
+.at-bar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.14);margin:12px 0 10px;gap:2px}.at-bar i{display:block}
+.at-lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px}.at-lg span{display:flex;align-items:center;gap:6px;opacity:.85}.at-lg i{width:8px;height:8px;border-radius:3px;display:block}
+.at-card{margin-top:14px;background:#fff;border-radius:20px;border:1px solid #EBEEF3}
+.at-r{display:flex;align-items:center;gap:10px;padding:11px 12px;border-top:1px solid #F1F3F7}.at-r:first-child{border:0}
+.at-av{width:40px;height:40px;border-radius:13px;background:#E8EDF7;color:#1E3A8A;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.at-n{flex:1;min-width:0}.at-n b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0F172A}.at-n span{font-size:11.5px;color:#64748B}
+.at-sg{display:flex;background:#F3F5F9;border-radius:11px;padding:3px;gap:2px;flex:none}
+.at-sg button{width:30px;height:30px;border-radius:9px;border:0;background:none;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:#94A3B8;padding:0}
+.at-sg .P{background:#1E3A8A;color:#fff}.at-sg .A{background:#DC2626;color:#fff}.at-sg .L{background:#fff;color:#B45309;box-shadow:0 1px 2px rgba(0,0,0,.08)}.at-sg .M{background:#fff;color:#1E3A8A;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.at-save{display:flex;gap:10px;margin-top:16px}.at-save button{flex:1;height:50px;border-radius:15px;font-weight:700;font-size:15px;border:0}
+.at-save .g{flex:.8;background:#fff;border:1px solid #E2E8F0;color:#1E3A8A}.at-save .p{background:#1E3A8A;color:#fff}
+.at-clr{display:block;margin:12px auto 0;border:0;background:none;color:#64748B;font-size:12.5px;font-weight:600}
+.at-empty{padding:22px 14px;text-align:center;color:#64748B;font-size:13.5px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const tick = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>';
+
+  vAttendTeacher = function () {
+    if (!S.attT || !DB.teachers.some(t => t.id === S.attT)) S.attT = DB.teachers[0] ? DB.teachers[0].id : '';
+    const tid = S.attT || '', list = teacherStudents(tid);
+    const rec = DB.att[S.date + '|T:' + tid] || {};
+    const c = { P: 0, L: 0, A: 0, M: 0 }; list.forEach(s => { if (c[rec[s.id]] != null) c[rec[s.id]]++; });
+    const marked = c.P + c.L + c.A + c.M, me = tchOf(tid);
+    const tch = DB.teachers.map(t => {
+      const l = teacherStudents(t.id), r = DB.att[S.date + '|T:' + t.id] || {}, m = l.filter(s => r[s.id]).length;
+      const done = l.length && m >= l.length;
+      return `<button class="at-t ${t.id === tid ? 'on' : ''}" data-a="pickTch" data-v="${t.id}"><div class="c">${esc(ini(t.name))}${l.length ? (done ? `<em>${tick}</em>` : '<em class="no"></em>') : ''}</div><small>${esc(String(t.name).trim().split(/\s+/)[0])}</small><span>${m}/${l.length}</span></button>`;
+    }).join('');
+    const d0 = dOf(S.date), sun = new Date(d0); sun.setDate(d0.getDate() - d0.getDay());
+    const days = [0, 1, 2, 3, 4].map(i => { const x = new Date(sun); x.setDate(sun.getDate() + i); const ds = ld(x); const has = Object.keys(DB.att[ds + '|T:' + tid] || {}).length;
+      return `<button class="at-d ${ds === S.date ? 'on' : ''} ${offDay(ds) ? 'off' : ''}" data-a="atDay" data-v="${ds}"><span>${x.toLocaleDateString('en', { weekday: 'short' })}</span><b>${x.getDate()}</b><i class="${has ? 'y' : ''}"></i></button>`; }).join('');
+    const w = v => list.length ? (v / list.length * 100).toFixed(1) : 0;
+    const rows = list.length ? list.map(s => `<div class="at-r"><div class="at-av">${esc(ini(s.name))}</div><div class="at-n"><b>${esc(s.name)}</b><span>${clsName(s.cls) ? esc(clsName(s.cls)) + ' · ' : ''}${rateOf(s.id)}</span></div><div class="at-sg">${['P', 'L', 'A', 'M'].map(v => `<button class="${rec[s.id] === v ? v : ''}" data-a="mark" data-id="${s.id}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('') : '<div class="at-empty">No students under this teacher yet.</div>';
+    return `<div class="at-hd"><div><small>${esc(fmtD(S.date, { weekday: 'long', day: 'numeric', month: 'long' }))}</small><h1>Attendance</h1></div><button class="at-rep" data-a="attPdf"><svg class="at-ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg>Report</button></div>
+    ${DB.teachers.length ? `<div class="at-tch">${tch}</div>` : '<div class="at-empty">Add teachers first.</div>'}
+    <div class="at-wk"><button class="at-ar" data-a="dayStep" data-v="-7" aria-label="Previous week">‹</button><div class="at-days">${days}</div><button class="at-ar" data-a="dayStep" data-v="7" aria-label="Next week">›</button></div>
+    ${S.date !== today() ? '<div style="text-align:center;margin-top:8px"><button class="lnk" data-a="dayToday">Go to today</button></div>' : ''}
+    <div class="at-sum"><div class="at-sr"><div><small>${esc(me ? String(me.name).trim() : '')} · ${list.length} student${list.length === 1 ? '' : 's'}</small><b>${marked} of ${list.length} marked</b></div><button class="at-all" data-a="markAll" ${list.length ? '' : 'disabled'}>All present</button></div>
+      <div class="at-bar"><i style="width:${w(c.P)}%;background:#fff"></i><i style="width:${w(c.L)}%;background:#FBBF24"></i><i style="width:${w(c.A)}%;background:#F87171"></i><i style="width:${w(c.M)}%;background:#93C5FD"></i></div>
+      <div class="at-lg"><span><i style="background:#fff"></i>Present ${c.P}</span><span><i style="background:#FBBF24"></i>Late ${c.L}</span><span><i style="background:#F87171"></i>Absent ${c.A}</span><span><i style="background:#93C5FD"></i>Mainstream ${c.M}</span></div></div>
+    <div class="at-card">${rows}</div>
+    <div class="at-save"><button class="g" data-a="atRest" ${list.length && marked < list.length ? '' : 'disabled'}>Mark rest P</button><button class="p" data-a="attSave">Save · ${marked} of ${list.length}</button></div>
+    ${marked ? '<button class="at-clr" data-a="attClear">Clear marks for this day</button>' : ''}`;
+  };
+  vAttend = vAttendTeacher;
+  ACT.atDay = d => { S.date = d.v; render(); };
+  ACT.atRest = () => {
+    const w = offDayWhy(S.date); if (w) return toast('Attendance is closed on ' + fmtShort(S.date) + ' (' + w + ').');
+    const k = S.date + '|T:' + S.attT; DB.att[k] = DB.att[k] || {};
+    let n = 0; teacherStudents(S.attT).forEach(s => { if (!DB.att[k][s.id]) { DB.att[k][s.id] = 'P'; n++; } });
+    save(); toast(n + ' marked present'); render();
   };
 })();
 
