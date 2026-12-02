@@ -9849,6 +9849,70 @@ function indIcpApply() {
   };
 })();
 
+/* ==================== Budget page: modern navy layout (balance card, category list, recent entries) ==================== */
+(function () {
+  const css = `.bd-hd{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 4px 14px;gap:8px}.bd-hd small{font-size:12.5px;color:#64748B;font-weight:500}.bd-hd h1{font-size:28px;letter-spacing:-.7px;margin:2px 0 0}
+.bd-yr{display:flex;align-items:center;background:#fff;border:1px solid #E7EAF0;border-radius:12px;height:38px}.bd-yr button{border:0;background:none;padding:0 10px;color:#94A3B8;font-size:18px;height:38px}.bd-yr b{font-size:14px}
+.bd-ib{width:38px;height:38px;border-radius:12px;background:#fff;border:1px solid #E7EAF0;display:grid;place-items:center;color:#1E3A8A;padding:0}
+.bd-sv{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bd-hero{background:#0B1B4D;color:#fff;border-radius:24px;padding:18px;position:relative;overflow:hidden}
+.bd-hero:before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,#2747A8 0%,transparent 55%)}.bd-hero>*{position:relative}
+.bd-k{font-size:12px;opacity:.75;font-weight:500}.bd-big{font-size:36px;font-weight:800;letter-spacing:-1px;margin-top:2px;font-variant-numeric:tabular-nums}.bd-big small{font-size:15px;font-weight:600;opacity:.7;margin-right:4px;letter-spacing:0}
+.bd-pg{height:8px;border-radius:5px;background:rgba(255,255,255,.14);margin:14px 0 8px;overflow:hidden}.bd-pg i{display:block;height:100%;background:#fff;border-radius:5px}.bd-pg i.over{background:#F87171}
+.bd-pl{display:flex;justify-content:space-between;font-size:12px;opacity:.75}
+.bd-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.bd-tiles div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px}
+.bd-tiles span{font-size:11px;opacity:.7;display:block}.bd-tiles b{font-size:16px;font-variant-numeric:tabular-nums}
+.bd-set{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,.08);border-radius:14px;padding:10px 12px;font-size:12.5px}
+.bd-set button{border:0;background:#fff;color:#0B1B4D;font-weight:700;font-size:12.5px;padding:7px 12px;border-radius:10px;flex:none}
+.bd-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.bd-act button{height:50px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:14.5px;border:0}
+.bd-act .p{background:#1E3A8A;color:#fff}.bd-act .g{background:#fff;border:1px solid #E2E8F0;color:#1E3A8A}
+.bd-sec{display:flex;justify-content:space-between;align-items:baseline;margin:24px 4px 10px}.bd-sec b{font-size:16px;letter-spacing:-.2px;color:#0F172A}.bd-sec button{border:0;background:none;font-size:13px;color:#1E3A8A;font-weight:600;padding:0}
+.bd-card{background:#fff;border-radius:20px;border:1px solid #EBEEF3}
+.bd-ct{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid #F1F3F7}.bd-ct:first-child{border:0}
+.bd-ci{width:38px;height:38px;border-radius:12px;background:#F1F5F9;display:grid;place-items:center;color:#1E3A8A;flex:none;font-weight:700;font-size:13px}
+.bd-cn{flex:1;min-width:0}.bd-cn b{font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px;color:#0F172A}.bd-cn b span{font-weight:700;white-space:nowrap}
+.bd-cb{height:6px;border-radius:4px;background:#F1F5F9;margin-top:7px;overflow:hidden}.bd-cb i{display:block;height:100%;background:#1E3A8A;border-radius:4px}
+.bd-cn small{font-size:11.5px;color:#94A3B8;font-weight:600}
+.bd-en{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid #F1F3F7;cursor:pointer}.bd-en:first-child{border:0}
+.bd-en .t{flex:1;min-width:0}.bd-en .t b{display:block;font-size:14px;font-weight:600;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bd-en .t span{font-size:12px;color:#64748B}
+.bd-am{font-weight:700;font-size:14px;color:#0F172A;white-space:nowrap}.bd-am.in{color:#1E3A8A}
+.bd-ei{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:#F1F5F9;color:#475569}.bd-ei.in{background:#E8EDF7;color:#1E3A8A}
+.bd-mon{font-size:12px;font-weight:700;color:#64748B;margin:16px 6px 8px;text-transform:uppercase;letter-spacing:.5px}
+.bd-empty{padding:18px 14px;text-align:center;color:#64748B;font-size:13.5px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const n = v => mvr(v).replace('MVR ', '');
+  const arrow = k => `<svg class="bd-sv" viewBox="0 0 24 24">${k === 'in' ? '<path d="M12 19V5M5 12l7-7 7 7"/>' : '<path d="M12 5v14M19 12l-7 7-7-7"/>'}</svg>`;
+  const entry = i => `<div class="bd-en" data-a="stack" data-v="bgItem:${i.id}"><div class="bd-ei ${i.kind}">${arrow(i.kind)}</div><div class="t"><b>${esc(i.note || i.cat || (i.kind === 'in' ? 'Income' : 'Expense'))}</b><span>${esc(i.kind === 'in' ? (i.cat || 'Income') : (i.cat || 'Other'))} · ${esc(fmtD(i.date, { day: 'numeric', month: 'short' }))}</span></div><div class="bd-am ${i.kind}">${i.kind === 'in' ? '+' : '−'} ${esc(n(i.amount))}</div></div>`;
+
+  vBudget = function () {
+    const y = bgYear(), s = bgStats(y);
+    const base = s.avail || 0, pct = base ? Math.round(s.spent / base * 100) : (s.spent ? 100 : 0);
+    const over = s.spent > base && s.spent > 0;
+    const cats = {}; s.items.filter(i => i.kind === 'out').forEach(i => { cats[i.cat || 'Other'] = (cats[i.cat || 'Other'] || 0) + (Number(i.amount) || 0); });
+    const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+    const items = s.items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    let list;
+    if (S.bgAll) {
+      const f = S.bgF || 'all', shown = items.filter(i => f === 'all' || i.kind === f), by = {};
+      shown.forEach(i => { const k = (i.date || '').slice(0, 7); (by[k] = by[k] || []).push(i); });
+      list = seg([['all', 'All'], ['out', 'Expenses'], ['in', 'Income']], f, 'bgF') + (Object.keys(by).sort().reverse().map(k => `<div class="bd-mon">${esc(dOf(k + '-01').toLocaleDateString('en', { month: 'long', year: 'numeric' }))}</div><div class="bd-card">${by[k].map(entry).join('')}</div>`).join('') || '<div class="bd-empty">Nothing here yet.</div>');
+    } else list = `<div class="bd-card">${items.slice(0, 3).map(entry).join('') || `<div class="bd-empty">No entries for ${esc(y)} yet.</div>`}</div>`;
+    const planEdit = S.bgPlanEdit ? `<div class="bd-card" style="margin-top:12px;padding:14px"><label class="f" style="margin-top:0">Budget for ${esc(y)} (MVR)<input id="f_bgplan" type="number" inputmode="decimal" min="0" step="0.01" value="${s.plan || ''}" placeholder="e.g. 50000"></label><div class="row" style="margin-top:10px"><button class="btn sm" data-a="bgPlanSave">Save budget</button><button class="lnk" data-a="bgPlanEdit">Cancel</button></div></div>` : '';
+    return `<div class="bd-hd"><div><small>Milandhoo School</small><h1>GEMS Budget</h1></div><div style="display:flex;gap:8px"><div class="bd-yr"><button data-a="bgYear" data-v="-1" aria-label="Previous year">‹</button><b>${esc(y)}</b><button data-a="bgYear" data-v="1" aria-label="Next year">›</button></div><button class="bd-ib" data-a="bgPdf" aria-label="Budget PDF"><svg class="bd-sv" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg></button></div></div>
+    <div class="bd-hero"><div class="bd-k">Balance left · ${esc(y)}</div><div class="bd-big"><small>MVR</small>${esc(n(s.left))}</div>
+      <div class="bd-pg"><i class="${over ? 'over' : ''}" style="width:${Math.min(100, pct)}%"></i></div>
+      <div class="bd-pl"><span>${pct}% of ${s.plan ? 'budget and income' : 'income'} spent${over ? ' · over' : ''}</span><span>MVR ${esc(n(base))} in</span></div>
+      <div class="bd-tiles"><div><span>Income</span><b>${esc(n(s.income))}</b></div><div><span>Spent</span><b>${esc(n(s.spent))}</b></div><div><span>Budget</span><b>${s.plan ? esc(n(s.plan)) : '—'}</b></div></div>
+      <div class="bd-set"><span>${s.plan ? 'Yearly budget: MVR ' + esc(n(s.plan)) : 'No yearly budget set yet'}</span><button data-a="bgPlanEdit">${s.plan ? 'Edit budget' : 'Set budget'}</button></div></div>
+    ${planEdit}
+    <div class="bd-act"><button class="p" data-a="stack" data-v="bgNew:out"><svg class="bd-sv" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>Add expense</button><button class="g" data-a="stack" data-v="bgNew:in"><svg class="bd-sv" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add income</button></div>
+    ${catList.length ? `<div class="bd-sec"><b>By category</b></div><div class="bd-card">${catList.map(([c, v]) => { const p = s.spent ? Math.round(v / s.spent * 100) : 0; return `<div class="bd-ct"><div class="bd-ci">${esc(c.trim().slice(0, 1).toUpperCase())}</div><div class="bd-cn"><b>${esc(c)}<span>${esc(mvr(v))}</span></b><div class="bd-cb"><i style="width:${Math.max(3, p)}%"></i></div><small>${p}% of spending</small></div></div>`; }).join('')}</div>` : ''}
+    <div class="bd-sec"><b>${S.bgAll ? 'All entries' : 'Recent entries'}</b>${items.length > 3 || S.bgAll ? `<button data-a="bgAll">${S.bgAll ? 'Show less' : 'See all'}</button>` : ''}</div>
+    ${list}`;
+  };
+  ACT.bgAll = () => { S.bgAll = !S.bgAll; render(); };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
