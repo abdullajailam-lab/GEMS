@@ -10042,7 +10042,7 @@ async function rdPull() {
   if (!Array.isArray(rows)) return false;
   const X = rdx(); let any = false;
   rows.forEach(row => { const d = row && row.data; if (!d || !d.id) return;
-    const bag = d.id.startsWith('lvl|') ? X.lvl : X.recs, key = d.id.startsWith('lvl|') ? d.sid : d.id, old = bag[key];
+    const kn = d.id.startsWith('know|'), lv = d.id.startsWith('lvl|'); if (kn) X.know = X.know || {}; const bag = kn ? X.know : lv ? X.lvl : X.recs, key = kn || lv ? d.sid : d.id, old = bag[key];
     if (!old || (d.updatedAt || '') > (old.updatedAt || '')) { bag[key] = d; any = true; } });
   if (any) save();
   return any;
@@ -10103,7 +10103,7 @@ async function rdPull() {
     const lastR = mine.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
     let run = 0; atLv.slice().sort((a, b) => b.date.localeCompare(a.date)).some(r => { if (r.v === 'C') { run++; return false; } return true; });
     const need = 5;
-    const sug = lv >= 6 && run >= need ? 'Reads alone at the top level. Well done!' : run >= need ? `Read alone ${run} school days in a row. Ready for Level ${lv + 1}.` : `Read alone ${need} school days in a row → ready for Level ${lv + 1 > 6 ? 6 : lv + 1}. Now: ${run} of ${need}.`;
+    const sug = lv >= 5 && run >= need ? 'Reads alone at the top level. Well done!' : run >= need ? `Read alone ${run} school days in a row. Ready for Level ${lv + 1}.` : `Read alone ${need} school days in a row → ready for Level ${lv + 1 > 5 ? 5 : lv + 1}. Now: ${run} of ${need}.`;
     // calendar: last 4 weeks Sun-Thu ending this week
     const now = dOf(day()), sun = new Date(now); sun.setDate(now.getDate() - now.getDay() - 21);
     let cells = '';
@@ -10112,14 +10112,14 @@ async function rdPull() {
     const word = lastR ? { C: 'Reads alone', H: 'Reads with help', N: 'Not reading yet' }[lastR.v] : 'Not checked yet';
     return `<div class="at-hd"><div><small>${esc(s.name)} · ${L === 'dv' ? 'Dhivehi' : 'English'}</small><h1>Reading</h1></div></div>
     ${seg([['en', 'English'], ['dv', 'Dhivehi']], L, 'rdL')}
-    <div class="at-sum" style="margin-top:12px"><small style="font-size:12px;opacity:.75">Level ${lv} of 6</small><b style="display:block;font-size:24px;letter-spacing:-.4px;margin-top:2px">${esc(word)}</b>
-      <div class="at-bar" style="margin:10px 0 0">${[1, 2, 3, 4, 5, 6].map(n => `<i style="flex:1;background:${n < lv ? '#fff' : n === lv ? '#FBBF24' : 'transparent'}"></i>`).join('')}</div>
+    <div class="at-sum" style="margin-top:12px"><small style="font-size:12px;opacity:.75">Level ${lv} of 5 · ${RD_LV_NAME[lv] || ''}</small><b style="display:block;font-size:24px;letter-spacing:-.4px;margin-top:2px">${esc(word)}</b>
+      <div class="at-bar" style="margin:10px 0 0">${[1, 2, 3, 4, 5].map(n => `<i style="flex:1;background:${n < lv ? '#fff' : n === lv ? '#FBBF24' : 'transparent'}"></i>`).join('')}</div>
       <div class="bd-tiles" style="margin-top:12px"><div><span>Can read</span><b>${c.C} days</b></div><div><span>Help</span><b>${c.H} days</b></div><div><span>Not yet</span><b>${c.N} days</b></div></div></div>
     <div class="rd-sug">${esc(sug)}</div>
     <div class="mo-sec">Last 4 weeks</div>
     <div class="at-card" style="margin-top:0"><div class="rd-cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].map(d => `<div class="h">${d}</div>`).join('')}${cells}</div>
       <div class="rd-lg"><span><i style="background:#1E3A8A"></i>Can read</span><span><i style="background:#F59E0B"></i>Help</span><span><i style="background:#DC2626"></i>Not yet</span><span><i style="background:#E2E8F0"></i>Not checked</span></div></div>
-    <div class="rd-lvbtn"><button data-a="rdLv" data-id="${sid}" data-v="-1" ${lv <= 1 ? 'disabled' : ''}>Level ${Math.max(1, lv - 1)} ‹ Down</button><button class="p" data-a="rdLv" data-id="${sid}" data-v="1" ${lv >= 6 ? 'disabled' : ''}>Up › Level ${Math.min(6, lv + 1)}</button></div>`;
+    <div class="rd-lvbtn"><button data-a="rdLv" data-id="${sid}" data-v="-1" ${lv <= 1 ? 'disabled' : ''}>Level ${Math.max(1, lv - 1)} ‹ Down</button><button class="p" data-a="rdLv" data-id="${sid}" data-v="1" ${lv >= 5 ? 'disabled' : ''}>Up › Level ${Math.min(5, lv + 1)}</button></div>`;
   }
 
   const setRec = (D, L, sid, v) => { const id = D + '|' + L + '|' + sid; const r = { id, date: D, lang: L, sid, v, lvl: rdLevel(sid, L), by: DB.me || '', updatedAt: new Date().toISOString() }; rdx().recs[id] = r; return r; };
@@ -10133,7 +10133,7 @@ async function rdPull() {
       teacherStudents(S.attT).forEach(s => { if (rdGet(D, L, s.id)) return; const p = lastOf(s.id, L, D); if (p) rows.push(setRec(D, L, s.id, p.v)); });
       save(); rdPush(rows); toast(rows.length ? rows.length + ' copied from the last day' : 'Nothing to copy'); render(); },
     rdSave: () => { const L = lang(), D = day(); const rows = teacherStudents(S.attT).map(s => rdx().recs[D + '|' + L + '|' + s.id]).filter(Boolean); save(); rdPush(rows); toast(typeof sbActive === 'function' && sbActive() ? 'Reading saved to the cloud' : 'Reading saved on this device'); },
-    rdLv: d => { const L = lang(), X = rdx().lvl, o = X[d.id] || { id: 'lvl|' + d.id, sid: d.id, en: 1, dv: 1 }; o[L] = Math.max(1, Math.min(6, (o[L] || 1) + Number(d.v))); o.updatedAt = new Date().toISOString(); X[d.id] = o; save(); rdPush([o]); toast('Now Level ' + o[L]); render(); }
+    rdLv: d => { const L = lang(), X = rdx().lvl, o = X[d.id] || { id: 'lvl|' + d.id, sid: d.id, en: 1, dv: 1 }; o[L] = Math.max(1, Math.min(5, (o[L] || 1) + Number(d.v))); o.updatedAt = new Date().toISOString(); X[d.id] = o; save(); rdPush([o]); toast('Now Level ' + o[L]); render(); }
   });
   const prevRoute = routeMain;
   routeMain = function () {
@@ -10217,6 +10217,116 @@ async function rdSchoolPdf(r) {
   rdSetEnsure();
   const prevAfter = aprAfterPull;
   aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { if (rdSetEnsure()) render(); } catch (e) { } };
+})();
+
+/* ==================== Reading step by step (SEN): teacher picks the letters each student knows; reading is made only from those letters, Levels 1–5 ==================== */
+const RD_W = {"dvW": ["ގެ", "މާ", "ލޯ", "ރޭ", "ނޫ", "ހަ", "ދެ", "ބަތް", "މަސް", "ގަސް", "ފޮތް", "ދަތް", "އަތް", "ފައި", "ބިސް", "ކިރު", "ފެން", "ފަތް", "ރަށް", "ހުދު", "ކަޅު", "ރަތް", "ކަރާ", "ރުއް", "ވެލި", "ދޮރު", "ބޮޑު", "ކުޑަ", "ރީތި", "ފެހި", "ތަރި", "ވައި", "އިރު", "މޭޒު", "ބުޅާ", "ދަރި", "ކާފަ", "މާމަ", "ބޭބެ", "ފޮށި", "ދޯނި", "ދޫނި", "ހަނދު", "ކަނޑު", "ދަނޑު", "އަނބު", "ފަސް", "ހަތް", "އަށް", "އެއް", "ތިން", "ބޯޅަ", "ގޮނޑި", "ގަލަން", "ކުކުޅު", "ބަކަރި", "ދުވަސް", "ވާރޭ", "މަންމަ", "ބައްޕަ", "ކުއްޖާ", "ކޮއްކޮ", "ދިހަ", "ނުވަ", "ހަތަރު", "ދޮންކެޔޮ", "ކުރުނބާ", "ބަނދަރު", "ކަހަނބު", "ކަންފަތް", "ނޭފަތް", "އަނގަ", "ރޮށި"], "dvS": ["މިއީ ގެއެއް.", "މިއީ ބުޅާއެއް.", "މިއީ ގަހެއް.", "މިއީ މަހެއް.", "މިއީ ފޮތެއް.", "މިއީ ދޯންޏެއް.", "މިއީ މާއެއް.", "ގަސް ބޮޑު.", "ބުޅާ ކުޑަ.", "މާ ރީތި.", "ކަނޑު ނޫ.", "ފަތް ފެހި.", "ބޯޅަ ރަތް.", "ވެލި ހުދު.", "ބުޅާ ކިރު ބޯ.", "ކުކުޅު ބިސް އަޅާ.", "ދޫނި އުދުހޭ.", "ވާރޭ ވެހޭ.", "އަހަރެން ބަތް ކަން.", "އަހަރެން ފެން ބޮން.", "އަހަރެން ފޮތް ކިޔަން.", "ބައްޕަ މަހަށް ދޭ.", "މަންމަ ބަތް ކައްކާ.", "ކުއްޖާ ބޯޅަ ކުޅޭ."], "enW": ["at", "an", "in", "it", "is", "on", "up", "us", "am", "as", "to", "go", "no", "me", "we", "he", "be", "my", "by", "so", "do", "cat", "bat", "hat", "mat", "rat", "sat", "pat", "can", "man", "pan", "fan", "ran", "tan", "van", "dad", "mad", "sad", "bag", "rag", "tag", "bed", "red", "ten", "hen", "pen", "net", "wet", "jet", "leg", "peg", "big", "dig", "pig", "wig", "sit", "hit", "fit", "pin", "tin", "win", "bin", "dog", "log", "fog", "hot", "pot", "dot", "top", "mop", "hop", "box", "fox", "sun", "run", "fun", "bun", "cup", "pup", "bus", "mud", "hug", "bug", "rug", "nut", "cut", "frog", "stop", "milk", "fish", "ship", "shop", "hand", "jump", "lamp", "tent", "nest", "duck", "sock", "bell", "ball", "doll", "tree", "book", "look", "moon", "star", "rain", "boat", "coat", "cake", "bike", "kite", "home", "fast", "best"], "enS": ["I can run.", "A cat sat.", "The dog is big.", "I see a pig.", "A red hat.", "The sun is hot.", "I hop and run.", "A big fat cat.", "The fox can run.", "I can see a bus.", "The pen is red.", "A pig in mud.", "I like my dog.", "Mum has a bag.", "Dad is in the van.", "I sit on a mat.", "The hen is wet.", "We go to school.", "I have a ball.", "The fish can swim."]};
+const RD_LV_NAME = { 1: 'Letters', 2: 'Letter sounds', 3: 'Short words', 4: 'Longer words', 5: 'Short sentences' };
+const DV_AKURU = ['ހ', 'ށ', 'ނ', 'ރ', 'ބ', 'ޅ', 'ކ', 'އ', 'ވ', 'މ', 'ފ', 'ދ', 'ތ', 'ލ', 'ގ', 'ޏ', 'ސ', 'ޑ', 'ޒ', 'ޓ', 'ޔ', 'ޕ', 'ޖ', 'ޗ'];
+const DV_FILI = ['ަ', 'ާ', 'ި', 'ީ', 'ު', 'ޫ', 'ެ', 'ޭ', 'ޮ', 'ޯ'];
+const EN_ABC = 'abcdefghijklmnopqrstuvwxyz'.split('');
+function rdKnow(sid, L) { const k = (rdx().know || {})[sid]; return (k && k[L]) || []; }
+function rdLettersOf(text, L) { return L === 'dv' ? Array.from(text).filter(c => c >= 'ހ' && c <= 'ޥ') : Array.from(text.toLowerCase()).filter(c => c >= 'a' && c <= 'z'); }
+function rdFits(text, known) { const k = new Set(known); return rdLettersOf(text, k.size && /[ހ-ޥ]/.test(known[0] || '') ? 'dv' : 'en').every(c => k.has(c)); }
+function rdItems(sid, L) {
+  const lv = rdLevel(sid, L), kn = rdKnow(sid, L);
+  if (!kn.length) return { lv, items: [], msg: 'Choose the letters this student knows first.' };
+  const fits = t => { const k = new Set(kn); return rdLettersOf(t, L).every(c => k.has(c)); };
+  const cnt = t => rdLettersOf(t, L).length;
+  let items = [];
+  if (lv === 1) items = kn.slice();
+  else if (lv === 2) {
+    if (L === 'dv') kn.forEach(a => DV_FILI.forEach(f => items.push(a + f)));
+    else { const V = kn.filter(c => 'aeiou'.includes(c)), C = kn.filter(c => !'aeiou'.includes(c)); C.forEach(c => V.forEach(v => items.push(c + v))); if (!items.length) items = kn.slice(); }
+  } else if (lv === 3) items = (L === 'dv' ? RD_W.dvW : RD_W.enW).filter(w => fits(w) && cnt(w) <= (L === 'dv' ? 2 : 3));
+  else if (lv === 4) items = (L === 'dv' ? RD_W.dvW : RD_W.enW).filter(w => fits(w) && cnt(w) > (L === 'dv' ? 2 : 3));
+  else items = (L === 'dv' ? RD_W.dvS : RD_W.enS).filter(fits);
+  const msg = items.length ? '' : lv >= 3 ? 'No ' + RD_LV_NAME[lv].toLowerCase() + ' use only these letters yet. Add a few more letters.' : '';
+  return { lv, items, msg };
+}
+async function rdSetPdf(sid, L) {
+  const s = DB.students.find(x => x.id === sid); if (!s) return;
+  const { lv, items } = rdItems(sid, L); if (!items.length) return toast('Nothing to print yet.');
+  const dv = L === 'dv';
+  const font = dv ? "font-family:'Faruma','MV Boli','Noto Sans Thaana',serif;direction:rtl;" : "font-family:Figtree,'Segoe UI',Arial,sans-serif;";
+  const per = lv === 5 ? 8 : 20, pages = [];
+  for (let i = 0; i < items.length; i += per) pages.push(items.slice(i, i + per));
+  toast('Making the PDF…');
+  try {
+    const imgs = [];
+    for (let p = 0; p < pages.length; p++) {
+      const grid = lv === 5
+        ? pages[p].map(t => `<div style="border:1.5px solid #CBD5E1;border-radius:12px;padding:14px 18px;margin-top:10px;font-size:26px;${font}text-align:${dv ? 'right' : 'left'}">${esc(t)}</div>`).join('')
+        : `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px">${pages[p].map(t => `<div style="border:1.5px solid #CBD5E1;border-radius:12px;height:88px;display:flex;align-items:center;justify-content:center;font-size:${lv <= 2 ? 44 : 30}px;${font}">${esc(t)}</div>`).join('')}</div>`;
+      const html = `<div style="font-family:Figtree,'Segoe UI',Arial,sans-serif;color:#0E1B33">
+        <div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid #1E3A8A;padding-bottom:10px">
+          <img src="data:image/png;base64,${RB_LOGO_B64}" width="60" height="60">
+          <div style="flex:1"><div style="font-size:20px;font-weight:800">Milandhoo School</div><div style="font-size:12px;color:#475569">GEMS · Reading · ${dv ? 'Dhivehi' : 'English'} · Level ${lv}: ${RD_LV_NAME[lv]}</div></div>
+          <div style="font-size:12px;color:#334155;text-align:right"><b>${esc(s.name)}</b><br>Date: ______________</div></div>
+        ${grid}
+        <div style="margin-top:16px;font-size:11px;color:#64748B">Page ${p + 1} of ${pages.length} · Teacher tick: ☐ Can read ☐ With help ☐ Not yet</div></div>`;
+      imgs.push(await rbPageJpeg(html));
+    }
+    exportBlob('GEMS-Reading-' + s.name + '-' + (dv ? 'Dhivehi' : 'English') + '-L' + lv, rbBuildPdf(imgs), 'pdf');
+  } catch (e) { toast('Could not make the PDF on this device.'); }
+}
+(function () {
+  const css = `.rk-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:12px}
+.rk-grid button{height:44px;border-radius:11px;border:1px solid #E2E8F0;background:#fff;font-size:20px;font-weight:700;color:#334155}
+.rk-grid button.on{background:#1E3A8A;border-color:#1E3A8A;color:#fff}
+.rk-grid.dv button{font-family:'Noto Sans Thaana','Faruma',sans-serif;font-size:22px}
+.rk-n{font-size:12px;color:#64748B;padding:0 12px 12px}
+.rs-card{background:#fff;border:1px solid #EBEEF3;border-radius:24px;min-height:220px;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;margin-top:12px;font-weight:700;color:#0F172A;line-height:1.5}
+.rs-card.dv{font-family:'Noto Sans Thaana','Faruma',sans-serif;direction:rtl}
+.rs-nav{display:flex;align-items:center;justify-content:space-between;margin-top:10px}.rs-nav button{width:56px;height:48px;border-radius:14px;border:1px solid #E2E8F0;background:#fff;font-size:22px;color:#1E3A8A}.rs-nav span{font-size:13px;font-weight:600;color:#64748B}
+.rs-all{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px}.rs-all div{border:1px solid #EBEEF3;border-radius:10px;padding:8px 4px;text-align:center;font-size:16px;font-weight:600;color:#334155}.rs-all.dv div{font-family:'Noto Sans Thaana','Faruma',sans-serif}
+.rs-all.s{grid-template-columns:1fr}.rs-all.s div{text-align:start;padding:10px 12px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  // the old passage set is replaced by step-by-step reading
+  rdSetEnsure = function () { const n = DB.reading.length; DB.reading = DB.reading.filter(r => !String(r.id).startsWith('rd26_')); if (DB.reading.length !== n) { save(); return 1; } return 0; };
+  rdSetEnsure();
+  function vReadSet(sid) {
+    const s = DB.students.find(x => x.id === sid); if (!s) return '<div class="at-empty">Student not found.</div>';
+    const L = S.rdL || 'en', dv = L === 'dv', { lv, items, msg } = rdItems(sid, L);
+    const i = Math.max(0, Math.min(items.length - 1, S.rsI || 0)), t = items[i] || '';
+    const size = lv <= 2 ? 96 : lv <= 4 ? 52 : 32;
+    return `<div class="at-hd"><div><small>${esc(s.name)} · ${dv ? 'Dhivehi' : 'English'}</small><h1>Level ${lv} · ${RD_LV_NAME[lv]}</h1></div><button class="rd-lib" data-a="rsPdf" data-v="${sid}"><svg class="at-ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg>PDF</button></div>
+    <div class="mt-seg" style="margin-top:0">${[['en', 'English'], ['dv', 'Dhivehi']].map(([v, l]) => `<button class="${L === v ? 'on' : ''}" data-a="rdL" data-v="${v}">${l}</button>`).join('')}</div>
+    ${items.length ? `<div class="rs-card ${dv ? 'dv' : ''}" style="font-size:${size}px">${esc(t)}</div>
+      <div class="rs-nav"><button data-a="rsStep" data-v="-1" ${i <= 0 ? 'disabled' : ''}>‹</button><span>${i + 1} of ${items.length}</span><button data-a="rsStep" data-v="1" ${i >= items.length - 1 ? 'disabled' : ''}>›</button></div>
+      <div class="mo-sec">All for today</div><div class="mo-card"><div class="rs-all ${dv ? 'dv' : ''} ${lv === 5 ? 's' : ''}">${items.map(x => `<div>${esc(x)}</div>`).join('')}</div></div>`
+    : `<div class="rd-sug" style="margin-top:14px">${esc(msg)}</div><div class="at-save"><button class="p" data-a="stack" data-v="rdStu:${sid}">Choose letters</button></div>`}`;
+  }
+  Object.assign(ACT, {
+    rkTog: d => { const L = S.rdL || 'en', X = rdx(); X.know = X.know || {}; const o = X.know[d.id] || { id: 'know|' + d.id, sid: d.id, en: [], dv: [] };
+      const list = (o[L] || []).slice(), i = list.indexOf(d.v); if (i >= 0) list.splice(i, 1); else list.push(d.v);
+      const order = L === 'dv' ? DV_AKURU : EN_ABC; o[L] = order.filter(c => list.includes(c)); o.updatedAt = new Date().toISOString(); X.know[d.id] = o; save(); rdPush([o]); render(); },
+    rsStep: d => { S.rsI = Math.max(0, (S.rsI || 0) + Number(d.v)); render(); },
+    rsPdf: d => rdSetPdf(d.v, S.rdL || 'en')
+  });
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const c = cur();
+    if (c && c.startsWith('rdSet:')) return vReadSet(c.slice(6));
+    let h = prevRoute();
+    if (c && c.startsWith('rdStu:')) {
+      const sid = c.slice(6), L = S.rdL || 'en', kn = rdKnow(sid, L), dv = L === 'dv';
+      const letters = dv ? DV_AKURU : EN_ABC;
+      const box = `<div class="mo-sec">Letters known · ${kn.length}</div>
+        <div class="mo-card" style="margin-top:0"><div class="rk-grid ${dv ? 'dv' : ''}">${letters.map(x => `<button class="${kn.includes(x) ? 'on' : ''}" data-a="rkTog" data-id="${sid}" data-v="${x}">${x}</button>`).join('')}</div>
+        <div class="rk-n">Tap the letters this student can read. Reading is made only from these letters.</div></div>
+        <div class="at-save"><button class="p" data-a="stack" data-v="rdSet:${sid}">Open today's reading · Level ${rdLevel(sid, L)}</button></div>`;
+      const mk = '<div class="mo-sec">Last 4 weeks</div>';
+      h = h.includes(mk) ? h.replace(mk, box + mk) : h + box;
+    }
+    if (c === 'reading') h = h.replace(/data-v="readingOne:[^"]*"([^>]*)>📖 [^<]*<\/button>/g, '').replace(/<button class="lnk"[^>]*><\/button>/g, '')
+      .replace(/<div class="rd-top" data-a="stack" data-v="rdStu:([^"]+)">([\s\S]*?)<\/div>\s*<div class="rd-tk">/g, (m, sid) => { const L = S.rdL || 'en', r = rdItems(sid, L);
+        return m.replace(/<div class="rd-tk">$/, `<button class="lnk" style="margin-top:6px;font-size:12.5px" data-a="stack" data-v="rdSet:${sid}">📖 Level ${r.lv} · ${RD_LV_NAME[r.lv]}${r.items.length ? ' · ' + r.items.length : ' · choose letters'}</button><div class="rd-tk">`); });
+    return h;
+  };
+  // the old per-passage link is no longer used
+  rdForStudent = function () { return null; };
+  Object.assign(TOP_TITLE, { rdSet: 'Reading' });
 })();
 
 function boot() {
