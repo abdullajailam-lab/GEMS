@@ -9225,7 +9225,14 @@ function ind2026Apply() {
   const changed = [], books = [];
   Object.keys(IND_2026).forEach(name => {
     (DB.students || []).filter(s => aprNorm(s.name) === aprNorm(name)).forEach(st => {
-      if (DB.ind2026[st.id] === 'v1') return;
+      if (DB.ind2026[st.id] === 'v2') {
+        if ((DB.indEdited || {})[st.id]) return;
+        const allI = [...IND, ...DB.custom], want = new Set(IND_2026[name].map(x => x[1].toLowerCase()));
+        const have = (st.goals || []).map(gid => ((allI.find(x => x.id === gid) || {}).text || '?').toLowerCase());
+        const rb0 = (DB.rb || {})[st.id], rbTexts = rb0 && rb0.list ? [].concat(rb0.list.English || [], rb0.list.Mathematics || [], rb0.list.Dhivehi || []).map(t => t.toLowerCase()) : [];
+        const same = have.length === want.size && new Set(have).size === have.length && have.every(t => want.has(t)) && rbTexts.length === want.size && rbTexts.every(t => want.has(t));
+        if (same) return;
+      }
       const ids = [], list = { English: [], Mathematics: [], Dhivehi: [] };
       IND_2026[name].forEach(([subj, text]) => {
         const existing = [...IND, ...DB.custom].find(x => x.text.toLowerCase() === text.toLowerCase());
@@ -9243,11 +9250,12 @@ function ind2026Apply() {
         keep[sb] = rr;
       });
       r.list = Object.assign({}, r.list || {}, list);
+      if (r.ratings) Object.keys(r.ratings).forEach(sb => { if (!list[sb]) return; Object.keys(r.ratings[sb] || {}).forEach(i => { if (+i >= list[sb].length) delete r.ratings[sb][i]; }); });
       r.ratings = Object.assign(r.ratings || {}, keep);
       r.savedAt = new Date().toISOString();
       st.goals = ids;
       if (DB.dvRemoved) DB.dvRemoved[st.id] = [];
-      DB.ind2026[st.id] = 'v1';
+      DB.ind2026[st.id] = 'v2';
       changed.push(st); books.push(st.id);
     });
   });
@@ -9515,6 +9523,19 @@ function mAbsentNames(m) { const p = mStaffIds(m); return DB.teachers.filter(t =
     if (a < 0 || b < 0) return html;
     const mid = html.slice(a, b), planAt = mid.indexOf('<div class="card" style="margin-top:-2px">');
     return html.slice(0, a) + card + (planAt >= 0 ? mid.slice(planAt) : '') + html.slice(b);
+  };
+})();
+
+/* Indicators: a teacher's saved change to a student's goals is kept (the file list is not forced back on that student) */
+(function () {
+  const prevSave = ACT.stSave;
+  ACT.stSave = function (d) {
+    const before = d && d.v && DB.students.find(x => x.id === d.v);
+    const g0 = before ? JSON.stringify(before.goals || []) : null;
+    const r = prevSave.apply(this, arguments);
+    const after = d && d.v && DB.students.find(x => x.id === d.v);
+    if (after && g0 !== null && JSON.stringify(after.goals || []) !== g0) { DB.indEdited = DB.indEdited || {}; DB.indEdited[after.id] = true; save(); }
+    return r;
   };
 })();
 
