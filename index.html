@@ -10663,6 +10663,36 @@ function regApply2026() {
   ACT.p3Pick = d => { const a = S.pr[d.k], i = a.indexOf(d.v); if (i >= 0) a.splice(i, 1); else if (d.k === 'grade') S.pr.grade = [d.v]; else a.push(d.v); render(); };
 })();
 
+/* ==================== Profile report: PDF button on the Programme and Learning profile cards ==================== */
+(function () {
+  const btn = (k, label) => `<div class="mo-sec" style="display:flex;justify-content:space-between;align-items:center">${label}<button class="lnk" style="font-size:12.5px;text-transform:none;letter-spacing:0;display:flex;align-items:center;gap:5px" data-a="p3CardPdf" data-v="${k}"><svg class="at-ic" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg>PDF</button></div>`;
+  const prev = vProfileReport;
+  vProfileReport = function () {
+    return prev().replace('<div class="mo-sec">Programme</div>', btn('prog', 'Programme')).replace('<div class="mo-sec">Learning profile</div>', btn('cat', 'Learning profile'));
+  };
+  const tchN = s => { const t = DB.teachers.find(x => x.id === s.tch); return t ? String(t.name).trim().replace(/\s+/g, ' ') : '—'; };
+  ACT.p3CardPdf = d => {
+    const all = DB.students, prog = d.v === 'prog';
+    const keyOf = s => prog ? [s.program || 'No programme'] : (profileCats(s).length ? profileCats(s) : ['No learning profile']);
+    const groups = {}; all.forEach(s => keyOf(s).forEach(k => (groups[k] = groups[k] || []).push(s)));
+    const order = Object.keys(groups).sort((a, b) => (/^No /.test(a)) - (/^No /.test(b)) || groups[b].length - groups[a].length);
+    const title = prog ? 'Students by programme' : 'Students by learning profile';
+    const doc = new PdfDoc({ title, sub: all.length + ' students · Milandhoo School GEMS Department', brand: PDF_BRAND() });
+    doc.section('Summary');
+    doc.table([{ h: prog ? 'Programme' : 'Learning profile', w: 60 }, { h: 'Students', w: 20, align: 'right' }, { h: 'Share', w: 20, align: 'right' }],
+      order.map(k => [{ t: k, b: true }, String(groups[k].length), Math.round(groups[k].length / Math.max(1, all.length) * 100) + '%']));
+    if (!prog) doc.box('A student can have more than one learning profile, so the shares add up to more than 100%.', { size: 9 });
+    order.forEach(k => {
+      doc.section(k + ' · ' + groups[k].length);
+      doc.table([{ h: '#', w: 6 }, { h: 'Student', w: 38 }, { h: 'Class', w: 12 }, { h: 'Teacher', w: 20 }, { h: prog ? 'Learning profile' : 'Programme', w: 24 }],
+        groups[k].slice().sort((a, b) => (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '') || a.name.localeCompare(b.name))
+          .map((s, i) => [String(i + 1), { t: s.name, b: true }, clsName(s.cls) || '—', tchN(s), prog ? (profileCats(s).join(', ') || '—') : (s.program || '—')]));
+    });
+    doc.sign(['GEMS coordinator', 'Principal']);
+    exportFile(prog ? 'Students-by-programme' : 'Students-by-learning-profile', doc.build());
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
