@@ -10030,7 +10030,7 @@ function indIcpApply() {
 
 /* ==================== Reading: daily check like attendance (Can read / Help / Not yet), per student level and history, cloud sync ==================== */
 function rdx() { if (!DB.rdx) DB.rdx = { recs: {}, lvl: {} }; DB.rdx.recs = DB.rdx.recs || {}; DB.rdx.lvl = DB.rdx.lvl || {}; return DB.rdx; }
-function rdLevel(sid, lang) { const l = rdx().lvl[sid]; return (l && l[lang]) || 1; }
+function rdLevel(sid, lang) { const l = rdx().lvl[sid]; const v = Number(l && l[lang]) || 1; return Math.max(1, Math.min(5, v)); }   // levels are 1–5 (older saves may hold 6)
 function rdGet(date, lang, sid) { const r = rdx().recs[date + '|' + lang + '|' + sid]; return r && r.v ? r : null; }
 function rdPush(rows) {
   if (!(typeof sbActive === 'function' && sbActive()) || !rows.length) return;
@@ -10241,7 +10241,7 @@ function rdItems(sid, L) {
   } else if (lv === 3) items = (L === 'dv' ? RD_W.dvW : RD_W.enW).filter(w => fits(w) && cnt(w) <= (L === 'dv' ? 2 : 3));
   else if (lv === 4) items = (L === 'dv' ? RD_W.dvW : RD_W.enW).filter(w => fits(w) && cnt(w) > (L === 'dv' ? 2 : 3));
   else items = (L === 'dv' ? RD_W.dvS : RD_W.enS).filter(fits);
-  const msg = items.length ? '' : lv >= 3 ? 'No ' + RD_LV_NAME[lv].toLowerCase() + ' use only these letters yet. Add a few more letters.' : '';
+  const msg = items.length ? '' : lv >= 3 ? 'No ' + String(RD_LV_NAME[lv] || 'reading').toLowerCase() + ' use only these letters yet. Add a few more letters.' : '';
   return { lv, items, msg };
 }
 async function rdSetPdf(sid, L) {
@@ -10327,6 +10327,49 @@ async function rdSetPdf(sid, L) {
   // the old per-passage link is no longer used
   rdForStudent = function () { return null; };
   Object.assign(TOP_TITLE, { rdSet: 'Reading' });
+})();
+
+/* ==================== Reading: pick the level directly (1–5) and pick the words a student can read ==================== */
+function rdWords(sid, L) { const k = (rdx().know || {})[sid]; return (k && k[L + 'W']) || []; }
+(function () {
+  const css = `.rl-pick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:12px}
+.rl-pick button{border:1px solid #E2E8F0;background:#fff;border-radius:12px;padding:8px 2px;color:#334155}
+.rl-pick button b{display:block;font-size:18px}.rl-pick button span{display:block;font-size:10px;font-weight:600;color:#64748B;margin-top:2px;line-height:1.2}
+.rl-pick button.on{background:#1E3A8A;border-color:#1E3A8A;color:#fff}.rl-pick button.on span{color:#C7D2FE}
+.rw-grid{display:flex;flex-wrap:wrap;gap:6px;padding:12px}
+.rw-grid button{border:1px solid #E2E8F0;background:#fff;border-radius:10px;padding:7px 11px;font-size:16px;font-weight:600;color:#334155}
+.rw-grid.dv button{font-family:'Noto Sans Thaana','Faruma',sans-serif;font-size:18px}
+.rw-grid button.on{background:#1E3A8A;border-color:#1E3A8A;color:#fff}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  // levels 3 and 4 use the words the teacher picked, when there are any
+  const prevItems = rdItems;
+  rdItems = function (sid, L) {
+    const r = prevItems(sid, L), w = rdWords(sid, L);
+    if ((r.lv === 3 || r.lv === 4) && w.length) {
+      const cnt = t => rdLettersOf(t, L).length, short = t => cnt(t) <= (L === 'dv' ? 2 : 3);
+      const pick = w.filter(t => r.lv === 3 ? short(t) : !short(t));
+      return { lv: r.lv, items: pick.length ? pick : w.slice(), msg: '' };
+    }
+    return r;
+  };
+  ACT.rlSet = d => { const L = S.rdL || 'en', X = rdx().lvl, o = X[d.id] || { id: 'lvl|' + d.id, sid: d.id, en: 1, dv: 1 }; o[L] = Number(d.v); o.updatedAt = new Date().toISOString(); X[d.id] = o; save(); rdPush([o]); S.rsI = 0; render(); };
+  ACT.rwTog = d => { const L = S.rdL || 'en', X = rdx(); X.know = X.know || {}; const o = X.know[d.id] || { id: 'know|' + d.id, sid: d.id, en: [], dv: [] };
+    const k = L + 'W', list = (o[k] || []).slice(), i = list.indexOf(d.v); if (i >= 0) list.splice(i, 1); else list.push(d.v);
+    const all = L === 'dv' ? RD_W.dvW : RD_W.enW; o[k] = all.filter(x => list.includes(x)); o.updatedAt = new Date().toISOString(); X.know[d.id] = o; save(); rdPush([o]); render(); };
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const c = cur(); let h = prevRoute();
+    if (!(c && c.startsWith('rdStu:'))) return h;
+    const sid = c.slice(6), L = S.rdL || 'en', dv = L === 'dv', lv = rdLevel(sid, L), w = rdWords(sid, L);
+    const pick = `<div class="mo-sec">Reading level</div><div class="mo-card" style="margin-top:0"><div class="rl-pick">${[1, 2, 3, 4, 5].map(n => `<button class="${n === lv ? 'on' : ''}" data-a="rlSet" data-id="${sid}" data-v="${n}"><b>${n}</b><span>${RD_LV_NAME[n]}</span></button>`).join('')}</div></div>`;
+    const words = `<div class="mo-sec">Words the student can read · ${w.length}</div><div class="mo-card" style="margin-top:0"><div class="rw-grid ${dv ? 'dv' : ''}">${(dv ? RD_W.dvW : RD_W.enW).map(x => `<button class="${w.includes(x) ? 'on' : ''}" data-a="rwTog" data-id="${sid}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <div class="rk-n">Tap the words this student can read. Levels 3 and 4 then use these words.</div></div>`;
+    h = h.replace(/<div class="rd-lvbtn">[\s\S]*?<\/div>/, '');   // the level picker replaces Up / Down
+    const mk = '<div class="mo-sec">Letters known';
+    h = h.includes(mk) ? h.replace(mk, pick + mk) : pick + h;
+    const mk2 = '<div class="mo-sec">Last 4 weeks</div>';
+    return h.includes(mk2) ? h.replace(mk2, words + mk2) : h + words;
+  };
 })();
 
 function boot() {
