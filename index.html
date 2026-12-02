@@ -10615,6 +10615,54 @@ function regApply2026() {
   setTimeout(() => { try { if (regApply2026()) render(); } catch (e) { } }, 1200);
 })();
 
+/* ==================== Profile report v3: grade cards, programme card, learning profile card, filter tags, student list ==================== */
+(function () {
+  const css = `.p3-st{display:flex;gap:8px;overflow-x:auto;margin-right:-16px;padding-right:16px;scrollbar-width:none}.p3-st::-webkit-scrollbar{display:none}
+.p3-sc{flex:none;width:92px;border-radius:18px;padding:11px 12px 10px;background:#fff;border:1px solid #EBEEF3;text-align:left}
+.p3-sc b{font-size:24px;letter-spacing:-.5px;display:block;line-height:1.1;color:#0F172A}.p3-sc span{font-size:11.5px;color:#64748B;font-weight:600}
+.p3-sc i{display:block;height:4px;border-radius:3px;background:#EEF1F5;margin-top:9px;overflow:hidden}.p3-sc i em{display:block;height:100%;background:#1E3A8A;border-radius:3px}
+.p3-sc.on{background:#0B1B4D;border-color:#0B1B4D}.p3-sc.on b{color:#fff}.p3-sc.on span{color:#A5B4FC}.p3-sc.on i{background:rgba(255,255,255,.18)}.p3-sc.on i em{background:#fff}
+.p3-pg{padding:14px}.p3-stack{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px;margin-bottom:4px}
+.p3-pr{display:flex;align-items:center;gap:10px;padding:9px 8px;margin:2px -8px 0;border-radius:10px;cursor:pointer}.p3-pr .d{width:10px;height:10px;border-radius:3px;flex:none}
+.p3-pr b{flex:1;font-size:13.5px;font-weight:600;color:#0F172A;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.p3-pr em{font-style:normal;font-size:12px;color:#94A3B8;font-weight:600;width:38px;text-align:right}.p3-pr strong{font-size:13.5px;width:26px;text-align:right;color:#0F172A}
+.p3-pr.on{background:#EEF2FB}.p3-pr.on b{color:#1E3A8A}
+.p3-act{display:flex;align-items:center;gap:6px;margin:18px 4px 8px;flex-wrap:wrap}.p3-act b{font-size:14px;flex:1;color:#0F172A}
+.p3-tag{font-size:11.5px;font-weight:600;background:#E8EDF7;color:#1E3A8A;padding:5px 10px;border-radius:999px;border:0}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const SH = ['#1E3A8A', '#3B5BBF', '#7C95DB', '#B4C3EC', '#D6DEF5', '#E2E8F0'];
+  const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const tchN = s => { const t = DB.teachers.find(x => x.id === s.tch); return t ? String(t.name).trim().split(/\s+/)[0] : ''; };
+  const gOrder = g => /^LKG/.test(g) ? -2 : /^UKG/.test(g) ? -1 : /^Grade (\d+)/.test(g) ? Number(RegExp.$1) : 99;
+  const card = (rows, key, total) => { const cols = rows.map((r, i) => SH[Math.min(i, SH.length - 1)]);
+    return `<div class="mo-card p3-pg" style="margin-top:0"><div class="p3-stack">${rows.map((r, i) => `<i style="flex:${r[1]};background:${cols[i]}"></i>`).join('')}</div>
+      ${rows.map(([k, v], i) => `<div class="p3-pr ${S.pr[key].includes(k) ? 'on' : ''}" data-a="p3Pick" data-k="${key}" data-v="${esc(k)}"><span class="d" style="background:${cols[i]}"></span><b>${esc(k === 'none' ? 'No programme' : k)}</b><em>${total ? Math.round(v / total * 100) : 0}%</em><strong>${v}</strong></div>`).join('') || '<div class="rk-n" style="padding:6px 0">No data yet.</div>'}</div>`; };
+  vProfileReport = function () {
+    const all = DB.students, list = prFiltered(), q = (S.prQ || '').toLowerCase().trim();
+    const shown = (q ? list.filter(s => (s.name + ' ' + tchN(s) + ' ' + gradeOf(s) + ' ' + (clsName(s.cls) || '')).toLowerCase().includes(q)) : list).slice().sort((a, b) => gOrder(gradeOf(a)) - gOrder(gradeOf(b)) || (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '') || a.name.localeCompare(b.name));
+    const gc = {}; all.forEach(s => { const g = gradeOf(s); gc[g] = (gc[g] || 0) + 1; });
+    const grades = Object.keys(gc).sort((a, b) => gOrder(a) - gOrder(b)), gmax = Math.max(1, ...Object.values(gc));
+    const pc = {}; all.forEach(s => { const p = s.program || 'none'; pc[p] = (pc[p] || 0) + 1; });
+    const progs = Object.entries(pc).sort((a, b) => (a[0] === 'none') - (b[0] === 'none') || b[1] - a[1]);
+    const cc = {}; all.forEach(s => profileCats(s).forEach(c => { cc[c] = (cc[c] || 0) + 1; }));
+    const cats = Object.entries(cc).sort((a, b) => b[1] - a[1]);
+    const selG = S.pr.grade[0] || '';
+    const tags = [...S.pr.grade.map(v => ['grade', v]), ...S.pr.prog.map(v => ['prog', v]), ...S.pr.cat.map(v => ['cat', v])];
+    const rows = shown.map(s => { const c = profileCats(s), t = tchN(s);
+      return `<div class="pr-r" data-a="stack" data-v="student:${s.id}"><div class="at-av">${esc(ini(s.name))}</div><div class="t"><b>${esc(s.name)}</b><div class="pr-tags">${clsName(s.cls) ? `<span>${esc(clsName(s.cls))}</span>` : ''}${t ? `<span>${esc(t)}</span>` : '<span class="w">No teacher</span>'}${c.slice(0, 2).map(x => `<span>${esc(x)}</span>`).join('')}</div></div><span class="mo-ch">›</span></div>`; }).join('');
+    return `<div class="at-hd"><div><small>Milandhoo School · GEMS</small><h1>Students</h1></div><button class="rd-lib" data-a="prAllPdf"><svg class="at-ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg>PDF</button></div>
+    <input id="prQ" class="pr-q" style="margin-top:0" placeholder="Search name, teacher or class" value="${esc(S.prQ || '')}">
+    <div class="mo-sec">Grade</div>
+    <div class="p3-st"><button class="p3-sc ${!selG ? 'on' : ''}" data-a="p3Grade" data-v=""><b>${all.length}</b><span>All</span><i><em style="width:100%"></em></i></button>${grades.map(g => `<button class="p3-sc ${selG === g ? 'on' : ''}" data-a="p3Grade" data-v="${esc(g)}"><b>${gc[g]}</b><span>${esc(g)}</span><i><em style="width:${Math.round(gc[g] / gmax * 100)}%"></em></i></button>`).join('')}</div>
+    <div class="mo-sec">Programme</div>${card(progs, 'prog', all.length)}
+    <div class="mo-sec">Learning profile</div>${card(cats, 'cat', all.length)}
+    <div class="p3-act"><b>${shown.length} student${shown.length === 1 ? '' : 's'}</b>${tags.map(([k, v]) => `<button class="p3-tag" data-a="p3Pick" data-k="${k}" data-v="${esc(v)}">${esc(v === 'none' ? 'No programme' : v)} ✕</button>`).join('')}</div>
+    <div class="mo-card" style="margin-top:0">${rows || '<div class="at-empty">No students match.</div>'}</div>
+    <div class="at-save"><button class="g" data-a="prPdf" ${list.length ? '' : 'disabled'}>Detailed PDF · ${list.length}</button><button class="p" data-a="prAllPdf">Summary PDF</button></div>`;
+  };
+  ACT.p3Grade = d => { S.pr.grade = d.v ? [d.v] : []; render(); };
+  ACT.p3Pick = d => { const a = S.pr[d.k], i = a.indexOf(d.v); if (i >= 0) a.splice(i, 1); else if (d.k === 'grade') S.pr.grade = [d.v]; else a.push(d.v); render(); };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
