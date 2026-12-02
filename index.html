@@ -9941,6 +9941,53 @@ function indIcpApply() {
   };
 })();
 
+/* ==================== Meetings page: modern navy layout (next meeting card, filter, meetings by month) ==================== */
+(function () {
+  const css = `.mt-hd{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 4px 14px}.mt-hd small{font-size:12.5px;color:#64748B;font-weight:500}.mt-hd h1{font-size:28px;letter-spacing:-.7px;margin:2px 0 0}
+.mt-ib{display:flex;gap:8px}.mt-ib button{width:40px;height:40px;border-radius:13px;background:#fff;border:1px solid #E7EAF0;display:grid;place-items:center;color:#1E3A8A;padding:0}.mt-ib .p{background:#1E3A8A;color:#fff;border:0}
+.mt-sv{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mt-hero{background:#0B1B4D;color:#fff;border-radius:22px;padding:16px;position:relative;overflow:hidden;cursor:pointer}
+.mt-hero:before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,#2747A8 0%,transparent 55%)}.mt-hero>*{position:relative}
+.mt-k{font-size:12px;opacity:.75}.mt-nx{font-size:18px;font-weight:700;margin-top:4px;letter-spacing:-.3px}.mt-nx2{font-size:12.5px;opacity:.75;margin-top:3px}
+.mt-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.mt-tiles div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px}
+.mt-tiles span{font-size:11px;opacity:.7;display:block}.mt-tiles b{font-size:17px}
+.mt-seg{display:flex;background:#E9EDF3;border-radius:13px;padding:3px;margin-top:18px}.mt-seg button{flex:1;text-align:center;padding:9px;font-size:13px;font-weight:600;color:#64748B;border-radius:10px;border:0;background:none}.mt-seg .on{background:#fff;color:#0F172A;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.mt-mon{font-size:12px;font-weight:700;color:#64748B;margin:18px 6px 8px;letter-spacing:.5px;text-transform:uppercase}
+.mt-card{background:#fff;border-radius:20px;border:1px solid #EBEEF3}
+.mt-m{display:flex;gap:12px;padding:14px;border-top:1px solid #F1F3F7;align-items:center;cursor:pointer}.mt-m:first-child{border:0}
+.mt-dt{width:46px;flex:none;text-align:center;background:#F1F5F9;border-radius:13px;padding:7px 0;align-self:flex-start}.mt-dt b{display:block;font-size:18px;line-height:1.1;color:#0F172A}.mt-dt span{font-size:10px;font-weight:700;color:#64748B;letter-spacing:.6px}
+.mt-dt.n{background:#1E3A8A}.mt-dt.n b,.mt-dt.n span{color:#fff}
+.mt-t{flex:1;min-width:0}.mt-t b{display:block;font-size:14.5px;font-weight:600;line-height:1.3;color:#0F172A}.mt-t .s{font-size:12px;color:#64748B;margin-top:3px}
+.mt-pills{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.mt-pill{font-size:11px;font-weight:600;padding:3px 8px;border-radius:8px;background:#F1F5F9;color:#334155}.mt-pill.r{background:#FEF2F2;color:#B91C1C}.mt-pill.n{background:#E8EDF7;color:#1E3A8A}
+.mt-ch{color:#CBD5E1;font-size:20px}
+.mt-empty{padding:22px 14px;text-align:center;color:#64748B;font-size:13.5px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const dayName = ds => dOf(ds).toLocaleDateString('en', { weekday: 'short' });
+  vMeetings = function () {
+    const t = today(), info = dayInfo(t), y = t.slice(0, 4);
+    const all = mList().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const up = all.filter(m => (m.date || '') >= t).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+    const hero = up[0] || all[0];
+    const yr = all.filter(m => (m.date || '').slice(0, 4) === y && m.date < t || ((m.date || '').slice(0, 4) === y && m.date === t));
+    const parents = yr.reduce((a, m) => a + mParIds(m).length, 0);
+    const nT = DB.teachers.length, sp = yr.reduce((a, m) => a + mStaffIds(m).length, 0);
+    const staffPct = yr.length && nT ? Math.min(100, Math.round(sp / (yr.length * nT) * 100)) + '%' : '—';
+    const f = S.mtF || 'all';
+    const shown = all.filter(m => f === 'all' || (f === 'par' ? mParIds(m).length : !mParIds(m).length));
+    const by = {}; shown.forEach(m => { const k = (m.date || '').slice(0, 7); (by[k] = by[k] || []).push(m); });
+    const row = m => { const d = dOf(m.date), fut = m.date >= t, np = mParIds(m).length, ns = mStaffIds(m).length, na = mAbsentNames(m).length;
+      const pills = fut && !ns ? '<span class="mt-pill n">Upcoming</span>' : `<span class="mt-pill">${ns} present</span>${na && !fut ? `<span class="mt-pill r">${na} absent</span>` : ''}${np ? `<span class="mt-pill">${np} parent${np === 1 ? '' : 's'}</span>` : ''}`;
+      return `<div class="mt-m" data-a="stack" data-v="meeting:${m.id}"><div class="mt-dt ${fut ? 'n' : ''}"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${d.toLocaleDateString('en', { month: 'short' }).toUpperCase()}</span></div><div class="mt-t"><b>${esc(m.title || 'Meeting')}</b><div class="s">${esc(dayName(m.date))}${m.time ? ' · ' + esc(m.time) : ''}${m.venue ? ' · ' + esc(m.venue) : ''}</div><div class="mt-pills">${pills}</div></div><div class="mt-ch">›</div></div>`; };
+    const groups = Object.keys(by).sort().reverse().map(k => `<div class="mt-mon">${esc(dOf(k + '-01').toLocaleDateString('en', { month: 'long', year: k.slice(0, 4) === y ? undefined : 'numeric' }))}</div><div class="mt-card">${by[k].map(row).join('')}</div>`).join('');
+    return `<div class="mt-hd"><div><small>${info.term ? 'Term ' + info.term.n + ' · ' : ''}${esc(y)}</small><h1>Meetings</h1></div><div class="mt-ib">${all.length ? `<button data-a="mReport" aria-label="Attendance report"><svg class="mt-sv" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg></button>` : ''}<button class="p" data-a="stack" data-v="meetingNew" aria-label="New meeting"><svg class="mt-sv" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+    <div class="mt-hero" ${hero ? `data-a="stack" data-v="meeting:${hero.id}"` : 'data-a="stack" data-v="meetingNew"'}><div class="mt-k">${up[0] ? 'Next meeting' : hero ? 'Last meeting' : 'No meetings yet'}</div><div class="mt-nx">${hero ? esc(hero.title || 'Meeting') : 'Tap + to add the first meeting'}</div>${hero ? `<div class="mt-nx2">${esc(fmtD(hero.date, { weekday: 'long', day: 'numeric', month: 'long' }))}${hero.time ? ' · ' + esc(hero.time) : ''}</div>` : ''}
+      <div class="mt-tiles"><div><span>Meetings</span><b>${yr.length}</b></div><div><span>Parents met</span><b>${parents}</b></div><div><span>Staff present</span><b>${staffPct}</b></div></div></div>
+    <div class="mt-seg">${[['all', 'All'], ['staff', 'Staff'], ['par', 'Parents']].map(([v, l]) => `<button class="${f === v ? 'on' : ''}" data-a="mtF" data-v="${v}">${l}</button>`).join('')}</div>
+    ${groups || `<div class="mt-card" style="margin-top:14px"><div class="mt-empty">${all.length ? 'No meetings in this filter.' : 'No meetings recorded yet. Tap + to add the minutes and who attended.'}</div></div>`}`;
+  };
+  ACT.mtF = d => { S.mtF = d.v; render(); };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
