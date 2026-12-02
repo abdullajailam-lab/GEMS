@@ -9340,6 +9340,60 @@ function aprFileApply() {
   };
 })();
 
+/* ==================== Learning goals: export the student's goals as PDF (Thaana drawn by the browser) or Excel ==================== */
+function goalsOf(id) {
+  const st = DB.students.find(x => x.id === id); if (!st) return null;
+  const all = [...IND, ...(DB.custom || [])];
+  const ids = (S.draft && S.draft.goals && S.stack.includes('student:' + id)) ? S.draft.goals : (st.goals || []);
+  const g = { Mathematics: [], English: [], Dhivehi: [] };
+  ids.forEach(gid => { const x = all.find(y => y.id === gid); if (!x) return; const sb = g[x.subj] ? x.subj : (/[ހ-޿]/.test(x.text) ? 'Dhivehi' : 'English'); if (!g[sb].includes(x.text)) g[sb].push(x.text); });
+  return { st, g };
+}
+ACT.goalsXlsx = d => {
+  const r = goalsOf(d.v); if (!r) return;
+  const rows = [['Student', r.st.name], ['Class / Grade', clsName(r.st.cls) || ''], [], ['No.', 'Subject', 'Learning goal (indicator)']];
+  let n = 0;
+  [['Mathematics', 'Maths'], ['English', 'English'], ['Dhivehi', 'Dhivehi']].forEach(([k, l]) => r.g[k].forEach(t => rows.push([String(++n), l, t])));
+  exportBlob('Learning goals - ' + r.st.name, xlsxBlob(rows, 'Learning goals'), 'xlsx');
+};
+ACT.goalsPdf = async d => {
+  const r = goalsOf(d.v); if (!r) return;
+  toast('Creating PDF…');
+  try {
+    const head = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1B3A7A;padding-bottom:8px;margin-bottom:12px"><div><div style="font-size:17px;font-weight:700;color:#14203B">${esc(DB.school || 'Milandhoo School')}</div><div style="font-size:11px;color:#5C6B88">GEMS · Learning goals (ICP)</div></div><img src="data:image/png;base64,${RB_LOGO_B64}" style="width:58px;height:58px;object-fit:contain"></div>
+      <div style="font-size:15px;font-weight:700;color:#14203B">${esc(r.st.name)}</div><div style="font-size:11.5px;color:#5C6B88;margin-bottom:6px">${esc(clsName(r.st.cls) || '')} · ${esc(fmtD(today()))}</div>`;
+    const sec = l => `<div style="background:#1B3A7A;color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:5px 9px;margin-top:12px">${l}</div>`;
+    const row = (i, t, dv) => `<div style="display:flex;${dv ? 'flex-direction:row-reverse;' : ''}gap:8px;border:1px solid #D7DEEC;border-top:0;padding:6px 9px;font-size:${dv ? 13 : 11.5}px;line-height:1.5;color:#14203B"><div style="flex:none;width:22px;font-weight:700;color:#1B3A7A;text-align:center">${i}</div><div style="flex:1;${dv ? 'direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif' : ''}">${esc(t)}</div></div>`;
+    const est = (t, dv) => 16 + Math.ceil(t.length / (dv ? 70 : 88)) * (dv ? 20 : 17);
+    const pages = []; let cur = head, h = 130;
+    [['Mathematics', 'Maths'], ['English', 'English'], ['Dhivehi', 'Dhivehi']].forEach(([k, l]) => {
+      if (!r.g[k].length) return;
+      if (h + 60 > 900) { pages.push(cur); cur = ''; h = 0; }
+      cur += sec(l + ' (' + r.g[k].length + ')'); h += 30;
+      r.g[k].forEach((t, i) => {
+        const e = est(t, k === 'Dhivehi');
+        if (h + e > 900) { pages.push(cur); cur = sec(l + ' (continued)'); h = 30; }
+        cur += row(i + 1, t, k === 'Dhivehi'); h += e;
+      });
+    });
+    if (!pages.length && !cur.includes('#D7DEEC')) cur += '<div style="margin-top:16px;color:#5C6B88">No learning goals chosen.</div>';
+    pages.push(cur);
+    const images = [];
+    for (const p of pages) images.push(await rbPageJpeg(p));
+    exportBlob('Learning goals - ' + r.st.name, rbBuildPdf(images), 'pdf');
+  } catch (e) { toast('Could not create the PDF on this device.'); }
+};
+(function () {
+  const prevForm = vStudentForm;
+  vStudentForm = function (id) {
+    const h = prevForm.apply(this, arguments);
+    if (id === 'new') return h;
+    const btns = `<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-a="goalsPdf" data-v="${esc(id)}">${ico('pdf', 18)}Export PDF</button><button class="btn ghost sm" data-a="goalsXlsx" data-v="${esc(id)}">Export Excel</button></div>`;
+    const i = h.indexOf('<div class="lg-tabs">');
+    return i >= 0 ? h.slice(0, i) + btns + h.slice(i) : h;
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
