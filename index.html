@@ -5967,7 +5967,7 @@ function vAttendTeacher() {
   <div class="row" style="margin-bottom:10px;justify-content:space-between"><span class="sub">${marked} of ${list.length} marked</span><button class="btn ghost sm" data-a="markAll" ${list.length ? '' : 'disabled'}>Mark all present</button></div>
   <div class="card">${list.length ? list.map(s => `<div class="li" style="cursor:default">
     <div class="av" style="background:${levelColor(s.level)}">${esc(initials(s.name))}</div>
-    <div class="grow"><b>${esc(s.name)}</b><div class="sub">${esc(s.acad || s.level || '')}</div></div>
+    <div class="grow"><b>${esc(s.name)}</b><div class="sub">${esc(clsName(s.cls) || '')}</div></div>
     <div class="seg" style="grid-auto-columns:auto">${[['P', 'P'], ['L', 'L'], ['A', 'A'], ['M', 'M']].map(([v, l]) => `<button class="${rec[s.id] === v ? 'on ' + v : ''}" data-a="mark" data-id="${s.id}" data-v="${v}" style="min-width:44px">${l}</button>`).join('')}</div></div>`).join('') : '<div class="empty">No students under this teacher yet. Share students in Auto-group.</div>'}</div>
   <div class="row" style="margin-top:14px"><button class="btn full" data-a="attSave">Save attendance</button></div>`;
 }
@@ -5992,7 +5992,7 @@ function homeCounts() { return ''; }   // programme and learning-profile counts 
 /* Student rows show the academic level */
 stRow = function (s) {
   return `<div class="li" data-a="stack" data-v="student:${s.id}"><div class="av" style="background:${levelColor(s.level)}">${esc(initials(s.name))}</div>
-    <div class="grow"><b>${esc(s.name)}</b><div class="sub">${esc(s.acad || s.level)} · attendance ${rateOf(s.id)}</div></div>${ico('chev', 18)}</div>`;
+    <div class="grow"><b>${esc(s.name)}</b><div class="sub">${clsName(s.cls) ? esc(clsName(s.cls)) + ' · ' : ''}attendance ${rateOf(s.id)}</div></div>${ico('chev', 18)}</div>`;
 };
 
 /* Import: the class column of the file becomes each student's academic level */
@@ -7207,7 +7207,7 @@ function vAttendTeacher() {
   </div>
   <div class="att-stats">${stat(c.P, 'Present', 'p')}${stat(c.L, 'Late', 'l')}${stat(c.A, 'Absent', 'a')}${stat(c.M, 'Mainstream', 'm')}</div>
   <div class="att-bar"><span class="sub">${marked} of ${list.length} marked</span><button class="btn ghost sm" data-a="markAll" ${list.length ? '' : 'disabled'}>Mark all present</button></div>
-  <div class="card att-list">${list.length ? list.map(s => `<div class="att-row"><div class="av" style="background:${levelColor(s.level)}">${esc(initials(s.name))}</div><div class="att-name"><b>${esc(s.name)}</b><div class="sub">${esc(s.acad || s.level || '')}</div></div><div class="att-marks">${[['P', 'P'], ['L', 'L'], ['A', 'A'], ['M', 'M']].map(([v, l]) => `<button class="${rec[s.id] === v ? 'on ' + v : ''}" data-a="mark" data-id="${s.id}" data-v="${v}">${l}</button>`).join('')}</div></div>`).join('') : '<div class="empty">No students under this teacher yet. Share students in Auto-group.</div>'}</div>
+  <div class="card att-list">${list.length ? list.map(s => `<div class="att-row"><div class="av" style="background:${levelColor(s.level)}">${esc(initials(s.name))}</div><div class="att-name"><b>${esc(s.name)}</b><div class="sub">${esc(clsName(s.cls) || '')}</div></div><div class="att-marks">${[['P', 'P'], ['L', 'L'], ['A', 'A'], ['M', 'M']].map(([v, l]) => `<button class="${rec[s.id] === v ? 'on ' + v : ''}" data-a="mark" data-id="${s.id}" data-v="${v}">${l}</button>`).join('')}</div></div>`).join('') : '<div class="empty">No students under this teacher yet. Share students in Auto-group.</div>'}</div>
   <div class="row" style="margin-top:14px"><button class="btn full" data-a="attSave">Save attendance</button></div>`;
 }
 
@@ -9403,6 +9403,118 @@ ACT.goalsPdf = async d => {
     const btns = `<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-a="goalsPdf" data-v="${esc(id)}">${ico('pdf', 18)}Export PDF</button><button class="btn ghost sm" data-a="goalsXlsx" data-v="${esc(id)}">Export Excel</button></div>`;
     const i = h.indexOf('<div class="lg-tabs">');
     return i >= 0 ? h.slice(0, i) + btns + h.slice(i) : h;
+  };
+})();
+
+/* ==================== Meetings: staff present and absent in each meeting (view, PDF, print), attendance report for all meetings; Budget: smart summary card ==================== */
+function mStaffIds(m) { return (m.att || []).filter(x => !String(x).startsWith('par:') && !String(x).startsWith('ext:')); }
+function mAbsentNames(m) { const p = mStaffIds(m); return DB.teachers.filter(t => !p.includes(t.id)).map(t => t.name); }
+(function () {
+  const prevView = vMeetingView;
+  vMeetingView = function (id) {
+    let html = prevView(id);
+    const m = mList().find(x => x.id === id); if (!m) return html;
+    const pres = mAttNames(m), abs = mAbsentNames(m);
+    html = html.replace(/<div class="f" style="margin-top:0">Attendees \(\d+\)<\/div>/, `<div class="f" style="margin-top:0">Staff present (${pres.length})</div>`);
+    const absCard = `<div class="card" style="margin-top:10px"><div class="f" style="margin-top:0">Staff absent (${abs.length})</div><div class="att-wrap" style="margin-top:6px">${abs.map(n => `<span class="att-chip" style="background:#FCE7E7;color:#A52E2E">${esc(n)}</span>`).join('') || '<span class="sub">Everyone was present.</span>'}</div></div>`;
+    const mk = '<div class="card" style="margin-top:10px"><div class="f" style="margin-top:0">Parents attended';
+    return html.includes(mk) ? html.replace(mk, absCard + mk) : html + absCard;
+  };
+  vMeetings = function () {
+    const list = mList().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const rows = list.map(m => { const np = mParIds(m).length, ns = mStaffIds(m).length, na = mAbsentNames(m).length; return `<div class="card" style="margin-bottom:10px"><div class="li" data-a="stack" data-v="meeting:${m.id}"><div class="grow"><b>${esc(m.title || 'Meeting')}</b><div class="sub">${esc(fmtD(m.date))}${m.time ? ' · ' + esc(m.time) : ''}</div><div class="row" style="gap:6px;margin-top:6px"><span class="tag ok">${ns} present</span>${na ? `<span class="tag bad">${na} absent</span>` : ''}${np ? `<span class="tag">${np} parent${np === 1 ? '' : 's'}</span>` : ''}</div></div>${ico('chev', 18)}</div></div>`; }).join('');
+    return `<div class="between"><h1>Meetings</h1>${list.length ? `<button class="btn ghost sm" data-a="mReport">${ico('pdf', 18)}Attendance report</button>` : ''}</div>
+    <div class="row" style="margin-bottom:12px"><button class="btn full" data-a="stack" data-v="meetingNew">New meeting</button></div>
+    ${list.length ? rows : '<div class="empty">No meetings recorded yet. Tap New meeting to add the minutes and who attended.</div>'}`;
+  };
+  ACT.mPdf = async d => {
+    const m = mList().find(x => x.id === d.v); if (!m) return toast('Meeting not found.');
+    let photo = null; try { photo = await meetingLogo(); } catch (e) { photo = null; }
+    const doc = new PdfDoc({ title: 'Meeting minutes', sub: (m.title || 'Meeting') + ' · ' + fmtD(m.date), brand: PDF_BRAND(), photo });
+    doc.section('Meeting details');
+    doc.meta([['Date', mShort(m.date)], ['Time', m.time || '—'], ['Venue', m.venue || '—']]);
+    const pres = mStaffIds(m);
+    doc.section('Staff attendance');
+    const staff = DB.teachers.map(t => [t.name, pres.includes(t.id) ? 'Present' : 'Absent']);
+    (m.att || []).filter(x => String(x).startsWith('ext:')).forEach(x => staff.push([attName(x), 'Present']));
+    doc.table([{ h: 'No.', w: 10, align: 'center' }, { h: 'Name', w: 65 }, { h: 'Attendance', w: 25, align: 'center' }], staff.length ? staff.map((r, i) => [String(i + 1), r[0], r[1]]) : [['—', 'No staff recorded', '']]);
+    const ids = mParIds(m);
+    if (ids.length) {
+      doc.section('Parents attended (' + ids.length + ')');
+      doc.table([{ h: 'No.', w: 10, align: 'center' }, { h: 'Parent', w: 45 }, { h: 'Student', w: 45 }], ids.map((sid, i) => { const p = mParLabel(sid); return [String(i + 1), p.parent, p.student]; }));
+    }
+    doc.section('Minutes');
+    const pts = mPoints(m);
+    doc.table([{ h: 'No.', w: 12, align: 'center' }, { h: 'Point', w: 88 }], pts.length ? pts.map((p, i) => [String(i + 1), p]) : [['—', 'No minutes recorded.']]);
+    doc.sign(['Leading teacher: ' + MEETING_LEADER]);
+    exportFile('Minutes-' + (m.date || 'meeting'), doc.build());
+  };
+  ACT.mReport = async () => {
+    const list = mList().slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    if (!list.length) return toast('No meetings yet.');
+    let photo = null; try { photo = await meetingLogo(); } catch (e) { photo = null; }
+    const doc = new PdfDoc({ title: 'Meeting attendance report', sub: list.length + ' meetings · ' + fmtD(today()), brand: PDF_BRAND(), photo });
+    const tot = list.reduce((a, m) => a + mStaffIds(m).length, 0), totA = list.reduce((a, m) => a + mAbsentNames(m).length, 0), totP = list.reduce((a, m) => a + mParIds(m).length, 0);
+    doc.stat([[list.length, 'Meetings'], [tot, 'Staff present', PDFC.ok], [totA, 'Staff absent', PDFC.bad], [totP, 'Parents']]);
+    doc.section('Each meeting');
+    doc.table([{ h: 'Date', w: 15 }, { h: 'Meeting', w: 30 }, { h: 'Present', w: 11, align: 'center' }, { h: 'Absent staff', w: 32 }, { h: 'Parents', w: 12, align: 'center' }],
+      list.map(m => [mShort(m.date), m.title || 'Meeting', String(mStaffIds(m).length), mAbsentNames(m).join(', ') || '—', String(mParIds(m).length)]));
+    doc.section('Each teacher');
+    doc.table([{ h: 'Teacher', w: 50 }, { h: 'Present', w: 16, align: 'center' }, { h: 'Absent', w: 16, align: 'center' }, { h: 'Rate', w: 18, align: 'center' }],
+      DB.teachers.map(t => { const p = list.filter(m => mStaffIds(m).includes(t.id)).length, a = list.length - p; return [t.name, String(p), String(a), Math.round(p / list.length * 100) + '%']; }));
+    doc.sign(['Leading teacher: ' + MEETING_LEADER]);
+    exportFile('Meeting-attendance-report', doc.build());
+  };
+  const prevHtml = meetingHtml;
+  meetingHtml = function (m) {
+    const abs = mAbsentNames(m);
+    return prevHtml(m).replace(/(<tr><td class="k">Attendees<\/td><td colspan="3">[\s\S]*?<\/td><\/tr>)/, `$1<tr><td class="k">Absent</td><td colspan="3">${abs.length ? esc(abs.join(', ')) : '—'}</td></tr>`).replace('<td class="k">Attendees</td>', '<td class="k">Present</td>');
+  };
+})();
+
+/* Budget: a smart summary card with a glowing border and an automatic insight */
+(function () {
+  const css = `.bg-ai{position:relative;border-radius:22px;padding:2px;margin:12px 0;background:linear-gradient(120deg,#3EC5F0,#7B61FF,#1F5BC4,#3EC5F0);background-size:300% 300%;animation:bgFlow 8s ease infinite;box-shadow:0 14px 34px rgba(31,91,196,.28)}
+@keyframes bgFlow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.bg-ai-in{position:relative;overflow:hidden;border-radius:20px;padding:16px;color:#fff;background:radial-gradient(circle at 100% 0%,rgba(123,97,255,.55),transparent 55%),radial-gradient(circle at 0% 100%,rgba(62,197,240,.35),transparent 50%),linear-gradient(150deg,#0A1F4D,#122E6E 60%,#0A2F72)}
+.bg-ai-in::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.08) 45%,transparent 60%);transform:translateX(-100%);animation:sweep 5s ease-in-out infinite}
+.bg-ai .k{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.8;display:flex;align-items:center;gap:6px}
+.bg-ai .big{font-size:30px;font-weight:800;letter-spacing:-.5px;margin:4px 0 12px;font-variant-numeric:tabular-nums}
+.bg-ring{display:flex;align-items:center;gap:14px}
+.bg-ring svg{flex:none}
+.bg-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.bg-mini div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;backdrop-filter:blur(6px)}
+.bg-mini span{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.bg-mini b{font-size:14px;font-variant-numeric:tabular-nums}
+.bg-insight{margin-top:12px;display:flex;gap:8px;align-items:flex-start;background:rgba(255,255,255,.1);border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+.bg-insight i{font-style:normal;font-size:15px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const prevB = vBudget;
+  vBudget = function () {
+    const html = prevB();
+    const y = bgYear(), s = bgStats(y);
+    const pct = s.avail ? Math.min(100, Math.round(s.spent / s.avail * 100)) : (s.spent ? 100 : 0);
+    const cats = {}; s.items.filter(i => i.kind === 'out').forEach(i => { cats[i.cat || 'Other'] = (cats[i.cat || 'Other'] || 0) + (Number(i.amount) || 0); });
+    const top = Object.entries(cats).sort((a, b) => b[1] - a[1])[0];
+    const now = dOf(today()), months = String(now.getFullYear()) === y ? now.getMonth() + 1 : 12;
+    const pace = s.spent / Math.max(1, months) * 12, endLeft = s.avail - pace;
+    let tip;
+    if (!s.plan && !s.items.length) tip = 'Set the budget for ' + y + ' and add expenses — this card will track spending and warn you early.';
+    else if (!s.plan) tip = 'No budget set for ' + y + ' yet. Tap Edit budget to set it and see how much is left.';
+    else if (s.spent > s.avail) tip = 'Over budget by ' + mvr(s.spent - s.avail) + '. Review the biggest category' + (top ? ' (' + top[0] + ')' : '') + '.';
+    else tip = pct + '% used' + (top ? '. Biggest spend: ' + top[0] + ' (' + mvr(top[1]) + ')' : '') + '. ' + (String(now.getFullYear()) === y && s.spent ? (endLeft >= 0 ? 'At this pace the year ends with about ' + mvr(endLeft) + ' left.' : 'At this pace you will need about ' + mvr(-endLeft) + ' more by December.') : '');
+    const r = 26, c = 2 * Math.PI * r, col = s.spent > s.avail && s.spent ? '#FF8A8A' : '#7FE3FF';
+    const card = `<div class="bg-ai"><div class="bg-ai-in">
+      <div class="between" style="position:relative;z-index:1"><span class="k">${ico('sparkle', 14)} Balance left · ${esc(y)}</span><button class="bg-set" data-a="bgPlanEdit">${s.plan ? 'Edit budget' : 'Set budget'}</button></div>
+      <div class="bg-ring" style="position:relative;z-index:1"><div class="grow"><div class="big">${esc(mvr(s.avail - s.spent))}</div></div>
+        <svg width="66" height="66" viewBox="0 0 66 66"><circle cx="33" cy="33" r="${r}" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="7"/><circle cx="33" cy="33" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(c * pct / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 33 33)"/><text x="33" y="37" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">${pct}%</text></svg></div>
+      <div class="bg-mini" style="position:relative;z-index:1"><div><span>Budget</span><b>${esc(mvr(s.plan).replace('MVR ', ''))}</b></div><div><span>Income</span><b>${esc(mvr(s.income).replace('MVR ', ''))}</b></div><div><span>Spent</span><b>${esc(mvr(s.spent).replace('MVR ', ''))}</b></div></div>
+      <div class="bg-insight" style="position:relative;z-index:1"><i>✦</i><span>${esc(tip)}</span></div>
+    </div></div>`;
+    const a = html.indexOf('<div class="bg-hero">'), b = html.indexOf('<div class="bg-add">');
+    if (a < 0 || b < 0) return html;
+    const mid = html.slice(a, b), planAt = mid.indexOf('<div class="card" style="margin-top:-2px">');
+    return html.slice(0, a) + card + (planAt >= 0 ? mid.slice(planAt) : '') + html.slice(b);
   };
 })();
 
