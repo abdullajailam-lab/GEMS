@@ -10386,7 +10386,7 @@ function rdWords(sid, L) { const k = (rdx().know || {})[sid]; return (k && k[L +
     else this.logo(M, top, s);
     const tx = M + s + 10;
     this.text(school(this), tx, top + (first ? 8 : 3), { size: first ? 15 : 11, bold: true, color: PDFC.ink });
-    if (first) this.text('GEMS Unit  ·  Sh. Milandhoo, Maldives', tx, top + 27, { size: 8.5, color: PDFC.muted });
+    if (first) this.text('GEMS Department  ·  Sh. Milandhoo, Maldives', tx, top + 27, { size: 8.5, color: PDFC.muted });
     const maxW = W - 2 * M - (tx - M) - 150;
     if (first) {
       this.text('REPORT', W - M, top + 6, { size: 6.8, bold: true, color: PDFC.muted, align: 'right', sp: 1 });
@@ -10475,6 +10475,90 @@ function rdWords(sid, L) { const k = (rdx().know || {})[sid]; return (k && k[L +
     // the old footer is skipped: draw nothing for it
     this.line = function () { }; this.text = function () { return 0; };
     try { return prevBuild.call(this); } finally { this.line = line0; this.text = text0; }
+  };
+})();
+
+/* ==================== Inside pages: one calm navy style for every screen (cards, lists, buttons, chips, inputs) ==================== */
+(function () {
+  const css = `:root{--navy:#1E3A8A;--blue:#1E3A8A;--cyan:#1E3A8A;--bg:#F5F6FA;--line:#EBEEF3;--muted:#64748B;--ink:#0F172A;--raise:#E9EDF3;--card:#FFFFFF}
+body:not([data-theme="bee"]):not([data-theme="teal"]){background:#F5F6FA!important;background-image:none!important}
+#main h1{font-size:28px;font-weight:700;letter-spacing:-.7px;color:#0F172A}
+#main .sec{margin:22px 4px 10px}#main .sec h3{font-size:12px;font-weight:700;letter-spacing:.6px;color:#64748B}#main .sec h3::before{display:none}
+#main .card{border:1px solid #EBEEF3!important;border-radius:20px!important;box-shadow:none!important;background:#fff}
+#main .btn{background:#1E3A8A!important;box-shadow:none!important;border-radius:14px!important;font-weight:700!important;color:#fff!important}
+#main .btn.ghost{background:#fff!important;color:#1E3A8A!important;border:1px solid #E2E8F0!important}
+#main .btn::after,#main .btn::before{display:none!important}
+#main .lnk{color:#1E3A8A;font-weight:600}
+#main .chip{border:1px solid #E2E8F0;background:#fff;color:#475569;font-weight:600}#main .chip.on{background:#1E3A8A!important;border-color:#1E3A8A!important;color:#fff!important;box-shadow:none!important}
+#main .seg{background:#E9EDF3;border-radius:13px;padding:3px}#main .seg button{border-radius:10px;font-weight:600;color:#64748B;box-shadow:none}#main .seg button.on{background:#fff!important;color:#0F172A!important;box-shadow:0 1px 3px rgba(15,23,42,.08)!important}
+#main .seg button.on.P{background:#1E3A8A!important;color:#fff!important}#main .seg button.on.A{background:#DC2626!important;color:#fff!important}
+#main .li{border-bottom:1px solid #F1F3F7}#main .li:last-child{border-bottom:0}
+#main .li .av{background:#E8EDF7!important;color:#1E3A8A!important;border-radius:13px}
+#main .ico{background:#F1F5F9!important;color:#1E3A8A!important;border-radius:12px;box-shadow:none!important}
+#main .empty{border:1px solid #EBEEF3;border-radius:18px;background:#fff;color:#64748B}
+#main .kpi{border:1px solid #EBEEF3;border-radius:16px;box-shadow:none}#main .kpi::before,#main .kpi::after{display:none}#main .kpi b{color:#0F172A}
+#main input:not([type=checkbox]):not([type=radio]):not([type=file]),#main select,#main textarea{border:1px solid #E2E8F0;border-radius:12px;background:#fff;box-shadow:none}
+#main input:focus,#main select:focus,#main textarea:focus{border-color:#1E3A8A;outline:none;box-shadow:0 0 0 3px rgba(30,58,138,.12)}
+#main .f{color:#334155;font-weight:600}
+#main .tag{border-radius:8px;font-weight:600}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
+
+/* ==================== Profile report: small dashboard, all students listed and organised, filters, PDF export ==================== */
+(function () {
+  const css = `.pr-bars{padding:6px 14px 12px}.pr-bar{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #F1F3F7}.pr-bar:first-child{border:0}
+.pr-bar span{flex:0 0 42%;font-size:13px;font-weight:600;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pr-bar i{flex:1;height:7px;border-radius:4px;background:#F1F5F9;overflow:hidden}.pr-bar i em{display:block;height:100%;background:#1E3A8A;border-radius:4px}
+.pr-bar b{width:26px;text-align:right;font-size:13px;color:#0F172A}
+.pr-r{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid #F1F3F7;cursor:pointer}.pr-r:first-child{border:0}
+.pr-r .t{flex:1;min-width:0}.pr-r b{display:block;font-size:14px;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.pr-tags span{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:7px;background:#F1F5F9;color:#475569}.pr-tags span.w{background:#FEF2F2;color:#B91C1C}
+.pr-q{width:100%;margin-top:12px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const tchName = s => { const t = DB.teachers.find(x => x.id === s.tch); return t ? String(t.name).trim().replace(/\s+/g, ' ') : ''; };
+  const count = (list, fn) => { const m = {}; list.forEach(s => [].concat(fn(s)).forEach(k => { m[k] = (m[k] || 0) + 1; })); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const bars = rows => { const max = Math.max(1, ...rows.map(r => r[1])); return `<div class="pr-bars">${rows.map(([k, v]) => `<div class="pr-bar"><span>${esc(k)}</span><i><em style="width:${Math.round(v / max * 100)}%"></em></i><b>${v}</b></div>`).join('') || '<div class="rk-n" style="padding:8px 0">No data yet.</div>'}</div>`; };
+  const missing = s => [!s.guardian && 'No parent', !s.phone && 'No contact', !(s.goals || []).length && 'No indicators'].filter(Boolean);
+  vProfileReport = function () {
+    const all = DB.students, list = prFiltered(), q = (S.prQ || '').toLowerCase().trim();
+    const shown = q ? list.filter(s => (s.name + ' ' + tchName(s) + ' ' + gradeOf(s)).toLowerCase().includes(q)) : list;
+    const grades = [...new Set(all.map(gradeOf))].sort(), progs = [...new Set(all.map(s => s.program || 'none'))], cats = [...new Set(all.flatMap(profileCats))];
+    const chip = (key, v, label) => `<button class="chip ${S.pr[key].includes(v) ? 'on' : ''}" data-a="prToggle" data-k="${key}" data-v="${esc(v)}">${esc(label || v)} <span class="cnt">${countFor(key, v)}</span></button>`;
+    const anyF = S.pr.grade.length || S.pr.prog.length || S.pr.cat.length;
+    const withProfile = all.filter(s => profileCats(s).length).length, noInfo = all.filter(s => missing(s).length).length;
+    const groups = {}; shown.forEach(s => { const g = gradeOf(s); (groups[g] = groups[g] || []).push(s); });
+    const rows = Object.keys(groups).sort().map(g => `<div class="mo-sec">${esc(g)} · ${groups[g].length}</div><div class="mo-card">${groups[g].map(s => {
+      const c = profileCats(s), m = missing(s);
+      return `<div class="pr-r" data-a="stack" data-v="student:${s.id}"><div class="at-av">${esc(ini(s.name))}</div><div class="t"><b>${esc(s.name)}</b><div class="pr-tags">${tchName(s) ? `<span>${esc(tchName(s).split(' ')[0])}</span>` : '<span class="w">No teacher</span>'}${s.program ? `<span>${esc(s.program)}</span>` : ''}${c.map(x => `<span>${esc(x)}</span>`).join('')}${m.map(x => `<span class="w">${x}</span>`).join('')}</div></div><span class="mo-ch">›</span></div>`; }).join('')}</div>`).join('');
+    return `<div class="at-hd"><div><small>Milandhoo School · GEMS</small><h1>Profile report</h1></div><button class="rd-lib" data-a="prAllPdf"><svg class="at-ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg>PDF</button></div>
+    <div class="at-sum" style="margin-top:0"><small style="font-size:12px;opacity:.75">All students</small><b style="display:block;font-size:30px;letter-spacing:-.6px">${all.length}</b>
+      <div class="bd-tiles"><div><span>Teachers</span><b>${DB.teachers.length}</b></div><div><span>With learning profile</span><b>${withProfile}</b></div><div><span>Missing info</span><b>${noInfo}</b></div></div></div>
+    <div class="mo-sec">By teacher</div><div class="mo-card" style="margin-top:0">${bars(count(all, s => tchName(s) || 'No teacher'))}</div>
+    <div class="mo-sec">By grade</div><div class="mo-card" style="margin-top:0">${bars(count(all, gradeOf))}</div>
+    <div class="mo-sec">Learning profile</div><div class="mo-card" style="margin-top:0">${bars(count(all.filter(s => profileCats(s).length), profileCats))}</div>
+    <div class="mo-sec">Filter</div><div class="mo-card" style="margin-top:0;padding:12px 14px">
+      <div class="f" style="margin-top:0">Grade</div><div class="chips" style="margin-top:6px">${grades.map(g => chip('grade', g)).join('')}</div>
+      ${progs.length > 1 || progs[0] !== 'none' ? `<div class="f" style="margin-top:12px">Programme</div><div class="chips" style="margin-top:6px">${progs.map(p => chip('prog', p, p === 'none' ? 'No programme' : p)).join('')}</div>` : ''}
+      ${cats.length ? `<div class="f" style="margin-top:12px">Learning profile</div><div class="chips" style="margin-top:6px">${cats.map(c => chip('cat', c)).join('')}</div>` : ''}
+      ${anyF ? '<button class="lnk" style="margin-top:10px" data-a="prReset">Clear filters</button>' : ''}</div>
+    <input id="prQ" class="pr-q" placeholder="Search name, teacher or grade" value="${esc(S.prQ || '')}">
+    <div class="at-save"><button class="g" data-a="prPdf" ${list.length ? '' : 'disabled'}>Detailed PDF · ${list.length}</button><button class="p" data-a="prAllPdf">Summary PDF</button></div>
+    <div id="prList">${rows || '<div class="at-empty">No students match.</div>'}</div>`;
+  };
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'prQ') { S.prQ = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('prQ'); if (el) { el.focus(); try { el.setSelectionRange(p, p); } catch (x) { } } } });
+  ACT.prAllPdf = () => {
+    const all = DB.students.slice().sort((a, b) => gradeOf(a).localeCompare(gradeOf(b)) || a.name.localeCompare(b.name));
+    const d = new PdfDoc({ title: 'Student profile summary', sub: all.length + ' students · ' + DB.teachers.length + ' teachers', brand: PDF_BRAND() });
+    d.stat([[String(all.length), 'Students'], [String(DB.teachers.length), 'Teachers'], [String(all.filter(s => profileCats(s).length).length), 'With learning profile'], [String(all.filter(s => missing(s).length).length), 'Missing info']]);
+    d.section('By teacher');
+    d.table([{ h: 'Teacher', w: 70 }, { h: 'Students', w: 30, align: 'right' }], count(all, s => tchName(s) || 'No teacher').map(([k, v]) => [k, String(v)]));
+    d.section('By grade');
+    d.table([{ h: 'Grade', w: 70 }, { h: 'Students', w: 30, align: 'right' }], count(all, gradeOf).map(([k, v]) => [k, String(v)]));
+    d.section('All students');
+    d.table([{ h: '#', w: 6 }, { h: 'Student', w: 34 }, { h: 'Grade', w: 14 }, { h: 'Teacher', w: 18 }, { h: 'Learning profile', w: 28 }],
+      all.map((s, i) => [String(i + 1), { t: s.name, b: true }, gradeOf(s), tchName(s) || '—', profileCats(s).join(', ') || '—']));
+    d.sign(['GEMS coordinator', 'Principal']);
+    exportFile('Student-profile-summary', d.build());
   };
 })();
 
