@@ -9679,6 +9679,92 @@ function indIcpApply() {
   });
 })();
 
+/* ==================== Home page: modern layout (light header, attendance card, quick actions, teachers who have not marked, coming up) ==================== */
+(function () {
+  const css = `body.hm #top{display:none}
+.hm-hd{padding:calc(14px + env(safe-area-inset-top,0px)) 4px 4px;display:flex;justify-content:space-between;align-items:center}
+.hm-br{display:flex;align-items:center;gap:10px}.hm-br .logo{width:36px!important;height:36px!important}
+.hm-br b{font-size:15px;letter-spacing:.3px;display:block;color:#0F172A}.hm-br small{display:block;font-size:11.5px;color:#64748B;font-weight:500}
+.hm-me{width:38px;height:38px;border-radius:12px;background:#0F172A;color:#fff;font-size:12px;font-weight:700;border:0}
+.hm-gr{padding:14px 4px 0}.hm-gr small{font-size:12.5px;color:#64748B;font-weight:500}.hm-gr h1{font-size:26px;letter-spacing:-.7px;font-weight:700;margin:2px 0 0;color:#0F172A}
+.hm-hero{margin-top:16px;border-radius:24px;background:#0B1B4D;color:#fff;padding:18px;position:relative;overflow:hidden}
+.hm-hero:before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,#2747A8 0%,transparent 55%)}
+.hm-hero>*{position:relative}.hm-ht{display:flex;align-items:center;gap:18px}
+.hm-ring{width:96px;height:96px;flex:none;position:relative}.hm-ring>span{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.hm-ring b{font-size:24px;letter-spacing:-.6px;display:block;line-height:1}.hm-ring em{font-style:normal;font-size:10px;opacity:.65;font-weight:600}
+.hm-st{flex:1;display:grid;gap:10px}.hm-st div{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.hm-st span{opacity:.75;display:flex;align-items:center;gap:8px}.hm-st span i{width:8px;height:8px;border-radius:3px;background:#fff;display:block}.hm-st span i.o{background:rgba(255,255,255,.3)}.hm-st span i.e{background:transparent;border:1.5px solid rgba(255,255,255,.4)}
+.hm-st b{font-size:15px}.hm-hr{height:1px;background:rgba(255,255,255,.12);margin:16px 0 12px}
+.hm-tm{display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:500}.hm-tm span{opacity:.75}.hm-tm b{font-weight:700}
+.hm-pg{height:4px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:8px}.hm-pg i{display:block;height:100%;border-radius:3px;background:#fff}
+.hm-sec{display:flex;justify-content:space-between;align-items:baseline;margin:24px 4px 10px}.hm-sec b{font-size:16px;letter-spacing:-.2px;color:#0F172A}.hm-sec button{border:0;background:none;font-size:13px;color:#1E3A8A;font-weight:600;padding:0}.hm-sec span{font-size:13px;color:#1E3A8A;font-weight:600}
+.hm-card{background:#fff;border-radius:20px;border:1px solid #EBEEF3}
+.hm-qa{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 6px;margin-top:14px}
+.hm-q{text-align:center;border:0;background:none;padding:0}.hm-q div{width:46px;height:46px;border-radius:14px;margin:0 auto;display:grid;place-items:center;background:#F3F5F9;color:#1E3A8A}
+.hm-q div svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.hm-q small{display:block;margin-top:7px;font-size:11.5px;font-weight:600;color:#334155}
+.hm-it{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid #F1F3F7}.hm-it:first-child{border:0}
+.hm-it .t{flex:1;min-width:0}.hm-it .t b{font-size:14px;font-weight:600;display:block;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hm-it .t span{font-size:12px;color:#64748B}
+.hm-av{width:38px;height:38px;border-radius:12px;background:#E8EDF7;color:#1E3A8A;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.hm-av.ok{background:#F1F5F9;color:#64748B}.hm-av svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hm-bt{font-size:12.5px;font-weight:600;color:#fff;background:#1E3A8A;padding:7px 12px;border-radius:10px;border:0;flex:none}
+.hm-dt{width:42px;flex:none;text-align:center}.hm-dt b{display:block;font-size:18px;letter-spacing:-.4px;line-height:1.1;color:#0F172A}.hm-dt span{display:block;font-size:10px;font-weight:700;color:#94A3B8;letter-spacing:.6px}
+.hm-none{padding:16px 14px;font-size:13px;color:#64748B}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const SV = { check: '<path d="M5 12l5 5L20 7"/>', grid: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>' };
+  const sv = k => `<svg viewBox="0 0 24 24">${SV[k]}</svg>`;
+  const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+
+  vHome = function () {
+    const t = today(), info = dayInfo(t), me = tchOf(DB.me);
+    const ids = new Set(DB.students.map(s => s.id)), seen = {};
+    Object.keys(DB.att).forEach(k => { if (k.split('|')[0] !== t) return; const r = DB.att[k]; for (const sid in r) if (ids.has(sid) && r[sid]) seen[sid] = r[sid]; });
+    const vals = Object.values(seen), absent = vals.filter(v => v === 'A').length, present = vals.length - absent;
+    const p = vals.length ? Math.round(present / vals.length * 100) : null;
+    const C = 2 * Math.PI * 40;
+    const ring = `<svg viewBox="0 0 96 96" width="96" height="96"><circle cx="48" cy="48" r="40" stroke="rgba(255,255,255,.14)" stroke-width="8" fill="none"/>${p === null ? '' : `<circle cx="48" cy="48" r="40" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${(C * p / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 48 48)"/>`}</svg>`;
+    const term = info.term;
+    let termL = 'Between terms', prog = 0;
+    if (term) { const tot = dayDiff(term.s, term.e) + 1; prog = Math.max(0, Math.min(100, Math.round((dayDiff(term.s, t) + 1) / tot * 100))); termL = `<b>Term ${term.n}</b> · Week ${info.week} of ${Math.ceil(tot / 7)}`; }
+    const qa = [['check', 'Attend', 'tab', 'attend'], ['grid', 'Timetable', 'tab', 'tt'], ['cam', 'Mark work', 'stack', 'mark'], ['doc', 'Reports', 'stack', 'reports']];
+    // teachers who have not marked today
+    let attHtml = '';
+    if (info.isSchool) {
+      const T = DB.teachers.filter(x => teacherStudents(x.id).length);
+      const done = T.filter(x => Object.keys(DB.att[t + '|T:' + x.id] || {}).length);
+      const not = T.filter(x => !done.includes(x));
+      const rows = not.map(x => { const n = teacherStudents(x.id); const g = [...new Set(n.map(s => clsName(s.cls)).filter(Boolean))].join(', '); return `<div class="hm-it"><div class="hm-av">${esc(ini(x.name))}</div><div class="t"><b>${esc(x.name)}</b><span>${g ? esc(g) + ' · ' : ''}${n.length} student${n.length === 1 ? "" : "s"}</span></div><button class="hm-bt" data-a="hmRemind" data-v="${x.id}">Remind</button></div>`; }).join('')
+        + (done.length ? `<div class="hm-it"><div class="hm-av ok">${sv('check')}</div><div class="t"><b>${esc(done.map(x => x.name).join(', '))}</b><span>Marked today</span></div></div>` : '');
+      attHtml = `<div class="hm-sec"><b>Attendance not marked</b><span>${not.length} of ${T.length} teachers</span></div><div class="hm-card">${not.length || done.length ? rows : '<div class="hm-none">No teachers with students yet.</div>'}${T.length && !not.length ? '' : ''}</div>`;
+    }
+    const ev = allEvents().filter(e => (e.e || e.s) >= t && e.k !== 'tr').sort((a, b) => a.s.localeCompare(b.s)).slice(0, 3);
+    const when = e => { if (e.s <= t) return e.e && e.e !== t ? 'Until ' + fmtShort(e.e) : 'Today'; const d = dayDiff(t, e.s); return d === 1 ? 'Tomorrow' : 'In ' + d + ' days'; };
+    const evHtml = ev.length ? ev.map(e => { const d = dOf(e.s); return `<div class="hm-it"><div class="hm-dt"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${d.toLocaleDateString('en', { month: 'short' }).toUpperCase()}</span></div><div class="t"><b>${esc(e.t)}</b><span>${esc(when(e))} · ${esc((KIND[e.k] || ['Event'])[0])}</span></div></div>`; }).join('') : '<div class="hm-none">No upcoming events.</div>';
+    const dateLine = dOf(t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    return `<div class="hm-hd"><div class="hm-br">${logoSVG(36, false, 'hm')}<div><b>GEMS</b><small>Milandhoo School</small></div></div><button class="hm-me" data-a="tab" data-v="more" aria-label="Account">${esc(ini(me ? me.name : 'GEMS'))}</button></div>
+    <div class="hm-gr"><small>${esc(dateLine)}</small><h1>${esc(greet(new Date().getHours()))}${me ? ', ' + esc(String(me.name).split(/\s+/)[0]) : ''}</h1></div>
+    <div class="hm-hero"><div class="hm-ht"><div class="hm-ring">${ring}<span><div><b>${p === null ? '—' : p + '%'}</b><em>${p === null ? 'NOT MARKED' : 'PRESENT'}</em></div></span></div>
+      <div class="hm-st"><div><span><i></i>Present</span><b>${vals.length ? present : '—'}</b></div><div><span><i class="o"></i>Absent</span><b>${vals.length ? absent : '—'}</b></div><div><span><i class="e"></i>Students</span><b>${DB.students.length}</b></div></div></div>
+      <div class="hm-hr"></div><div class="hm-tm"><span>${termL}</span><span>Today: <b>${esc(info.label)}</b></span></div><div class="hm-pg"><i style="width:${prog}%"></i></div></div>
+    <div class="hm-card hm-qa">${qa.map(([i, l, a, v]) => `<button class="hm-q" data-a="${a}" data-v="${v}"><div>${sv(i)}</div><small>${l}</small></button>`).join('')}</div>
+    ${attHtml}
+    <div class="hm-sec"><b>Coming up</b><button data-a="stack" data-v="calendar">Calendar</button></div><div class="hm-card">${evHtml}</div>`;
+  };
+  ACT.hmRemind = d => {
+    const x = tchOf(d.v); if (!x) return;
+    const msg = `Assalaamu alaikum ${x.name}, please mark today's attendance in GEMS. Thank you.`;
+    if (navigator.share) navigator.share({ text: msg }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(msg).then(() => toast('Reminder copied'), () => toast(msg));
+    else toast(msg);
+  };
+  const prevTop = renderTop;
+  renderTop = function () {
+    prevTop();
+    const home = S.tab === 'home' && !cur();
+    document.body.classList.toggle('hm', home);
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = home ? '#F5F6FA' : '#0A2F72';
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
