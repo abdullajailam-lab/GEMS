@@ -9279,6 +9279,67 @@ function aprFileApply() {
   boot = function () { prevBoot.apply(this, arguments); try { if (aprFileApply()) render(); } catch (e) { console.warn('aprFile', e); } };
 })();
 
+/* ==================== Student form: Academic level and Reading level are hidden (their saved values are kept) ==================== */
+(function () {
+  const prevForm = vStudentForm;
+  vStudentForm = function (id) {
+    let h = prevForm.apply(this, arguments);
+    h = h.replace(/<label class="f" style="margin-top:14px">Academic level(<input id="f_acad" value="[^"]*")[^>]*><\/label>(<div class="sub" style="font-size:12px;margin-top:4px">E English[\s\S]*?<\/div>)?/, (m, inp) => inp.replace('<input', '<input type="hidden"') + '>');
+    h = h.replace(/<div class="f" style="margin-top:14px">Reading level<\/div>\s*<div class="chips"[^>]*>[\s\S]*?<\/div>\s*<label class="f">Or type a new level(<input id="f_lvl"[^>]*>)<\/label>/, (m, inp) => inp.replace('<input', '<input type="hidden"'));
+    return h;
+  };
+})();
+
+/* ==================== Learning goals grouped by subject (Maths · English · Dhivehi buttons, numbered list); timetable photo and timetable tools removed ==================== */
+(function () {
+  const css = `.lg-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--raise);border-radius:12px;padding:4px;margin-top:12px}
+.lg-tabs button{border:0;background:none;border-radius:9px;padding:9px 4px;font-weight:800;font-size:13px;color:var(--muted)}
+.lg-tabs button b{display:inline-block;min-width:22px;margin-left:4px;padding:1px 6px;border-radius:999px;background:rgba(31,91,196,.1);font-size:11px}
+.lg-tabs button.on{background:#fff;color:var(--blue);box-shadow:0 2px 8px rgba(14,27,54,.12)}
+.lg-list{margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.lg-row{display:flex;align-items:flex-start;gap:10px;padding:10px 10px 10px 12px;border-bottom:1px solid var(--line)}
+.lg-row:last-child{border-bottom:0}
+.lg-n{flex:none;width:24px;height:24px;border-radius:8px;background:var(--raise);color:var(--blue);font-size:11.5px;font-weight:800;display:grid;place-items:center;margin-top:1px}
+.lg-t{flex:1;min-width:0;font-size:13.5px;line-height:1.45;color:var(--ink);text-align:left}
+.lg-row.dv{flex-direction:row-reverse}.lg-row.dv .lg-t{text-align:right;direction:rtl;font-size:15px}
+.lg-x{flex:none;width:28px;height:28px;border:0;border-radius:8px;background:#FCE7E7;color:#A52E2E;font-size:16px;font-weight:800;line-height:1}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const SUBS = [['Mathematics', 'Maths'], ['English', 'English'], ['Dhivehi', 'Dhivehi']];
+  ACT.goalSub = d => { S.goalSub = d.v; render(); };
+  const prevForm = vStudentForm;
+  vStudentForm = function (id) {
+    let h = prevForm.apply(this, arguments);
+    const stu = DB.students.find(x => x.id === id);
+    if (!stu) return h;
+    const all = [...IND, ...(DB.custom || [])];
+    const groups = { Mathematics: [], English: [], Dhivehi: [] };
+    ((S.draft && S.draft.goals) || stu.goals || []).forEach(gid => {
+      const g = all.find(x => x.id === gid); if (!g) return;
+      const sb = groups[g.subj] ? g.subj : (/[ހ-޿]/.test(g.text) ? 'Dhivehi' : 'English');
+      if (!groups[sb].some(x => x.id === g.id)) groups[sb].push(g);
+    });
+    let sub = S.goalSub;
+    if (!groups[sub]) sub = SUBS.map(s => s[0]).find(k => groups[k].length) || 'Mathematics';
+    const tabs = `<div class="lg-tabs">${SUBS.map(([k, l]) => `<button class="${k === sub ? 'on' : ''}" data-a="goalSub" data-v="${k}">${l}<b>${groups[k].length}</b></button>`).join('')}</div>`;
+    const list = groups[sub].length
+      ? `<div class="lg-list">${groups[sub].map((g, i) => `<div class="lg-row ${sub === 'Dhivehi' ? 'dv' : ''}"><span class="lg-n">${i + 1}</span><span class="lg-t">${esc(g.text)}</span><button class="lg-x" data-a="goalTog" data-v="${g.id}" aria-label="Remove">×</button></div>`).join('')}</div>`
+      : `<div class="empty" style="margin-top:10px">No ${SUBS.find(s => s[0] === sub)[1]} goals yet.</div>`;
+    const a = h.indexOf('<div class="goalbox"'), b = h.indexOf('<details class="gp"', a);
+    if (a >= 0 && b > a) h = h.slice(0, a) + tabs + list + '\n    ' + h.slice(b);
+    h = h.replace(/<div class="sub" style="margin-top:4px">Dhivehi: \d+ · app version[^<]*<\/div>/, '');
+    return h;
+  };
+  // Timetable: no photo section, no tools card
+  const prevTT = vTT;
+  vTT = function () {
+    let out = prevTT();
+    const p = out.indexOf('<div class="sec"><h3>Timetable photo</h3>');
+    if (p >= 0) { const end = out.indexOf('</div>\n  </div>', p); out = end > p ? out.slice(0, p) + out.slice(end + '</div>\n  </div>'.length) : out.slice(0, p); }
+    out = out.replace(/<div class="card" style="padding:12px;margin-bottom:12px"><div class="f" style="margin-top:0">Timetable tools<\/div>[\s\S]*?<\/div><\/div>/, '');
+    return out;
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
