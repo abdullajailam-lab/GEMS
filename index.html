@@ -9316,7 +9316,9 @@ function aprFileApply() {
 .lg-x{flex:none;width:28px;height:28px;border:0;border-radius:8px;background:#FCE7E7;color:#A52E2E;font-size:16px;font-weight:800;line-height:1}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const SUBS = [['Mathematics', 'Maths'], ['English', 'English'], ['Dhivehi', 'Dhivehi']];
-  ACT.goalSub = d => { S.goalSub = d.v; render(); };
+  ACT.goalSub = d => { S.goalOpen = S.goalOpen === d.v ? null : d.v; render(); };
+  const prevPushG = push;
+  push = function (v) { if (String(v).startsWith('student:')) S.goalOpen = null; return prevPushG.apply(this, arguments); };
   const prevForm = vStudentForm;
   vStudentForm = function (id) {
     let h = prevForm.apply(this, arguments);
@@ -9329,10 +9331,9 @@ function aprFileApply() {
       const sb = groups[g.subj] ? g.subj : (/[ހ-޿]/.test(g.text) ? 'Dhivehi' : 'English');
       if (!groups[sb].some(x => x.id === g.id)) groups[sb].push(g);
     });
-    let sub = S.goalSub;
-    if (!groups[sub]) sub = SUBS.map(s => s[0]).find(k => groups[k].length) || 'Mathematics';
-    const tabs = `<div class="lg-tabs">${SUBS.map(([k, l]) => `<button class="${k === sub ? 'on' : ''}" data-a="goalSub" data-v="${k}">${l}<b>${groups[k].length}</b></button>`).join('')}</div>`;
-    const list = groups[sub].length
+    const sub = groups[S.goalOpen] ? S.goalOpen : null;
+    const tabs = `<div class="lg-tabs">${SUBS.map(([k, l]) => `<button class="${k === sub ? 'on' : ''}" data-a="goalSub" data-v="${k}">${l}<b>${groups[k].length}</b> <span style="font-size:10px">${k === sub ? '▴' : '▾'}</span></button>`).join('')}</div>`;
+    const list = !sub ? '<div class="sub" style="margin-top:8px;font-size:12px;text-align:center">Tap a subject to see its goals</div>' : groups[sub].length
       ? `<div class="lg-list">${groups[sub].map((g, i) => `<div class="lg-row ${sub === 'Dhivehi' ? 'dv' : ''}"><span class="lg-n">${i + 1}</span><span class="lg-t">${esc(g.text)}</span><button class="lg-x" data-a="goalTog" data-v="${g.id}" aria-label="Remove">×</button></div>`).join('')}</div>`
       : `<div class="empty" style="margin-top:10px">No ${SUBS.find(s => s[0] === sub)[1]} goals yet.</div>`;
     const a = h.indexOf('<div class="goalbox"'), b = h.indexOf('<details class="gp"', a);
