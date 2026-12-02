@@ -10372,6 +10372,112 @@ function rdWords(sid, L) { const k = (rdx().know || {})[sid]; return (k && k[L +
   };
 })();
 
+/* ==================== One PDF format for every report (style 1 · classic line, school logo). Report books keep their own format. ==================== */
+(function () {
+  Object.assign(PDFC, { navy: '#1E3A8A', deep: '#0F172A', blue: '#1E3A8A', cyan: '#1E3A8A', ink: '#0F172A', muted: '#64748B', line: '#E2E8F0', soft: '#F4F6FA' });
+  try { meetingLogo().catch(() => { }); } catch (e) { }
+  const P = PdfDoc.prototype;
+  const school = d => (d.brand && d.brand.school && d.brand.school !== 'GEMS') ? d.brand.school : 'Milandhoo School';
+  P.newPage = function (first) {
+    this.ops = []; this.pages.push(this.ops);
+    const W = this.W, M = this.M, logo = MEETING_PHOTO || this.photo;
+    const s = first ? 46 : 26, top = first ? 30 : 18;
+    if (logo) { if (this.images.indexOf(logo) < 0) this.images.push(logo); const r = logo.w / logo.h, w = r >= 1 ? s : s * r, h = r >= 1 ? s / r : s; this.photoAt(logo, M + (s - w) / 2, top + (s - h) / 2, w, h); }
+    else this.logo(M, top, s);
+    const tx = M + s + 10;
+    this.text(school(this), tx, top + (first ? 8 : 3), { size: first ? 15 : 11, bold: true, color: PDFC.ink });
+    if (first) this.text('GEMS Unit  ·  Sh. Milandhoo, Maldives', tx, top + 27, { size: 8.5, color: PDFC.muted });
+    const maxW = W - 2 * M - (tx - M) - 150;
+    if (first) {
+      this.text('REPORT', W - M, top + 6, { size: 6.8, bold: true, color: PDFC.muted, align: 'right', sp: 1 });
+      let sz = 14; while (sz > 9 && pdfW(this.title, true, sz) > Math.max(160, maxW + 150 - 20)) sz -= 0.5;
+      this.text(pdfFit(this.title, Math.max(160, maxW + 130), true, sz), W - M, top + 18, { size: sz, bold: true, color: PDFC.navy, align: 'right' });
+    } else this.text(pdfFit(this.title, W / 2, true, 9.5), W - M, top + 4, { size: 9.5, bold: true, color: PDFC.navy, align: 'right' });
+    const ly = top + s + (first ? 10 : 8);
+    this.rect(M, ly, W - 2 * M, first ? 1.8 : 1.2, PDFC.navy);
+    let y = ly + (first ? 14 : 14);
+    if (first && this.sub) { y += this.para(this.sub, M, y, W - 2 * M, { size: 10, color: PDFC.muted }); y += 4; }
+    this.y = y + (first ? 6 : 2);
+  };
+  P.section = function (t) {
+    this.ensure(40); this.y += 10;
+    this.text(String(t).toUpperCase(), this.M, this.y, { size: 8.5, bold: true, color: PDFC.navy, sp: 0.9 });
+    this.y += 18;
+  };
+  P.meta = function (items) {
+    const per = Math.min(4, items.length), rows = Math.ceil(items.length / per), gap = 7;
+    const W = this.W - 2 * this.M, cw = (W - gap * (per - 1)) / per, bh = 34, h = rows * (bh + gap) - gap;
+    this.ensure(h + 10);
+    items.forEach((it, i) => {
+      const r = Math.floor(i / per), c = i % per, x = this.M + c * (cw + gap), y = this.y + r * (bh + gap);
+      this.rr(x, y, cw, bh, 5, PDFC.soft);
+      this.text(String(it[0]).toUpperCase(), x + 9, y + 7, { size: 6.5, bold: true, color: PDFC.muted, sp: 0.6 });
+      this.text(pdfFit(it[1], cw - 18, true, 10), x + 9, y + 18, { size: 10, bold: true, color: PDFC.ink });
+    });
+    this.y += h + 10;
+  };
+  P.stat = function (items) {
+    const n = items.length, W = this.W - 2 * this.M, gap = 8, w = (W - gap * (n - 1)) / n, h = 48;
+    this.ensure(h + 10);
+    items.forEach((it, i) => {
+      const x = this.M + i * (w + gap), red = /^#(D64545|B91C1C|DC2626)$/i.test(it[2] || '');
+      this.rr(x, this.y, w, h, 5, '#FFFFFF', PDFC.line, 0.8);
+      this.text(String(it[0]), x + 10, this.y + 9, { size: 17, bold: true, color: red ? '#B91C1C' : PDFC.ink });
+      this.text(pdfFit(String(it[1]), w - 20, false, 8), x + 10, this.y + 32, { size: 8, color: PDFC.muted });
+    });
+    this.y += h + 10;
+  };
+  P.bullets = function (list, o = {}) {
+    const size = o.size || 10, w = this.W - 2 * this.M - 14;
+    list.forEach(t => {
+      const lines = pdfWrap(t, w, false, size), h = lines.length * size * 1.45 + 4;
+      this.ensure(h);
+      this.circle(this.M + 3, this.y + 6, 1.8, PDFC.navy);
+      lines.forEach((ln, i) => this.text(ln, this.M + 12, this.y + i * size * 1.45, { size }));
+      this.y += h;
+    });
+    this.y += 4;
+  };
+  P.box = function (txt, o = {}) {
+    const size = o.size || 10, pad = 10, w = this.W - 2 * this.M;
+    const lines = pdfWrap(txt, w - pad * 2, !!o.bold, size), lh = size * 1.5, h = lines.length * lh + pad * 2;
+    this.ensure(h + 6);
+    this.rr(this.M, this.y, w, h, 5, o.bg && !/^#(F|E)/i.test(o.bg) ? o.bg : PDFC.soft);
+    lines.forEach((ln, i) => this.text(ln, this.M + pad, this.y + pad + i * lh, { size, bold: o.bold, color: o.color || PDFC.ink }));
+    this.y += h + 8;
+  };
+  // tables: light header (grey capitals over a line), no stripes
+  const prevTable = P.table;
+  P.table = function (cols, rows, o = {}) {
+    const self = this, rr0 = this.rr, text0 = this.text;
+    let inHead = false;
+    this.rr = function (x, y, w, h, r, fill, stroke, lw) {
+      if (fill === PDFC.navy && h === 24 && !stroke) { inHead = true; self.line(x, y + h, x + w, y + h, '#CBD5E1', 1.2); return; }
+      return rr0.apply(self, arguments);
+    };
+    this.text = function (s, x, y, t = {}) {
+      if (inHead && t.color === '#FFFFFF') { const tt = Object.assign({}, t, { color: PDFC.muted, size: 7.5 }); return text0.call(self, String(s).toUpperCase(), x, y + 1, tt); }
+      inHead = false; return text0.apply(self, arguments);
+    };
+    try { prevTable.call(this, cols, rows, Object.assign({ zebra: false }, o)); } finally { this.rr = rr0; this.text = text0; }
+  };
+  const prevBuild = P.build;
+  P.build = function () {
+    const N = this.pages.length, today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    const line0 = this.line, text0 = this.text, self = this;
+    this.pages.forEach((ops, i) => {
+      this.ops = ops;
+      line0.call(this, this.M, this.H - 40, this.W - this.M, this.H - 40, PDFC.line, 0.8);
+      text0.call(this, school(this) + '  ·  GEMS', this.M, this.H - 31, { size: 7.5, color: '#94A3B8' });
+      text0.call(this, 'Printed ' + today, this.W / 2, this.H - 31, { size: 7.5, color: '#94A3B8', align: 'center' });
+      text0.call(this, 'Page ' + (i + 1) + ' of ' + N, this.W - this.M, this.H - 31, { size: 7.5, color: '#94A3B8', align: 'right' });
+    });
+    // the old footer is skipped: draw nothing for it
+    this.line = function () { }; this.text = function () { return 0; };
+    try { return prevBuild.call(this); } finally { this.line = line0; this.text = text0; }
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
