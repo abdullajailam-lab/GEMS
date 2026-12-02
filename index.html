@@ -9913,6 +9913,34 @@ function indIcpApply() {
   ACT.bgAll = () => { S.bgAll = !S.bgAll; render(); };
 })();
 
+/* ==================== Top bar: light, slim header on every page (matches Home) ==================== */
+(function () {
+  const css = `#top.top{background:rgba(245,246,250,.94)!important;background-image:none!important;color:#0F172A!important;animation:none!important;box-shadow:none!important;border-bottom:1px solid #E7EAF0!important;border-radius:0!important;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);overflow:visible!important}
+#top.top::before,#top.top::after{display:none!important}
+#top .bee-lane,#top .bee-fly{display:none!important}
+.gt-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+.gt-br{display:flex;align-items:center;gap:10px;min-width:0}.gt-br .logo{width:36px!important;height:36px!important;filter:none!important}
+.gt-br b{display:block;font-size:15px;letter-spacing:.3px;color:#0F172A}.gt-br small{display:block;font-size:11.5px;color:#64748B;font-weight:500}
+.gt-me{width:38px;height:38px;border-radius:12px;background:#0F172A;color:#fff;font-size:12px;font-weight:700;border:0;flex:none}
+.gt-bk{width:38px;height:38px;border-radius:12px;background:#fff;border:1px solid #E7EAF0;display:grid;place-items:center;flex:none;color:#0F172A}
+.gt-bk svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gt-t{flex:1;text-align:center;font-size:16px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const prevTop = renderTop;
+  renderTop = function () {
+    prevTop();
+    const c = cur(), me = tchOf(DB.me), who = me ? me.name : 'GEMS';
+    const meBtn = `<button class="gt-me" data-a="tab" data-v="more" aria-label="Account: ${esc(who)}">${esc(ini(who))}</button>`;
+    let title = '';
+    if (c) { const k = c.split(':')[0]; title = TOP_TITLE[k] || TOP_TITLE2[k] || ''; if (!title) { const t = (document.querySelector('#top .bn') || {}).textContent; title = t && t !== 'GEMS' ? t : ''; } }
+    $('#top').innerHTML = c
+      ? `<div class="gt-row"><button class="gt-bk" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><div class="gt-t">${esc(title)}</div>${meBtn}</div>`
+      : `<div class="gt-row"><div class="gt-br">${logoSVG(36, false, 'gt')}<div><b>GEMS</b><small>Milandhoo School</small></div></div>${meBtn}</div>`;
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = '#F5F6FA';
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
