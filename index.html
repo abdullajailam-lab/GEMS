@@ -8949,6 +8949,9 @@ function mParLabel(sid) {
   if (!s) return { parent: 'Parent', student: '' };
   return { parent: s.guardian || 'Parent', student: s.name };
 }
+function mParChipsHtml(d) {
+  return (d.par || []).map(sid => { const p = mParLabel(sid); return `<span class="att-chip">${esc(p.parent)}${p.student ? ' <span style="opacity:.7">(' + esc(p.student) + ')</span>' : ''}<button class="att-x" data-a="mParRm" data-v="${esc(sid)}" aria-label="Remove">×</button></span>`; }).join('') || '<span class="sub">None added.</span>';
+}
 function mParNames(m) { return mParIds(m).map(id => { const p = mParLabel(id); return p.parent + (p.student ? ' (parent of ' + p.student + ')' : ''); }); }
 mAttNames = function (m) { return (m.att || []).filter(x => !String(x).startsWith('par:')).map(attName).filter(Boolean); };
 (function () {
@@ -8960,21 +8963,28 @@ mAttNames = function (m) { return (m.att || []).filter(x => !String(x).startsWit
   };
   const prevForm = vMeetingForm;
   vMeetingForm = function (id) {
-    const html = prevForm(id);
+    let html = prevForm(id);
+    const o1 = html.indexOf('<div class="f" style="margin-top:6px">Other participants</div>'), o2 = html.indexOf('data-a="mAddExt">Add</button></div>', o1);
+    if (o1 >= 0 && o2 > o1) html = html.slice(0, o1) + html.slice(o2 + 'data-a="mAddExt">Add</button></div>'.length);
     const d = S.mDraft;
     const list = DB.students.slice().sort((a, b) => a.name.localeCompare(b.name));
     const q = (S.mParQ || '').toLowerCase();
     const rows = list.map(s => {
-      const on = d.par.includes(s.id), key = (s.name + ' ' + (s.guardian || '') + ' ' + (s.acad || '')).toLowerCase();
-      return `<button class="mpar ${on ? 'on' : ''}" data-a="mPar" data-v="${s.id}" data-q="${esc(key)}" ${q && !key.includes(q) ? 'hidden' : ''}><span class="tk">✓</span><span class="grow"><b>${esc(s.guardian || 'Parent')}</b><small>Parent of ${esc(s.name)}${s.acad ? ' · ' + esc(s.acad) : ''}</small></span><span class="mpar-st">${on ? 'Present' : 'Absent'}</span></button>`;
+      const cn = clsName(s.cls) || '';
+      const on = d.par.includes(s.id), key = (s.name + ' ' + (s.guardian || '') + ' ' + cn).toLowerCase();
+      return `<button class="mpar ${on ? 'on' : ''}" data-a="mPar" data-v="${s.id}" data-q="${esc(key)}" ${q && !key.includes(q) ? 'hidden' : ''}><span class="tk">✓</span><span class="grow"><b>${esc(s.guardian || 'Parent')}</b><small>Parent of ${esc(s.name)}${cn ? ' · ' + esc(cn) : ''}</small></span><span class="mpar-st">${on ? 'Present' : 'Absent'}</span></button>`;
     }).join('');
-    const block = `<div class="f" style="margin-top:16px">Parents attending <span class="sub" id="mParCount">(${d.par.length} of ${list.length} present)</span></div>
-      ${list.length ? `<div class="mpar-tools"><input id="mParQ" value="${esc(S.mParQ || '')}" placeholder="Search parent or student"><button class="btn ghost sm" data-a="mParAll">All present</button><button class="btn ghost sm" data-a="mParNone">Clear</button></div>
-      <div class="mpar-list">${rows}</div>` : '<div class="sub">Add students first. Each student\'s parent appears here.</div>'}`;
+    const picker = S.mParOpen ? (list.length ? `<div class="card" style="margin:10px 0 0;padding:10px;background:#FAFBFE"><div class="mpar-tools" style="margin-top:0"><input id="mParQ" value="${esc(S.mParQ || '')}" placeholder="Search parent or student"><button class="btn ghost sm" data-a="mParAll">All</button><button class="btn ghost sm" data-a="mParNone">Clear</button></div>
+      <div class="mpar-list">${rows}</div><button class="btn sm full" data-a="mParOpen" style="margin-top:10px">Done</button></div>` : '<div class="sub" style="margin-top:8px">Add students first. Each student\'s parent appears here.</div>') : '';
+    const block = `<div class="f" style="margin-top:16px">Parents attending <span class="sub" id="mParCount">(${d.par.length})</span></div>
+      <div class="att-wrap" id="mParChips" style="margin:6px 0 8px">${mParChipsHtml(d)}</div>
+      ${S.mParOpen ? '' : '<button class="btn ghost sm" data-a="mParOpen">+ Add parent</button>'}${picker}`;
     const marker = '<div class="f" style="margin-top:16px">Minutes</div>';
     return html.includes(marker) ? html.replace(marker, block + marker) : html + block;
   };
-  const parCount = () => { const e = document.getElementById('mParCount'); if (e) e.textContent = '(' + S.mDraft.par.length + ' of ' + DB.students.length + ' present)'; };
+  const parCount = () => { const e = document.getElementById('mParCount'); if (e) e.textContent = '(' + S.mDraft.par.length + ')'; const c = document.getElementById('mParChips'); if (c) c.innerHTML = mParChipsHtml(S.mDraft); };
+  ACT.mParOpen = () => { mKeep(); S.mParOpen = !S.mParOpen; if (!S.mParOpen) S.mParQ = ''; render(); };
+  ACT.mParRm = d => { mKeep(); S.mDraft.par = S.mDraft.par.filter(x => x !== d.v); render(); };
   ACT.mPar = (d, el) => {
     const p = S.mDraft.par, i = p.indexOf(d.v);
     if (i >= 0) p.splice(i, 1); else p.push(d.v);
@@ -8996,6 +9006,7 @@ mAttNames = function (m) { return (m.att || []).filter(x => !String(x).startsWit
   });
   const prevSave = ACT.mSave;
   ACT.mSave = function () {
+    S.mParOpen = false;
     const d = S.mDraft;
     if (d && d.par) { d.att = d.att.filter(x => !String(x).startsWith('par:')).concat(d.par.map(x => 'par:' + x)); }
     S.mParQ = '';
