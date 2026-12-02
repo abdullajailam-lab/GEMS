@@ -8611,6 +8611,441 @@ Object.assign(ACT, {
   }
 });
 
+/* ==================== Bottom bar: Home, Students, Attend, Timetable, Budget, Meetings, More ==================== */
+IC.wallet = '<path d="M4 7.5h15.5a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5h11.5v3"/><path d="M15.5 13.75h2"/>';
+IC.meet = '<path d="M9 3.5h6v3H9z"/><path d="M8.5 5H5.5v15.5h13V5h-3"/><path d="M8.5 11.5h7M8.5 15.5h5"/>';
+IC.clock = '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>';
+NAV.splice(0, NAV.length,
+  ['home', 'Home', 'home'], ['students', 'Students', 'people'], ['attend', 'Attend', 'check'], ['tt', 'Timetable', 'grid'],
+  ['budget', 'Budget', 'wallet'], ['meetings', 'Meetings', 'meet'], ['more', 'More', 'dots']);
+Object.assign(TAB_TITLE, { budget: 'Budget', meetings: 'Meetings' });
+(function () {
+  const prevRoute = routeMain;
+  routeMain = function () {
+    if (!sbSession()) return prevRoute();   // the sign-in gate still comes first
+    if (!cur() && S.tab === 'budget') return vBudget();
+    if (!cur() && S.tab === 'meetings') return vMeetings();
+    return prevRoute();
+  };
+})();
+
+/* ==================== Shared styles for the new screens ==================== */
+(function () {
+  const css = `
+#nav{grid-template-columns:repeat(7,1fr)!important;padding-left:2px!important;padding-right:2px!important}
+#nav button{min-width:0;font-size:9.5px;letter-spacing:-.1px;padding:6px 0 4px}
+#nav button svg{width:21px;height:21px}
+#nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Timetable day view */
+.ttd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.ttd-head h1{margin:0}
+.ttd-head .sub{margin-top:2px}
+.ttd-tools{display:flex;gap:8px}
+.ttd-ib{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--blue);font-weight:800;font-size:13px}
+.ttd-ib svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ttd-days{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.ttd-day{border:1px solid var(--line);background:#fff;border-radius:14px;padding:8px 0 7px;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;transition:all .2s}
+.ttd-day span{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ttd-day b{font-size:19px;font-weight:800;line-height:1.15;color:var(--ink)}
+.ttd-day.td::after{content:"";position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--cyan)}
+.ttd-day.on{background:linear-gradient(135deg,var(--blue),var(--navy));border-color:transparent;box-shadow:0 8px 18px rgba(31,91,196,.28)}
+.ttd-day.on span{color:rgba(255,255,255,.8)}.ttd-day.on b{color:#fff}
+.ttd-sum{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.ttd-sum div{padding:9px 4px;text-align:center;border-right:1px solid var(--line)}
+.ttd-sum div:last-child{border-right:0}
+.ttd-sum b{display:block;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.ttd-sum span{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ttd-list{display:flex;flex-direction:column;gap:8px}
+.ttd-row{display:grid;grid-template-columns:50px 1fr;gap:10px;align-items:stretch;cursor:pointer}
+.ttd-time{display:flex;flex-direction:column;justify-content:center;font-variant-numeric:tabular-nums}
+.ttd-time b{font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.2}
+.ttd-time small{font-size:11.5px;font-weight:700;color:var(--muted)}
+.ttd-card{position:relative;background:#fff;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:9px 12px;display:flex;align-items:center;gap:10px;min-height:56px;box-shadow:0 1px 2px rgba(14,27,54,.04);transition:transform .15s}
+.ttd-card:active{transform:scale(.985)}
+.ttd-card .grow b{display:block;font-size:14.5px;font-weight:800;line-height:1.25}
+.ttd-card .grow small{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-top:1px}
+.ttd-p{flex:none;font-size:10.5px;font-weight:800;color:var(--blue);background:var(--raise);border-radius:7px;padding:3px 7px;letter-spacing:.03em}
+.ttd-free{display:flex;align-items:center;gap:10px;border:1px dashed #C8D3E6;background:#FAFBFE;border-radius:12px;padding:0 12px;min-height:44px;color:var(--muted);font-size:13px;font-weight:700}
+.ttd-free em{margin-left:auto;font-style:normal;color:var(--blue);font-weight:800;font-size:12.5px}
+.ttd-row.past .ttd-card,.ttd-row.past .ttd-free{opacity:.6}
+.ttd-row.now .ttd-card,.ttd-row.now .ttd-free{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,181,220,.16)}
+.ttd-row.now .ttd-time b{color:var(--blue)}
+.ttd-live{flex:none;font-size:10px;font-weight:800;color:#fff;background:var(--cyan);border-radius:999px;padding:3px 8px;text-transform:uppercase;letter-spacing:.06em}
+.ttd-brk{display:flex;align-items:center;gap:10px;margin:4px 0;font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.ttd-brk::before,.ttd-brk::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* Budget */
+.bg-year{display:flex;align-items:center;gap:6px}
+.bg-year button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--blue);font-size:18px;font-weight:800}
+.bg-year b{min-width:48px;text-align:center;font-size:15px}
+.bg-hero{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 10px 26px rgba(10,47,114,.28)}
+.bg-hero .k{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.bg-hero .big{font-size:28px;font-weight:800;letter-spacing:-.4px;margin:2px 0 10px;font-variant-numeric:tabular-nums}
+.bg-bar{height:8px;border-radius:8px;background:rgba(255,255,255,.2);overflow:hidden}
+.bg-bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#A6EBFF,var(--sky))}
+.bg-bar i.over{background:linear-gradient(90deg,#FFB4B4,#FF7A7A)}
+.bg-three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.bg-three div{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 10px}
+.bg-three span{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.bg-three b{font-size:14px;font-variant-numeric:tabular-nums}
+.bg-set{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:9px;padding:4px 10px;font-weight:800;font-size:12px}
+.bg-add{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
+.bg-cat{margin:10px 0}
+.bg-cat .between{font-size:13px;font-weight:700}
+.bg-cat .between span:last-child{font-variant-numeric:tabular-nums;color:var(--muted)}
+.bg-cbar{height:7px;border-radius:7px;background:var(--raise);margin-top:5px;overflow:hidden}
+.bg-cbar i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.bg-mon{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 2px 6px}
+.bg-it{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.bg-it:last-child{border-bottom:0}
+.bg-dot{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;font-weight:800;font-size:17px}
+.bg-dot.out{background:#FCE7E7;color:#A52E2E}.bg-dot.in{background:#E3F6EE;color:#17754F}
+.bg-amt{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bg-amt.out{color:#A52E2E}.bg-amt.in{color:#17754F}
+
+/* Parents at meetings */
+.mpar-tools{display:flex;gap:8px;margin:6px 0 8px}
+.mpar-tools input{flex:1;min-width:0;min-height:42px;padding:9px 12px}
+.mpar-list{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+.mpar{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px}
+.mpar:last-child{border-bottom:0}
+.mpar .tk{width:24px;height:24px;border-radius:7px;border:1.5px solid #C8D3E6;display:grid;place-items:center;flex:none;font-size:13px;font-weight:800;color:transparent}
+.mpar.on{background:#F1FAF6}
+.mpar.on .tk{background:var(--ok);border-color:var(--ok);color:#fff}
+.mpar .grow b{display:block;font-size:13.5px;font-weight:800;line-height:1.25}
+.mpar .grow small{display:block;font-size:12px;color:var(--muted)}
+.mpar .mpar-st{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.mpar.on .mpar-st{color:#17754F}
+.mpar-row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.mpar-row:last-child{border-bottom:0}
+.mpar-row small{color:var(--muted)}
+`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
+
+/* ==================== Timetable (By class, Day): week dates, day summary, compact periods, current lesson marked ==================== */
+function ttMin(t) { const p = String(t || '').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); }
+function vTTDayNew() {
+  const cls = S.cls, ps = DB.periods || [];
+  const now = new Date(), wd = now.getDay();
+  const sun = dOf(today()); sun.setDate(sun.getDate() - wd + (wd > 4 ? 7 : 0));   // Friday and Saturday show the coming week
+  const isToday = wd <= 4 && S.day === wd;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const cellAt = pid => ((DB.tt[cls] || {})[S.day + '|' + pid]) || null;
+  const lessonsP = ps.filter(p => p.kind !== 'break');
+  const filled = lessonsP.filter(p => cellAt(p.id)).length;
+  const days = SHORT.map((d, i) => {
+    const dt = new Date(sun); dt.setDate(sun.getDate() + i);
+    return `<button class="ttd-day ${i === S.day ? 'on' : ''} ${wd <= 4 && i === wd ? 'td' : ''}" data-a="ttDay" data-v="${i}"><span>${d}</span><b>${dt.getDate()}</b></button>`;
+  }).join('');
+  let n = 0;
+  const rows = ps.map(p => {
+    if (p.kind === 'break') return `<div class="ttd-brk">${esc(p.label || 'Break')} · ${esc(p.start)} – ${esc(p.end)}</div>`;
+    n++;
+    const c = cellAt(p.id);
+    const s = ttMin(p.start), e = ttMin(p.end);
+    const live = isToday && nowMin >= s && nowMin < e, past = isToday && nowMin >= e;
+    const inner = c
+      ? `<div class="ttd-card" style="--c:${subjColor(c.sub)}"><span class="ttd-p">P${n}</span><div class="grow"><b>${esc(c.sub)}</b><small>${esc(teacherName(c.tid) || 'No teacher')}${c.room ? ' · ' + esc(c.room) : ''}</small></div>${live ? '<span class="ttd-live">Now</span>' : ''}</div>`
+      : `<div class="ttd-free"><span class="ttd-p">P${n}</span><span>Free</span>${live ? '<span class="ttd-live">Now</span>' : ''}<em>+ Add</em></div>`;
+    return `<div class="ttd-row ${live ? 'now' : ''} ${past ? 'past' : ''}" data-a="cellOpen" data-v="${S.day}|${p.id}"><div class="ttd-time"><b>${esc(p.start)}</b><small>${esc(p.end)}</small></div>${inner}</div>`;
+  }).join('');
+  const first = lessonsP[0], last = lessonsP[lessonsP.length - 1];
+  return `<div class="ttd-head"><div><h1>Timetable</h1><div class="sub">${esc(clsName(cls) || 'Class')} · ${esc(DAYS[S.day] || '')}</div></div>
+    <div class="ttd-tools"><button class="ttd-ib" data-a="stack" data-v="periods">${ico('clock', 18)}Periods</button><button class="ttd-ib" data-a="ttPdf" aria-label="Timetable PDF">${ico('pdf', 18)}</button></div></div>
+  ${seg([['day', 'Day'], ['week', 'Week']], 'day', 'ttView')}
+  <div class="ttd-days">${days}</div>
+  <div class="ttd-sum"><div><b>${filled}</b><span>Lessons</span></div><div><b>${lessonsP.length - filled}</b><span>Free</span></div><div><b>${first ? esc(first.start) : '—'}</b><span>Starts</span></div><div><b>${last ? esc(last.end) : '—'}</b><span>Ends</span></div></div>
+  <div class="ttd-list">${rows || '<div class="empty">No periods yet. Tap Periods to add them.</div>'}</div>
+  <div class="sub" style="margin-top:10px;text-align:center">Tap a period to add or change the lesson</div>`;
+}
+(function () {
+  const prevTT = vTT;
+  vTT = function () {
+    if (S.ttView === 'teacher' || S.ttView === 'week') return prevTT();
+    const old = prevTT();
+    const toggle = `<div class="row" style="margin-bottom:10px"><button class="chip on" data-a="ttView" data-v="day">By class</button><button class="chip" data-a="ttView" data-v="teacher">By teacher</button></div>`;
+    const pi = old.indexOf('<div class="sec"><h3>Timetable photo</h3>');
+    return toggle + vTTDayNew() + (pi >= 0 ? old.slice(pi) : '');
+  };
+})();
+
+/* ==================== GEMS Budget: yearly budget, expenses and income, by category, PDF ==================== */
+const BG_OUT = ['Teaching materials', 'Stationery', 'Therapy and equipment', 'Events', 'Training', 'Refreshments', 'Transport', 'Maintenance', 'Other'];
+const BG_IN = ['School grant', 'Donation', 'Fundraising', 'Other income'];
+function bgDB() {
+  if (!DB.budget) DB.budget = { plans: {}, items: [], deleted: [] };
+  const b = DB.budget; b.plans = b.plans || {}; b.items = b.items || []; b.deleted = b.deleted || [];
+  return b;
+}
+function bgYear() { if (!S.bgY) S.bgY = String(dOf(today()).getFullYear()); return S.bgY; }
+function mvr(n) { const v = Math.round((Number(n) || 0) * 100) / 100; return 'MVR ' + v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+function bgStats(y) {
+  const b = bgDB(), items = b.items.filter(i => (i.date || '').slice(0, 4) === y);
+  const spent = items.filter(i => i.kind === 'out').reduce((a, i) => a + (Number(i.amount) || 0), 0);
+  const income = items.filter(i => i.kind === 'in').reduce((a, i) => a + (Number(i.amount) || 0), 0);
+  const plan = Number(b.plans[y]) || 0;
+  return { items, spent, income, plan, avail: plan + income, left: plan + income - spent };
+}
+function vBudget() {
+  const y = bgYear(), st = bgStats(y);
+  const pct = st.avail ? Math.min(100, Math.round(st.spent / st.avail * 100)) : (st.spent ? 100 : 0);
+  const over = st.spent > st.avail && st.spent > 0;
+  const f = S.bgF || 'all';
+  const cats = {};
+  st.items.filter(i => i.kind === 'out').forEach(i => { cats[i.cat || 'Other'] = (cats[i.cat || 'Other'] || 0) + (Number(i.amount) || 0); });
+  const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+  const maxCat = catList.length ? catList[0][1] : 1;
+  const shown = st.items.filter(i => f === 'all' || i.kind === f).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const byMonth = {};
+  shown.forEach(i => { const k = (i.date || '').slice(0, 7); (byMonth[k] = byMonth[k] || []).push(i); });
+  const months = Object.keys(byMonth).sort().reverse().map(k => {
+    const label = dOf(k + '-01').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    return `<div class="bg-mon">${esc(label)}</div><div class="card" style="padding:4px 14px">${byMonth[k].map(i => `<div class="bg-it" data-a="stack" data-v="bgItem:${i.id}">
+      <div class="bg-dot ${i.kind}">${i.kind === 'in' ? '+' : '−'}</div>
+      <div class="grow"><b style="display:block;font-size:14px">${esc(i.note || i.cat || (i.kind === 'in' ? 'Income' : 'Expense'))}</b><div class="sub" style="font-size:12px">${esc(i.cat || '')} · ${esc(fmtD(i.date, { day: 'numeric', month: 'short' }))}</div></div>
+      <div class="bg-amt ${i.kind}">${i.kind === 'in' ? '+' : '−'}${esc(mvr(i.amount).replace('MVR ', ''))}</div></div>`).join('')}</div>`;
+  }).join('');
+  const planEdit = S.bgPlanEdit
+    ? `<div class="card" style="margin-top:-2px"><label class="f" style="margin-top:0">Budget for ${esc(y)} (MVR)<input id="f_bgplan" type="number" inputmode="decimal" min="0" step="0.01" value="${st.plan || ''}" placeholder="e.g. 50000"></label><div class="row" style="margin-top:10px"><button class="btn sm" data-a="bgPlanSave">Save budget</button><button class="lnk" data-a="bgPlanEdit">Cancel</button></div></div>`
+    : '';
+  return `<div class="between"><h1>GEMS Budget</h1><div class="row" style="gap:8px"><div class="bg-year"><button data-a="bgYear" data-v="-1" aria-label="Previous year">‹</button><b>${esc(y)}</b><button data-a="bgYear" data-v="1" aria-label="Next year">›</button></div><button class="ttd-ib" data-a="bgPdf" aria-label="Budget PDF">${ico('pdf', 18)}</button></div></div>
+  <div class="bg-hero">
+    <div class="between"><span class="k">Balance left</span><button class="bg-set" data-a="bgPlanEdit">${st.plan ? 'Edit budget' : 'Set budget'}</button></div>
+    <div class="big">${esc(mvr(st.left))}</div>
+    <div class="bg-bar"><i class="${over ? 'over' : ''}" style="width:${pct}%"></i></div>
+    <div class="sub" style="color:rgba(255,255,255,.85);font-size:12px;margin-top:6px">${pct}% used${over ? ' · over budget' : ''}</div>
+    <div class="bg-three"><div><span>Budget</span><b>${esc(mvr(st.plan).replace('MVR ', ''))}</b></div><div><span>Income</span><b>${esc(mvr(st.income).replace('MVR ', ''))}</b></div><div><span>Spent</span><b>${esc(mvr(st.spent).replace('MVR ', ''))}</b></div></div>
+  </div>
+  ${planEdit}
+  <div class="bg-add"><button class="btn" data-a="stack" data-v="bgNew:out">− Add expense</button><button class="btn ghost" data-a="stack" data-v="bgNew:in">+ Add income</button></div>
+  ${catList.length ? `<div class="sec"><h3>Spending by category</h3></div><div class="card" style="padding:8px 14px">${catList.map(([c, v]) => `<div class="bg-cat"><div class="between"><span>${esc(c)}</span><span>${esc(mvr(v))}</span></div><div class="bg-cbar"><i style="width:${Math.max(3, Math.round(v / maxCat * 100))}%"></i></div></div>`).join('')}</div>` : ''}
+  <div class="sec"><h3>Entries</h3></div>
+  ${seg([['all', 'All'], ['out', 'Expenses'], ['in', 'Income']], f, 'bgF')}
+  ${months || `<div class="empty" style="margin-top:12px">No ${f === 'in' ? 'income' : f === 'out' ? 'expenses' : 'entries'} for ${esc(y)} yet.</div>`}`;
+}
+function vBudgetForm(key) {
+  const isNew = key.startsWith('new:');
+  if (!S.bgDraft || S.bgDraft.key !== key) {
+    const saved = isNew ? null : bgDB().items.find(i => i.id === key);
+    S.bgDraft = saved ? Object.assign({}, saved, { key }) : { key, id: '', kind: key.slice(4) === 'in' ? 'in' : 'out', amount: '', date: today(), cat: '', note: '' };
+  }
+  const d = S.bgDraft;
+  if (!isNew && !bgDB().items.some(i => i.id === key)) return '<div class="empty">This entry was not found.</div>';
+  const cats = d.kind === 'in' ? BG_IN : BG_OUT;
+  return `<div class="between"><h1>${isNew ? (d.kind === 'in' ? 'Add income' : 'Add expense') : 'Edit entry'}</h1></div>
+  <div class="card">
+    ${seg([['out', 'Expense'], ['in', 'Income']], d.kind, 'bgKind')}
+    <label class="f">Amount (MVR)<input id="f_bgamt" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(String(d.amount || ''))}" placeholder="0.00"></label>
+    <label class="f">Date<input id="f_bgdate" type="date" value="${esc(d.date || today())}"></label>
+    <label class="f">Category<select id="f_bgcat">${cats.map(c => `<option ${c === d.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <label class="f">Details<input id="f_bgnote" value="${esc(d.note || '')}" placeholder="${d.kind === 'in' ? 'e.g. Ministry grant, term 2' : 'e.g. Sensory toys for the resource room'}"></label>
+    <div style="margin-top:16px"><button class="btn full" data-a="bgSave">Save</button></div>
+    ${isNew ? '' : '<div style="margin-top:8px;text-align:center"><button class="lnk" style="color:var(--bad)" data-a="bgDel">Delete entry</button></div>'}
+  </div>`;
+}
+function bgKeep() {
+  const d = S.bgDraft; if (!d) return;
+  const g = id => { const e = document.getElementById(id); return e ? e.value : null; };
+  const a = g('f_bgamt'); if (a !== null) d.amount = a;
+  const dt = g('f_bgdate'); if (dt !== null) d.date = dt;
+  const c = g('f_bgcat'); if (c !== null) d.cat = c;
+  const n = g('f_bgnote'); if (n !== null) d.note = n;
+}
+function bgCloudPush(items) {
+  if (!(typeof sbActive === 'function' && sbActive())) return;
+  sbUpsert('gems_budget', items, 'id').catch(() => { });
+}
+function bgItemRow(i) { return { id: i.id, data: i, updated_at: i.updatedAt || new Date().toISOString() }; }
+Object.assign(ACT, {
+  bgYear: d => { S.bgY = String(Number(bgYear()) + Number(d.v)); S.bgPlanEdit = false; render(); },
+  bgF: d => { S.bgF = d.v; render(); },
+  bgPlanEdit: () => { S.bgPlanEdit = !S.bgPlanEdit; render(); if (S.bgPlanEdit) { const e = document.getElementById('f_bgplan'); if (e) e.focus(); } },
+  bgPlanSave: () => {
+    const e = document.getElementById('f_bgplan'); const v = Math.max(0, Number((e && e.value) || 0));
+    const y = bgYear(), b = bgDB(); b.plans[y] = v; b.plansAt = new Date().toISOString(); save();
+    bgCloudPush([{ id: 'plan:' + y, data: { year: y, amount: v }, updated_at: b.plansAt }]);
+    S.bgPlanEdit = false; toast('Budget saved'); render();
+  },
+  bgKind: d => { bgKeep(); S.bgDraft.kind = d.v; S.bgDraft.cat = ''; render(); },
+  bgSave: () => {
+    bgKeep(); const d = S.bgDraft;
+    const amt = Number(d.amount);
+    if (!(amt > 0)) return toast('Enter the amount.');
+    if (!d.date) return toast('Choose the date.');
+    const rec = { id: d.id || uid(), kind: d.kind, amount: Math.round(amt * 100) / 100, date: d.date, cat: d.cat || (d.kind === 'in' ? BG_IN[0] : BG_OUT[0]), note: (d.note || '').trim(), by: DB.me || '', updatedAt: new Date().toISOString() };
+    const b = bgDB(), i = b.items.findIndex(x => x.id === rec.id);
+    if (i >= 0) b.items[i] = rec; else b.items.push(rec);
+    S.bgY = rec.date.slice(0, 4);
+    save(); bgCloudPush([bgItemRow(rec)]);
+    S.bgDraft = null; S.stack.pop(); toast(rec.kind === 'in' ? 'Income saved' : 'Expense saved'); render();
+  },
+  bgDel: () => {
+    const d = S.bgDraft; if (!d || !d.id) return;
+    if (!confirm('Delete this entry?')) return;
+    const b = bgDB(); b.items = b.items.filter(x => x.id !== d.id); b.deleted.push(d.id); save();
+    if (typeof sbActive === 'function' && sbActive()) sbReq('/rest/v1/gems_budget?id=eq.' + encodeURIComponent(d.id), { method: 'DELETE' }).catch(() => { });
+    S.bgDraft = null; S.stack.pop(); toast('Entry deleted'); render();
+  },
+  bgPdf: () => {
+    const y = bgYear(), st = bgStats(y);
+    const doc = new PdfDoc({ title: 'GEMS budget ' + y, sub: 'Budget, income and spending · ' + fmtD(today()), brand: PDF_BRAND() });
+    doc.stat([[mvr(st.plan), 'Budget'], [mvr(st.income), 'Income', PDFC.ok], [mvr(st.spent), 'Spent', PDFC.bad], [mvr(st.left), 'Balance']]);
+    const cats = {};
+    st.items.filter(i => i.kind === 'out').forEach(i => { cats[i.cat || 'Other'] = (cats[i.cat || 'Other'] || 0) + (Number(i.amount) || 0); });
+    const cl = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+    if (cl.length) {
+      doc.section('Spending by category');
+      doc.table([{ h: 'Category', w: 60 }, { h: 'Amount', w: 25, align: 'right' }, { h: 'Share', w: 15, align: 'right' }], cl.map(([c, v]) => [c, mvr(v), (st.spent ? Math.round(v / st.spent * 100) : 0) + '%']));
+    }
+    doc.section('All entries');
+    const rows = st.items.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(i => [mShort(i.date), i.kind === 'in' ? 'Income' : 'Expense', i.cat || '', i.note || '', (i.kind === 'in' ? '+ ' : '- ') + mvr(i.amount)]);
+    doc.table([{ h: 'Date', w: 15 }, { h: 'Type', w: 12 }, { h: 'Category', w: 22 }, { h: 'Details', w: 31 }, { h: 'Amount', w: 20, align: 'right' }], rows.length ? rows : [['—', '', '', 'No entries', '']]);
+    doc.sign(['Prepared by', 'Approved by']);
+    exportFile('GEMS-budget-' + y, doc.build());
+  }
+});
+(function () {
+  Object.assign(TOP_TITLE, { bgNew: 'Budget entry', bgItem: 'Budget entry' });
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const c = cur() || '';
+    if (!sbSession()) return prevRoute();
+    if (c.startsWith('bgNew:')) return vBudgetForm('new:' + c.slice(6));
+    if (c.startsWith('bgItem:')) return vBudgetForm(c.slice(7));
+    return prevRoute();
+  };
+  // Cloud: budget entries go to the gems_budget table (if it exists); pulled with the rest of the data
+  const prevPush = sbPushAll;
+  sbPushAll = async function () {
+    await prevPush.apply(this, arguments);
+    const b = bgDB();
+    const rows = b.items.map(bgItemRow).concat(Object.keys(b.plans).map(y => ({ id: 'plan:' + y, data: { year: y, amount: b.plans[y] }, updated_at: b.plansAt || new Date().toISOString() })));
+    if (rows.length) await sbUpsert('gems_budget', rows, 'id').catch(() => { });
+  };
+  const prevPull = sbPullAll;
+  sbPullAll = async function () {
+    await prevPull.apply(this, arguments);
+    if (!sbActive()) return;
+    const rows = await sbReq('/rest/v1/gems_budget?select=*').catch(() => null);
+    if (!Array.isArray(rows)) return;
+    const b = bgDB();
+    rows.forEach(r => {
+      if (!r || !r.id || !r.data || b.deleted.includes(r.id)) return;
+      if (String(r.id).startsWith('plan:')) { b.plans[r.data.year] = Number(r.data.amount) || 0; return; }
+      const i = b.items.findIndex(x => x.id === r.id);
+      if (i < 0) b.items.push(r.data);
+      else if ((r.data.updatedAt || '') > (b.items[i].updatedAt || '')) b.items[i] = r.data;
+    });
+    sbSaveLocal();
+  };
+})();
+
+/* ==================== Meetings: parents' attendance (tick the parents who came). Saved with the meeting as 'par:<student id>' ==================== */
+function mParIds(m) { return (m.att || []).filter(x => String(x).startsWith('par:')).map(x => String(x).slice(4)); }
+function mParLabel(sid) {
+  const s = DB.students.find(x => x.id === sid);
+  if (!s) return { parent: 'Parent', student: '' };
+  return { parent: s.guardian || 'Parent', student: s.name };
+}
+function mParNames(m) { return mParIds(m).map(id => { const p = mParLabel(id); return p.parent + (p.student ? ' (parent of ' + p.student + ')' : ''); }); }
+mAttNames = function (m) { return (m.att || []).filter(x => !String(x).startsWith('par:')).map(attName).filter(Boolean); };
+(function () {
+  const prevCur = mCurrent;
+  mCurrent = function (id) {
+    const d = prevCur(id);
+    if (!d.par) { d.par = (d.att || []).filter(x => String(x).startsWith('par:')).map(x => String(x).slice(4)); d.att = (d.att || []).filter(x => !String(x).startsWith('par:')); }
+    return d;
+  };
+  const prevForm = vMeetingForm;
+  vMeetingForm = function (id) {
+    const html = prevForm(id);
+    const d = S.mDraft;
+    const list = DB.students.slice().sort((a, b) => a.name.localeCompare(b.name));
+    const q = (S.mParQ || '').toLowerCase();
+    const rows = list.map(s => {
+      const on = d.par.includes(s.id), key = (s.name + ' ' + (s.guardian || '') + ' ' + (s.acad || '')).toLowerCase();
+      return `<button class="mpar ${on ? 'on' : ''}" data-a="mPar" data-v="${s.id}" data-q="${esc(key)}" ${q && !key.includes(q) ? 'hidden' : ''}><span class="tk">✓</span><span class="grow"><b>${esc(s.guardian || 'Parent')}</b><small>Parent of ${esc(s.name)}${s.acad ? ' · ' + esc(s.acad) : ''}</small></span><span class="mpar-st">${on ? 'Present' : 'Absent'}</span></button>`;
+    }).join('');
+    const block = `<div class="f" style="margin-top:16px">Parents attending <span class="sub" id="mParCount">(${d.par.length} of ${list.length} present)</span></div>
+      ${list.length ? `<div class="mpar-tools"><input id="mParQ" value="${esc(S.mParQ || '')}" placeholder="Search parent or student"><button class="btn ghost sm" data-a="mParAll">All present</button><button class="btn ghost sm" data-a="mParNone">Clear</button></div>
+      <div class="mpar-list">${rows}</div>` : '<div class="sub">Add students first. Each student\'s parent appears here.</div>'}`;
+    const marker = '<div class="f" style="margin-top:16px">Minutes</div>';
+    return html.includes(marker) ? html.replace(marker, block + marker) : html + block;
+  };
+  const parCount = () => { const e = document.getElementById('mParCount'); if (e) e.textContent = '(' + S.mDraft.par.length + ' of ' + DB.students.length + ' present)'; };
+  ACT.mPar = (d, el) => {
+    const p = S.mDraft.par, i = p.indexOf(d.v);
+    if (i >= 0) p.splice(i, 1); else p.push(d.v);
+    const on = i < 0; el.classList.toggle('on', on); const st = el.querySelector('.mpar-st'); if (st) st.textContent = on ? 'Present' : 'Absent';
+    parCount();
+  };
+  ACT.mParAll = () => {
+    document.querySelectorAll('.mpar').forEach(el => { if (el.hidden) return; if (!S.mDraft.par.includes(el.dataset.v)) S.mDraft.par.push(el.dataset.v); el.classList.add('on'); el.querySelector('.mpar-st').textContent = 'Present'; });
+    parCount();
+  };
+  ACT.mParNone = () => {
+    document.querySelectorAll('.mpar').forEach(el => { if (el.hidden) return; S.mDraft.par = S.mDraft.par.filter(x => x !== el.dataset.v); el.classList.remove('on'); el.querySelector('.mpar-st').textContent = 'Absent'; });
+    parCount();
+  };
+  document.addEventListener('input', e => {
+    if (!e.target || e.target.id !== 'mParQ') return;
+    S.mParQ = e.target.value; const q = S.mParQ.toLowerCase().trim();
+    document.querySelectorAll('.mpar').forEach(el => { el.hidden = !!q && !(el.dataset.q || '').includes(q); });
+  });
+  const prevSave = ACT.mSave;
+  ACT.mSave = function () {
+    const d = S.mDraft;
+    if (d && d.par) { d.att = d.att.filter(x => !String(x).startsWith('par:')).concat(d.par.map(x => 'par:' + x)); }
+    S.mParQ = '';
+    prevSave.apply(this, arguments);
+    if (S.mDraft && S.mDraft.par) S.mDraft.att = S.mDraft.att.filter(x => !String(x).startsWith('par:'));   // still editing (e.g. title missing)
+  };
+  const prevView = vMeetingView;
+  vMeetingView = function (id) {
+    const html = prevView(id);
+    const m = mList().find(x => x.id === id); if (!m) return html;
+    const ids = mParIds(m);
+    const card = `<div class="card" style="margin-top:10px"><div class="f" style="margin-top:0">Parents attended (${ids.length})</div>${ids.length ? ids.map(sid => { const p = mParLabel(sid); return `<div class="mpar-row"><b>${esc(p.parent)}</b><small>${esc(p.student)}</small></div>`; }).join('') : '<span class="sub">No parents recorded.</span>'}</div>`;
+    const marker = '<div class="card" style="margin-top:10px"><div class="f" style="margin-top:0">Minutes</div>';
+    return html.includes(marker) ? html.replace(marker, card + marker) : html + card;
+  };
+  vMeetings = function () {
+    const list = mList().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const rows = list.map(m => { const np = mParIds(m).length, ns = (m.att || []).length - np; return `<div class="card" style="margin-bottom:10px"><div class="li" data-a="stack" data-v="meeting:${m.id}"><div class="grow"><b>${esc(m.title || 'Meeting')}</b><div class="sub">${esc(fmtD(m.date))}${m.time ? ' · ' + esc(m.time) : ''} · ${ns} staff${np ? ' · ' + np + ' parents' : ''}</div></div>${ico('chev', 18)}</div></div>`; }).join('');
+    return `<div class="between"><h1>Meetings</h1></div>
+    <div class="row" style="margin-bottom:12px"><button class="btn full" data-a="stack" data-v="meetingNew">New meeting</button></div>
+    ${list.length ? rows : '<div class="empty">No meetings recorded yet. Tap New meeting to add the minutes and who attended.</div>'}`;
+  };
+  ACT.mPdf = async d => {
+    const m = mList().find(x => x.id === d.v); if (!m) return toast('Meeting not found.');
+    let photo = null; try { photo = await meetingLogo(); } catch (e) { photo = null; }
+    const doc = new PdfDoc({ title: 'Meeting minutes', sub: (m.title || 'Meeting') + ' · ' + fmtD(m.date), brand: PDF_BRAND(), photo });
+    doc.section('Meeting details');
+    doc.meta([['Date', mShort(m.date)], ['Time', m.time || '—'], ['Venue', m.venue || '—']]);
+    doc.section('Attendees');
+    doc.box(mAttNames(m).join(', ') || '—', {});
+    const ids = mParIds(m);
+    if (ids.length) {
+      doc.section('Parents attended (' + ids.length + ')');
+      doc.table([{ h: 'No.', w: 10, align: 'center' }, { h: 'Parent', w: 45 }, { h: 'Student', w: 45 }], ids.map((sid, i) => { const p = mParLabel(sid); return [String(i + 1), p.parent, p.student]; }));
+    }
+    doc.section('Minutes');
+    const pts = mPoints(m);
+    doc.table([{ h: 'No.', w: 12, align: 'center' }, { h: 'Point', w: 88 }], pts.length ? pts.map((p, i) => [String(i + 1), p]) : [['—', 'No minutes recorded.']]);
+    doc.sign(['Leading teacher: ' + MEETING_LEADER]);
+    exportFile('Minutes-' + (m.date || 'meeting'), doc.build());
+  };
+  const prevHtml = meetingHtml;
+  meetingHtml = function (m) {
+    const html = prevHtml(m), ids = mParIds(m);
+    if (!ids.length) return html;
+    const sec = `<div class="sh">Parents attended (${ids.length})</div><table class="pts"><tbody>${ids.map((sid, i) => { const p = mParLabel(sid); return `<tr><td class="no">${i + 1}</td><td>${esc(p.parent)}</td><td>${esc(p.student)}</td></tr>`; }).join('')}</tbody></table>`;
+    return html.replace('<div class="sh">Minutes</div>', sec + '<div class="sh">Minutes</div>');
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
