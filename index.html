@@ -10006,7 +10006,7 @@ function indIcpApply() {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const I = { plan: '<path d="M4 5h7v15H4zM13 5h7v15h-7z"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', book: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>', bars: '<path d="M5 20V10M12 20V4M19 20v-7"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 010 7"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', meet: '<path d="M8 3h8v3H8z"/><path d="M6 5H5v16h14V5h-1"/><path d="M9 12h6M9 16h4"/>', doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', cloud: '<path d="M7 18a4 4 0 01-.5-8A6 6 0 0118 9a4.5 4.5 0 01-1 9z"/>' };
   const row = (i, l, a, v, right) => `<div class="mo-r" data-a="${a}" data-v="${v}"><div class="mo-ic"><svg viewBox="0 0 24 24">${I[i]}</svg></div><b>${l}</b>${right || '<span class="mo-ch">›</span>'}</div>`;
-  const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading files', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators']]],
+  const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators']]],
     ['Students', [['up', 'Import students', 'stack', 'import'], ['bars', 'Import levels', 'stack', 'levelsFile'], ['users', 'Profile report', 'stack', 'profileReport']]],
     ['School', [['cal', 'Academic calendar', 'stack', 'calendar'], ['meet', 'Meetings', 'tab', 'meetings'], ['doc', 'Key documents', 'stack', 'docs'], ['dl', 'Reports and export', 'stack', 'reports']]]];
   vMore = function () {
@@ -10026,6 +10026,197 @@ function indIcpApply() {
     if (cur() || S.tab !== 'more' || !h.includes('class="mo-pr"')) return h;
     return h.slice(h.indexOf('<div class="at-hd"'));   // drop the old 'Meetings and minutes' card; Meetings is in the list
   };
+})();
+
+/* ==================== Reading: daily check like attendance (Can read / Help / Not yet), per student level and history, cloud sync ==================== */
+function rdx() { if (!DB.rdx) DB.rdx = { recs: {}, lvl: {} }; DB.rdx.recs = DB.rdx.recs || {}; DB.rdx.lvl = DB.rdx.lvl || {}; return DB.rdx; }
+function rdLevel(sid, lang) { const l = rdx().lvl[sid]; return (l && l[lang]) || 1; }
+function rdGet(date, lang, sid) { const r = rdx().recs[date + '|' + lang + '|' + sid]; return r && r.v ? r : null; }
+function rdPush(rows) {
+  if (!(typeof sbActive === 'function' && sbActive()) || !rows.length) return;
+  sbUpsert('gems_reading', rows.map(r => ({ id: r.id, data: r, updated_at: r.updatedAt })), 'id').catch(() => { });
+}
+async function rdPull() {
+  if (!(typeof sbActive === 'function' && sbActive())) return false;
+  const rows = await sbReq('/rest/v1/gems_reading?select=*').catch(() => null);
+  if (!Array.isArray(rows)) return false;
+  const X = rdx(); let any = false;
+  rows.forEach(row => { const d = row && row.data; if (!d || !d.id) return;
+    const bag = d.id.startsWith('lvl|') ? X.lvl : X.recs, key = d.id.startsWith('lvl|') ? d.sid : d.id, old = bag[key];
+    if (!old || (d.updatedAt || '') > (old.updatedAt || '')) { bag[key] = d; any = true; } });
+  if (any) save();
+  return any;
+}
+(function () {
+  const css = `.rd-tk{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}.rd-tk button{border:0;text-align:center;font-size:12.5px;font-weight:700;padding:9px 0;border-radius:10px;background:#F3F5F9;color:#94A3B8}
+.rd-tk .C{background:#1E3A8A;color:#fff}.rd-tk .H{background:#F59E0B;color:#fff}.rd-tk .N{background:#DC2626;color:#fff}
+.rd-r{padding:11px 12px;border-top:1px solid #F1F3F7}.rd-r:first-child{border:0}
+.rd-top{display:flex;align-items:center;gap:10px;cursor:pointer}.rd-top .t{flex:1;min-width:0}.rd-top b{font-size:14px;display:block;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rd-top span{font-size:11.5px;color:#64748B}
+.rd-lv{font-size:11.5px;font-weight:700;color:#1E3A8A;background:#E8EDF7;padding:4px 9px;border-radius:8px;flex:none}
+.rd-sum{display:flex;justify-content:space-between;align-items:center;gap:10px}.rd-sum b{font-size:20px;display:block;letter-spacing:-.3px}.rd-sum span{font-size:12px;opacity:.75}
+.rd-same{border:0;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.14);color:#fff;padding:8px 11px;border-radius:10px;flex:none}
+.rd-lib{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:12px;background:#fff;border:1px solid #E7EAF0;font-size:13px;font-weight:600;color:#1E3A8A}
+.rd-cal{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:12px}.rd-cal .h{font-size:10.5px;color:#94A3B8;font-weight:700;text-align:center}
+.rd-c{height:36px;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:700;background:#F1F5F9;color:#94A3B8}.rd-c.C{background:#1E3A8A;color:#fff}.rd-c.H{background:#F59E0B;color:#fff}.rd-c.N{background:#DC2626;color:#fff}.rd-c.off{background:transparent;color:#CBD5E1}
+.rd-lg{display:flex;flex-wrap:wrap;gap:8px 12px;font-size:11.5px;color:#64748B;padding:0 12px 12px}.rd-lg span{display:flex;align-items:center;gap:5px}.rd-lg i{width:9px;height:9px;border-radius:3px;display:block}
+.rd-sug{background:#E8EDF7;color:#1E3A8A;border-radius:14px;padding:12px;margin-top:12px;font-size:13px;font-weight:600}
+.rd-lvbtn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.rd-lvbtn button{height:46px;border-radius:14px;font-weight:700;font-size:14px;border:1px solid #E2E8F0;background:#fff;color:#1E3A8A}.rd-lvbtn .p{background:#1E3A8A;color:#fff;border:0}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const LBL = { C: 'Can read', H: 'Help', N: 'Not yet' };
+  const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const lang = () => S.rdL || 'en';
+  const day = () => S.rdD || today();
+  const seg = (opts, curV, act) => `<div class="mt-seg" style="margin-top:0">${opts.map(([v, l]) => `<button class="${curV === v ? 'on' : ''}" data-a="${act}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const lastOf = (sid, L, before) => { const X = rdx().recs; let best = null; for (const k in X) { const r = X[k]; if (r.sid === sid && r.lang === L && r.v && r.date < before && (!best || r.date > best.date)) best = r; } return best; };
+
+  function vReadDaily() {
+    if (!S.attT || !DB.teachers.some(t => t.id === S.attT)) S.attT = DB.me && DB.teachers.some(t => t.id === DB.me) ? DB.me : (DB.teachers[0] ? DB.teachers[0].id : '');
+    const tid = S.attT, L = lang(), D = day(), list = teacherStudents(tid);
+    const c = { C: 0, H: 0, N: 0 }; list.forEach(s => { const r = rdGet(D, L, s.id); if (r) c[r.v]++; });
+    const done = c.C + c.H + c.N;
+    const tch = DB.teachers.map(t => { const l = teacherStudents(t.id), m = l.filter(s => rdGet(D, L, s.id)).length;
+      return `<button class="at-t ${t.id === tid ? 'on' : ''}" data-a="rdT" data-v="${t.id}"><div class="c">${esc(ini(t.name))}${l.length ? (m >= l.length ? '<em><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></em>' : '') : ''}</div><small>${esc(String(t.name).trim().split(/\s+/)[0])}</small><span>${m}/${l.length}</span></button>`; }).join('');
+    const d0 = dOf(D), sun = new Date(d0); sun.setDate(d0.getDate() - d0.getDay());
+    const days = [0, 1, 2, 3, 4].map(i => { const x = new Date(sun); x.setDate(sun.getDate() + i); const ds = ld(x); const has = list.some(s => rdGet(ds, L, s.id));
+      return `<button class="at-d ${ds === D ? 'on' : ''} ${offDay(ds) ? 'off' : ''}" data-a="rdDay" data-v="${ds}"><span>${x.toLocaleDateString('en', { weekday: 'short' })}</span><b>${x.getDate()}</b><i class="${has ? 'y' : ''}"></i></button>`; }).join('');
+    const off = offDayWhy(D);
+    const rows = list.length ? list.map(s => { const r = rdGet(D, L, s.id), lv = rdLevel(s.id, L), last = r ? null : lastOf(s.id, L, D);
+      return `<div class="rd-r"><div class="rd-top" data-a="stack" data-v="rdStu:${s.id}"><div class="at-av">${esc(ini(s.name))}</div><div class="t"><b>${esc(s.name)}</b><span>${r ? 'Ticked today' : last ? 'Last: ' + esc(LBL[last.v]) + ' · ' + esc(fmtShort(last.date)) : 'Not checked yet'}</span></div><span class="rd-lv">Level ${lv}</span></div>
+        <div class="rd-tk">${['C', 'H', 'N'].map(v => `<button class="${r && r.v === v ? v : ''}" data-a="rdMark" data-id="${s.id}" data-v="${v}" ${off ? 'disabled' : ''}>${LBL[v]}</button>`).join('')}</div></div>`; }).join('') : '<div class="at-empty">No students under this teacher yet.</div>';
+    return `<div class="at-hd"><div><small>${esc(fmtD(D, { weekday: 'long', day: 'numeric', month: 'long' }))}</small><h1>Reading</h1></div><button class="rd-lib" data-a="stack" data-v="rdLib"><svg class="at-ic" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg>Files</button></div>
+    ${seg([['en', 'English'], ['dv', 'Dhivehi']], L, 'rdL')}
+    <div class="at-tch" style="margin-top:12px">${tch}</div>
+    <div class="at-wk"><button class="at-ar" data-a="rdStep" data-v="-7" aria-label="Previous week">‹</button><div class="at-days">${days}</div><button class="at-ar" data-a="rdStep" data-v="7" aria-label="Next week">›</button></div>
+    ${D !== today() ? '<div style="text-align:center;margin-top:8px"><button class="lnk" data-a="rdDay" data-v="' + today() + '">Go to today</button></div>' : ''}
+    ${off ? `<div class="off-banner" style="margin-top:12px">🔒<div>No reading check · ${esc(off)}</div></div>` : ''}
+    <div class="at-sum"><div class="rd-sum"><div><b>${done} of ${list.length} checked</b><span>Can read ${c.C} · Help ${c.H} · Not yet ${c.N}</span></div>${list.length && !off ? '<button class="rd-same" data-a="rdSame">Same as last day</button>' : ''}</div></div>
+    <div class="at-card">${rows}</div>
+    <div class="at-save"><button class="p" data-a="rdSave">Save · ${done} of ${list.length}</button></div>`;
+  }
+
+  function vReadStudent(sid) {
+    const s = DB.students.find(x => x.id === sid); if (!s) return '<div class="at-empty">Student not found.</div>';
+    const L = lang(), lv = rdLevel(sid, L);
+    const mine = Object.values(rdx().recs).filter(r => r.sid === sid && r.lang === L && r.v);
+    const atLv = mine.filter(r => (r.lvl || 1) === lv);
+    const c = { C: 0, H: 0, N: 0 }; atLv.forEach(r => c[r.v]++);
+    const lastR = mine.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+    let run = 0; atLv.slice().sort((a, b) => b.date.localeCompare(a.date)).some(r => { if (r.v === 'C') { run++; return false; } return true; });
+    const need = 5;
+    const sug = lv >= 6 && run >= need ? 'Reads alone at the top level. Well done!' : run >= need ? `Read alone ${run} school days in a row. Ready for Level ${lv + 1}.` : `Read alone ${need} school days in a row → ready for Level ${lv + 1 > 6 ? 6 : lv + 1}. Now: ${run} of ${need}.`;
+    // calendar: last 4 weeks Sun-Thu ending this week
+    const now = dOf(day()), sun = new Date(now); sun.setDate(now.getDate() - now.getDay() - 21);
+    let cells = '';
+    for (let w = 0; w < 4; w++) for (let i = 0; i < 5; i++) { const x = new Date(sun); x.setDate(sun.getDate() + w * 7 + i); const ds = ld(x), r = rdGet(ds, L, sid);
+      cells += `<div class="rd-c ${r ? r.v : offDay(ds) ? 'off' : ''}">${x.getDate()}</div>`; }
+    const word = lastR ? { C: 'Reads alone', H: 'Reads with help', N: 'Not reading yet' }[lastR.v] : 'Not checked yet';
+    return `<div class="at-hd"><div><small>${esc(s.name)} · ${L === 'dv' ? 'Dhivehi' : 'English'}</small><h1>Reading</h1></div></div>
+    ${seg([['en', 'English'], ['dv', 'Dhivehi']], L, 'rdL')}
+    <div class="at-sum" style="margin-top:12px"><small style="font-size:12px;opacity:.75">Level ${lv} of 6</small><b style="display:block;font-size:24px;letter-spacing:-.4px;margin-top:2px">${esc(word)}</b>
+      <div class="at-bar" style="margin:10px 0 0">${[1, 2, 3, 4, 5, 6].map(n => `<i style="flex:1;background:${n < lv ? '#fff' : n === lv ? '#FBBF24' : 'transparent'}"></i>`).join('')}</div>
+      <div class="bd-tiles" style="margin-top:12px"><div><span>Can read</span><b>${c.C} days</b></div><div><span>Help</span><b>${c.H} days</b></div><div><span>Not yet</span><b>${c.N} days</b></div></div></div>
+    <div class="rd-sug">${esc(sug)}</div>
+    <div class="mo-sec">Last 4 weeks</div>
+    <div class="at-card" style="margin-top:0"><div class="rd-cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].map(d => `<div class="h">${d}</div>`).join('')}${cells}</div>
+      <div class="rd-lg"><span><i style="background:#1E3A8A"></i>Can read</span><span><i style="background:#F59E0B"></i>Help</span><span><i style="background:#DC2626"></i>Not yet</span><span><i style="background:#E2E8F0"></i>Not checked</span></div></div>
+    <div class="rd-lvbtn"><button data-a="rdLv" data-id="${sid}" data-v="-1" ${lv <= 1 ? 'disabled' : ''}>Level ${Math.max(1, lv - 1)} ‹ Down</button><button class="p" data-a="rdLv" data-id="${sid}" data-v="1" ${lv >= 6 ? 'disabled' : ''}>Up › Level ${Math.min(6, lv + 1)}</button></div>`;
+  }
+
+  const setRec = (D, L, sid, v) => { const id = D + '|' + L + '|' + sid; const r = { id, date: D, lang: L, sid, v, lvl: rdLevel(sid, L), by: DB.me || '', updatedAt: new Date().toISOString() }; rdx().recs[id] = r; return r; };
+  Object.assign(ACT, {
+    rdT: d => { S.attT = d.v; render(); },
+    rdL: d => { S.rdL = d.v; render(); },
+    rdDay: d => { S.rdD = d.v; render(); },
+    rdStep: d => { const x = dOf(day()); x.setDate(x.getDate() + Number(d.v)); S.rdD = ld(x); render(); },
+    rdMark: d => { const D = day(), L = lang(); if (offDayWhy(D)) return; const cur0 = rdGet(D, L, d.id); const r = setRec(D, L, d.id, cur0 && cur0.v === d.v ? '' : d.v); save(); rdPush([r]); render(); },
+    rdSame: () => { const D = day(), L = lang(); const rows = [];
+      teacherStudents(S.attT).forEach(s => { if (rdGet(D, L, s.id)) return; const p = lastOf(s.id, L, D); if (p) rows.push(setRec(D, L, s.id, p.v)); });
+      save(); rdPush(rows); toast(rows.length ? rows.length + ' copied from the last day' : 'Nothing to copy'); render(); },
+    rdSave: () => { const L = lang(), D = day(); const rows = teacherStudents(S.attT).map(s => rdx().recs[D + '|' + L + '|' + s.id]).filter(Boolean); save(); rdPush(rows); toast(typeof sbActive === 'function' && sbActive() ? 'Reading saved to the cloud' : 'Reading saved on this device'); },
+    rdLv: d => { const L = lang(), X = rdx().lvl, o = X[d.id] || { id: 'lvl|' + d.id, sid: d.id, en: 1, dv: 1 }; o[L] = Math.max(1, Math.min(6, (o[L] || 1) + Number(d.v))); o.updatedAt = new Date().toISOString(); X[d.id] = o; save(); rdPush([o]); toast('Now Level ' + o[L]); render(); }
+  });
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const c = cur();
+    if (c === 'reading') return vReadDaily();
+    if (c === 'rdLib') return vReading();
+    if (c && c.startsWith('rdStu:')) return vReadStudent(c.slice(6));
+    return prevRoute();
+  };
+  Object.assign(TOP_TITLE, { reading: 'Reading', rdLib: 'Reading files', rdStu: 'Reading' });
+  const prevAfter = aprAfterPull;
+  aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { if (await rdPull()) render(); } catch (e) { console.warn('rdPull', e); } };
+})();
+
+/* ==================== Reading set 2026: English and Dhivehi passages for Levels 1–6, school-format PDF with logo, library by level ==================== */
+const RD_SET = [{"id": "rd26_en_1a", "lang": "en", "rlvl": 1, "level": "Level 1", "title": "The Cat", "text": "This is a cat.\nThe cat is big.\nThe cat can sit.", "questions": ["What is this?", "Is the cat big?"], "seed": 1}, {"id": "rd26_en_1b", "lang": "en", "rlvl": 1, "level": "Level 1", "title": "My Ball", "text": "I have a ball.\nThe ball is red.\nI can kick the ball.", "questions": ["What colour is the ball?", "What can I do with the ball?"], "seed": 1}, {"id": "rd26_en_2a", "lang": "en", "rlvl": 2, "level": "Level 2", "title": "At School", "text": "I go to school.\nI see my teacher.\nI sit on my chair.\nI like my school.", "questions": ["Where do I go?", "Who do I see?"], "seed": 1}, {"id": "rd26_en_2b", "lang": "en", "rlvl": 2, "level": "Level 2", "title": "My Mum", "text": "This is my mum.\nMy mum is kind.\nShe cooks rice and fish.\nI love my mum.", "questions": ["Who is kind?", "What does Mum cook?"], "seed": 1}, {"id": "rd26_en_3a", "lang": "en", "rlvl": 3, "level": "Level 3", "title": "The Beach", "text": "We go to the beach on Friday. The sand is white and soft. The sea is blue. I play with my brother. We make a big sand castle.", "questions": ["When do we go to the beach?", "What colour is the sand?", "What do we make?"], "seed": 1}, {"id": "rd26_en_3b", "lang": "en", "rlvl": 3, "level": "Level 3", "title": "Rain", "text": "It is raining today. The sky is dark. We stay inside the house. The plants get water. When the rain stops, I go out to play.", "questions": ["What is the weather today?", "Where do we stay?", "What do I do when the rain stops?"], "seed": 1}, {"id": "rd26_en_4a", "lang": "en", "rlvl": 4, "level": "Level 4", "title": "Ali the Fisherman", "text": "Ali is a fisherman. Every morning he gets on his boat. He goes far out to sea. Ali catches big tuna fish. In the afternoon he comes back to the island. He sells the fish to the people. Everyone likes Ali's fresh fish.", "questions": ["Who is Ali?", "What fish does Ali catch?", "When does Ali come back?"], "seed": 1}, {"id": "rd26_en_4b", "lang": "en", "rlvl": 4, "level": "Level 4", "title": "Eid Day", "text": "Today is Eid. Everyone wears new clothes. Dad goes to the mosque. Mum makes sweet food for the family. The children play games outside. We visit our grandparents. It is a happy day.", "questions": ["What day is it today?", "Where does Dad go?", "Who do we visit?"], "seed": 1}, {"id": "rd26_en_5a", "lang": "en", "rlvl": 5, "level": "Level 5", "title": "Our Island", "text": "Our island is small and beautiful. There are many coconut palms and green trees. The school is in the middle of the island. Next to the school there is a big football field. In the afternoon, children play football there. The harbour is full of boats. People on our island help each other. I am happy to live on our island, and I love it very much.", "questions": ["What is in the middle of the island?", "What do children do in the afternoon?", "How do the people on the island behave?"], "seed": 1}, {"id": "rd26_en_5b", "lang": "en", "rlvl": 5, "level": "Level 5", "title": "Keeping Clean", "text": "Keeping clean is very important. We wash our hands before and after we eat. We brush our teeth two times every day, in the morning and at night. We put rubbish in the bin, not on the road. When we keep ourselves and our island clean, we do not get sick easily. Clean children are healthy children.", "questions": ["When do we wash our hands?", "How many times a day do we brush our teeth?", "Where do we put rubbish?"], "seed": 1}, {"id": "rd26_en_6a", "lang": "en", "rlvl": 6, "level": "Level 6", "title": "The Sea Turtle", "text": "A sea turtle is an animal that lives in the sea. It has a hard shell on its back. Sea turtles swim a long way across the ocean. When it is time, the mother turtle comes up onto the beach. She digs a hole in the sand and lays her eggs.\n\nAfter some weeks, the baby turtles come out of the eggs. They walk quickly to the sea. Sea turtles need our help. Plastic in the sea can hurt them, so we must keep our beaches and the sea clean.", "questions": ["Where does a sea turtle live?", "Where does the mother turtle lay her eggs?", "What do the baby turtles do?", "How can we help sea turtles?"], "seed": 1}, {"id": "rd26_en_6b", "lang": "en", "rlvl": 6, "level": "Level 6", "title": "Healthy Food", "text": "Eating healthy food helps our body grow strong. Fruits and vegetables have vitamins that keep us well. Fish and eggs have protein, which helps our muscles grow. Rice and bread give us energy to work and play.\n\nToo many sweets and fizzy drinks are bad for our teeth. We should drink plenty of water every day. When we choose good food, we can learn better at school and play for longer.", "questions": ["What do fruits and vegetables have?", "What gives us energy?", "What is bad for our teeth?", "What should we drink every day?"], "seed": 1}, {"id": "rd26_dv_1a", "lang": "dv", "rlvl": 1, "level": "Level 1", "title": "ބުޅާ", "text": "މިއީ ބުޅާއެއް.\nބުޅާ ހުދު.\nބުޅާ ކުޑަ.", "questions": ["މިއީ ކޮން ޖަނަވާރެއް؟", "ބުޅާގެ ކުލައަކީ ކޮބާ؟"], "seed": 1}, {"id": "rd26_dv_1b", "lang": "dv", "rlvl": 1, "level": "Level 1", "title": "ގަސް", "text": "މިއީ ގަހެއް.\nގަސް ބޮޑު.\nގަހުގައި ފަތް އެބަހުރި.", "questions": ["ގަސް ބޮޑުތޯ؟", "ގަހުގައި ހުރީ ކޮބާ؟"], "seed": 1}, {"id": "rd26_dv_2a", "lang": "dv", "rlvl": 2, "level": "Level 2", "title": "މަންމަ", "text": "މިއީ އަހަރެންގެ މަންމަ.\nމަންމަ ވަރަށް ހެޔޮ.\nމަންމަ ބަތާއި މަސް ކައްކާ.\nއަހަރެން މަންމައަށް ލޯބިވަން.", "questions": ["މިއީ ކާކު؟", "މަންމަ ކައްކަނީ ކޮން އެއްޗެއް؟"], "seed": 1}, {"id": "rd26_dv_2b", "lang": "dv", "rlvl": 2, "level": "Level 2", "title": "ސްކޫލް", "text": "އަހަރެން ސްކޫލަށް ދަން.\nސްކޫލުގައި ޓީޗަރު ތިބި.\nއަހަރެން ފޮތް ކިޔަން.\nއަހަރެން ސްކޫލަށް ލޯބިވަން.", "questions": ["ކުއްޖާ ދަނީ ކޮންތާކަށް؟", "ސްކޫލުގައި ތިބީ ކާކު؟"], "seed": 1}, {"id": "rd26_dv_3a", "lang": "dv", "rlvl": 3, "level": "Level 3", "title": "ކަނޑު", "text": "އަހަރެމެންގެ ރަށުގެ ވަށައިގެން ކަނޑު އެބައޮތް. ކަނޑުގެ ކުލައަކީ ނޫކުލަ. ކަނޑުގައި މަސް ތިބޭ. ބައްޕަ ދޯނީގައި މަހަށް ދޭ. އަހަރެން ގޮނޑުދޮށުގައި ކުޅެން.", "questions": ["ކަނޑުގެ ކުލައަކީ ކޮބާ؟", "ކަނޑުގައި ތިބެނީ ކޮން އެއްޗެއް؟", "ކުއްޖާ ކުޅެނީ ކޮންތާކު؟"], "seed": 1}, {"id": "rd26_dv_3b", "lang": "dv", "rlvl": 3, "level": "Level 3", "title": "ވާރޭ", "text": "މިއަދު ވާރޭ ވެހެނީ. އުޑު ކަޅުވެފައި. އަހަރެމެން ގޭގައި ތިބީމު. ވާރޭ ވެހުމުން ގަސްގަހަށް ފެން ލިބޭ. ވާރޭ ހުއްޓުމުން އަހަރެން ބޭރަށް ނިކުމެ ކުޅެން.", "questions": ["މިއަދު ވެހެނީ ކޮން އެއްޗެއް؟", "އަހަރެމެން ތިބީ ކޮންތާކު؟", "ވާރޭ ހުއްޓުމުން ކުއްޖާ ކުރަނީ ކޮން ކަމެއް؟"], "seed": 1}, {"id": "rd26_dv_4a", "lang": "dv", "rlvl": 4, "level": "Level 4", "title": "މަސްވެރިޔާ", "text": "އަލީއަކީ މަސްވެރިއެކެވެ. ކޮންމެ ދުވަހަކު ހެނދުނު އަލީ ދޯންޏަށް އަރައެވެ. ދޯނި ދުރު ކަނޑަށް ދެއެވެ. އަލީ ކަޅުބިލަމަސް ބާނައެވެ. ހަވީރު އަލީ ރަށަށް އެނބުރި އަންނައެވެ. އަލީ މަސް ރަށުގެ މީހުންނަށް ވިއްކައެވެ.", "questions": ["އަލީއަކީ ކާކު؟", "އަލީ ބާނަނީ ކޮން މަހެއް؟", "އަލީ ރަށަށް އަންނަނީ ކޮން ވަގުތެއްގައި؟"], "seed": 1}, {"id": "rd26_dv_4b", "lang": "dv", "rlvl": 4, "level": "Level 4", "title": "އީދު ދުވަސް", "text": "މިއަދަކީ އީދު ދުވަހެވެ. ހުރިހާ މީހުން އައު ހެދުން އަޅައިގެން ތިއްބެވެ. ބައްޕަ މިސްކިތަށް ދިޔައެވެ. މަންމަ މީރު ކާނާ ތައްޔާރުކުރިއެވެ. ކުދިން ބޭރުގައި ކުޅުނެވެ. އަހަރެމެން ކާފަމެން ބައްދަލުކުރަން ދިޔައީމެވެ. މިއީ އުފާވެރި ދުވަހެކެވެ.", "questions": ["މިއަދަކީ ކޮން ދުވަހެއް؟", "ބައްޕަ ދިޔައީ ކޮންތާކަށް؟", "މަންމަ ތައްޔާރުކުރީ ކޮން އެއްޗެއް؟"], "seed": 1}, {"id": "rd26_dv_5a", "lang": "dv", "rlvl": 5, "level": "Level 5", "title": "އަހަރެމެންގެ ރަށް", "text": "އަހަރެމެންގެ ރަށަކީ ކުޑަ ރީތި ރަށެކެވެ. ރަށުގައި ގިނަ ރުއްގަސް ހުރެއެވެ. ރަށުގެ މެދުގައި ސްކޫލް ހުރެއެވެ. ސްކޫލުގެ ކައިރީގައި ބޮޑު ފުޓްބޯޅަ ދަނޑެއް ހުރެއެވެ. ހަވީރު ކުދިން އެ ދަނޑުގައި ކުޅެއެވެ. ބަނދަރުގައި ގިނަ ދޯނިތައް އޮވެއެވެ. ރަށުގެ މީހުން އެކަކު އަނެކަކަށް އެހީތެރިވެއެވެ. އަހަރެން އަހަރެމެންގެ ރަށަށް ވަރަށް ލޯބިވަމެވެ.", "questions": ["ރަށުގެ މެދުގައި ހުރީ ކޮން އެއްޗެއް؟", "ހަވީރު ކުދިން ކުރަނީ ކޮން ކަމެއް؟", "ބަނދަރުގައި އޮތީ ކޮން އެއްޗެއް؟"], "seed": 1}, {"id": "rd26_dv_5b", "lang": "dv", "rlvl": 5, "level": "Level 5", "title": "ސާފުތާހިރުކަން", "text": "ސާފުތާހިރުކަމަކީ ވަރަށް މުހިންމު ކަމެކެވެ. ކެއުމުގެ ކުރިން އަދި ފަހުން އަތް ދޮވެލަން ޖެހެއެވެ. ކޮންމެ ދުވަހަކު ހެނދުނާއި ރޭގަނޑު ދަތް އުނގުޅަން ޖެހެއެވެ. ކުނި އަޅަންވާނީ ކުނިފޮށީގައެވެ. މަގުމަތީގައި ކުނި ނާޅާށެވެ. ސާފުތާހިރުކޮށް އުޅުމުން ބަލިތަކުން ސަލާމަތްވެވޭނެއެވެ.", "questions": ["އަތް ދޮވެލަން ޖެހެނީ ކޮން ވަގުތުތަކެއްގައި؟", "ދަތް އުނގުޅަން ޖެހެނީ ކޮން ވަގުތުތަކެއްގައި؟", "ކުނި އަޅަންވާނީ ކޮންތާކު؟"], "seed": 1}, {"id": "rd26_dv_6a", "lang": "dv", "rlvl": 6, "level": "Level 6", "title": "ކަހަނބު", "text": "ކަހަނބަކީ ކަނޑުގައި އުޅޭ ޖަނަވާރެކެވެ. ކަހަނބުގެ ބުރަކަށީގައި ހަރު ކަށިގަނޑެއް އޮވެއެވެ. ކަހަނބުތައް ކަނޑުގައި ދުރަށް ފަތަމުން ދެއެވެ. މަންމަ ކަހަނބު ގޮނޑުދޮށަށް އަރައިގެން ވެލީގައި ވަޅެއް ކޮނެއެވެ. ދެން އެ ވަޅުގައި ބިސް އަޅައެވެ.\n\nހަފުތާތަކެއް ފަހުން ބިސް ފަޅައިގެން ކުޑަ ކަހަނބުތައް ނިކުމެއެވެ. އެ ކުދިން އަވަހަށް ކަނޑަށް ދެއެވެ. ކަހަނބުތަކަކީ ރައްކާތެރިކުރަން ޖެހޭ ޖަނަވާރުތަކެކެވެ. ކަނޑަށް ޕްލާސްޓިކް އެޅުމުން ކަހަނބުތަކަށް ގެއްލުން ލިބެއެވެ. އެހެންކަމުން އަހަރެމެން ކަނޑާއި ގޮނޑުދޮށް ސާފުކޮށް ބަހައްޓަން ޖެހެއެވެ.", "questions": ["ކަހަނބު އުޅެނީ ކޮންތާކު؟", "މަންމަ ކަހަނބު ބިސް އަޅަނީ ކޮންތާކު؟", "ކުޑަ ކަހަނބުތައް ކުރަނީ ކޮން ކަމެއް؟", "ކަހަނބުތަކަށް އެހީތެރިވެވޭނީ ކިހިނެއް؟"], "seed": 1}, {"id": "rd26_dv_6b", "lang": "dv", "rlvl": 6, "level": "Level 6", "title": "ސިއްހަތަށް ރަނގަޅު ކާނާ", "text": "ސިއްހަތަށް ރަނގަޅު ކާނާ ކެއުމަކީ މުހިންމު ކަމެކެވެ. މޭވާއާއި ތަރުކާރީގައި ހަށިގަނޑަށް ބޭނުންވާ ވިޓަމިން ހުރެއެވެ. މަހާއި ބިހުގައި ހަށިގަނޑު ބާރުކުރާ ޕްރޮޓީން ހުރެއެވެ. ބަތާއި ރޮށީން މަސައްކަތްކުރުމަށާއި ކުޅުމަށް ބާރު ލިބެއެވެ.\n\nގިނަގިނައިން ފޮނި އެއްޗެހި ކެއުމުން ދަތްތަކަށް ގެއްލުން ލިބެއެވެ. ކޮންމެ ދުވަހަކު ގިނަ ފެން ބޮންނަން ޖެހެއެވެ. ރަނގަޅު ކާނާ ކެއުމުން ސްކޫލުގައި ރަނގަޅަށް ކިޔަވައި ގިނަ ވަގުތު ކުޅެވޭނެއެވެ.", "questions": ["މޭވާއާއި ތަރުކާރީގައި ހުރީ ކޮން އެއްޗެއް؟", "ބާރު ލިބެނީ ކޮން ކާނާއަކުން؟", "ދަތްތަކަށް ގެއްލުން ލިބެނީ ކޮން ކަމަކުން؟", "ކޮންމެ ދުވަހަކު ގިނަގިނައިން ބޮންނަން ޖެހެނީ ކޮން އެއްޗެއް؟"], "seed": 1}];
+function rdSetEnsure() {
+  if (!DB.reading) DB.reading = [];
+  let n = 0;
+  RD_SET.forEach(x => { if (!DB.reading.some(r => r.id === x.id) && !(DB.rdSetDel || []).includes(x.id)) { DB.reading.push(Object.assign({ created: '2026-12-02' }, x)); n++; } });
+  if (n) save();
+  return n;
+}
+function rdLvlOf(r) { if (r.rlvl) return r.rlvl; const m = /(\d)/.exec(r.level || ''); return m ? Number(m[1]) : 0; }
+function rdForStudent(sid, lang, date) {
+  const lv = rdLevel(sid, lang), list = DB.reading.filter(r => r.lang === lang && rdLvlOf(r) === lv).sort((a, b) => a.id.localeCompare(b.id));
+  if (!list.length) return null;
+  const d = dOf(date), n = Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 864e5);
+  return list[(n + sid.length) % list.length];
+}
+async function rdSchoolPdf(r) {
+  const dv = r.lang === 'dv', lv = rdLvlOf(r);
+  const font = dv ? "font-family:'Faruma','MV Boli','Noto Sans Thaana',serif;direction:rtl;text-align:right;" : "font-family:Figtree,'Segoe UI',Arial,sans-serif;";
+  const size = lv <= 2 ? 30 : lv <= 4 ? 22 : 17;
+  const html = `<div style="font-family:Figtree,'Segoe UI',Arial,sans-serif;color:#0E1B33">
+    <div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid #1E3A8A;padding-bottom:10px">
+      <img src="data:image/png;base64,${RB_LOGO_B64}" width="62" height="62">
+      <div style="flex:1"><div style="font-size:20px;font-weight:800">Milandhoo School</div><div style="font-size:12px;color:#475569">GEMS · Reading · ${dv ? 'Dhivehi' : 'English'} · Level ${lv}</div></div>
+      <div style="font-size:11px;color:#475569;text-align:right">Name: ____________________<br><br>Date: ____________________</div></div>
+    <div style="margin-top:22px;font-size:${size + 8}px;font-weight:800;${font}">${esc(r.title)}</div>
+    <div style="margin-top:14px;font-size:${size}px;line-height:${dv ? 2.2 : 1.8};white-space:pre-wrap;${font}">${esc(r.text)}</div>
+    ${(r.questions || []).length ? `<div style="margin-top:24px;font-size:13px;font-weight:800;color:#1E3A8A;letter-spacing:.5px">${dv ? '' : 'QUESTIONS'}</div>
+      ${r.questions.map((q, i) => `<div style="margin-top:12px;font-size:${Math.max(14, size - 6)}px;${font}">${i + 1}. ${esc(q)}<div style="border-bottom:1px solid #94A3B8;height:26px"></div></div>`).join('')}` : ''}
+    <div style="margin-top:22px;display:flex;gap:10px;font-size:12px;color:#334155"><span>Teacher tick:</span><span>☐ Can read</span><span>☐ With help</span><span>☐ Not yet</span></div></div>`;
+  try { const img = await rbPageJpeg(html); exportBlob('GEMS-Reading-' + (dv ? 'Dhivehi' : 'English') + '-L' + lv + '-' + r.id.slice(-2), rbBuildPdf([img]), 'pdf'); }
+  catch (e) { toast('Could not make the PDF on this device.'); }
+}
+(function () {
+  ACT.rdSchoolPdf = d => { const r = rdOf(d.v); if (r) rdSchoolPdf(r); };
+  ACT.rdLibL = d => { S.rdLang = d.v; render(); };
+  // library grouped by level
+  vReading = function () {
+    const L = S.rdLang === 'dv' ? 'dv' : 'en';
+    const list = DB.reading.filter(r => r.lang === L);
+    const groups = [1, 2, 3, 4, 5, 6].map(n => [n, list.filter(r => rdLvlOf(r) === n)]).concat([[0, list.filter(r => !rdLvlOf(r))]]).filter(g => g[1].length);
+    const row = r => `<div class="mo-r" data-a="stack" data-v="readingOne:${r.id}"><div class="mo-ic" style="background:#E8EDF7;color:#1E3A8A"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/></svg></div><div style="flex:1;min-width:0"><b class="${L === 'dv' ? 'dv' : ''}" style="display:block;font-size:14.5px;${L === 'dv' ? 'text-align:right;' : ''}">${esc(r.title)}</b><span style="font-size:12px;color:#64748B">${(r.questions || []).length} questions · ${String(r.text || '').split(/\s+/).filter(Boolean).length} words</span></div><span class="mo-ch">›</span></div>`;
+    return `<div class="at-hd"><div><small>Milandhoo School · GEMS</small><h1>Reading files</h1></div><button class="rd-lib" data-a="stack" data-v="readingNew"><svg class="at-ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New</button></div>
+    <div class="mt-seg" style="margin-top:0">${[['en', 'English'], ['dv', 'Dhivehi']].map(([v, l]) => `<button class="${L === v ? 'on' : ''}" data-a="rdLibL" data-v="${v}">${l}</button>`).join('')}</div>
+    ${groups.map(([n, g]) => `<div class="mo-sec">${n ? 'Level ' + n : 'Other files'}</div><div class="mo-card">${g.map(row).join('')}</div>`).join('') || '<div class="at-empty">No reading files yet.</div>'}`;
+  };
+  const prevView = vReadingView;
+  vReadingView = function (id) {
+    const h = prevView(id), r = rdOf(id); if (!r) return h;
+    const btn = `<button class="btn sm" data-a="rdSchoolPdf" data-v="${id}">${ico('pdf', 18)}School PDF</button>`;
+    const lv = rdLvlOf(r);
+    const head = lv ? `<div class="sub noprint" style="margin-bottom:6px">Level ${lv}</div>` : '';
+    return head + h.replace('<button class="btn ghost sm" data-a="rdPrint">Print</button>', btn + '<button class="btn ghost sm" data-a="rdPrint">Print</button>');
+  };
+  // the daily check shows each student's passage for the day
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const c = cur(), h = prevRoute();
+    if (c !== 'reading') return h;
+    const L = S.rdL || 'en', D = S.rdD || today();
+    return h.replace(/<div class="rd-top" data-a="stack" data-v="rdStu:([^"]+)">([\s\S]*?)<\/div>\s*<div class="rd-tk">/g, (m, sid, inner) => {
+      const r = rdForStudent(sid, L, D);
+      return r ? m.replace('<div class="rd-tk">', `<button class="lnk" style="margin-top:6px;font-size:12.5px;${L === 'dv' ? 'font-family:\'Noto Sans Thaana\',Figtree,sans-serif' : ''}" data-a="stack" data-v="readingOne:${r.id}">📖 ${esc(r.title)}</button><div class="rd-tk">`) : m;
+    });
+  };
+  ACT.rdDel = d => { if (!confirm('Delete this reading file?')) return; if (String(d.v).startsWith('rd26_')) { DB.rdSetDel = DB.rdSetDel || []; DB.rdSetDel.push(d.v); } DB.reading = DB.reading.filter(r => r.id !== d.v); save(); S.stack.pop(); toast('Reading file deleted'); render(); };
+  rdSetEnsure();
+  const prevAfter = aprAfterPull;
+  aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { if (rdSetEnsure()) render(); } catch (e) { } };
 })();
 
 function boot() {
