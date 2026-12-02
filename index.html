@@ -9578,6 +9578,107 @@ function indIcpApply() {
   aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { if (indIcpApply()) render(); } catch (e) { console.warn('indIcp', e); } };
 })();
 
+/* ==================== Students page: modern layout (summary card, teacher circles, filters, student cards with attendance rings) ==================== */
+(function () {
+  const css = `.sp-top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px}
+.sp-top small{font-size:12.5px;color:#64748B;font-weight:600}.sp-top h1{margin:2px 0 0;font-size:30px;letter-spacing:-.6px}
+.sp-ib{display:flex;gap:8px}.sp-ib button{width:42px;height:42px;border-radius:14px;border:0;background:#fff;color:#0F172A;display:grid;place-items:center;box-shadow:0 1px 2px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.07)}
+.sp-ib button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.sp-ib .p{background:#1E3A8A;color:#fff}
+.sp-search{margin:0 0 12px;display:none}.sp-search.on{display:block}
+.sp-hero{position:relative;overflow:hidden;border-radius:22px;padding:16px;color:#fff;background:linear-gradient(160deg,#0B1B4D,#1E3A8A);box-shadow:0 16px 34px -14px rgba(30,58,138,.6)}
+.sp-hero:after{content:"";position:absolute;right:-50px;top:-50px;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.07)}
+.sp-hero .k{font-size:12px;opacity:.75;font-weight:600}.sp-hero .big{font-size:36px;font-weight:800;letter-spacing:-1px;margin-top:2px;position:relative;z-index:1}
+.sp-hero .big small{font-size:13px;font-weight:600;opacity:.8;margin-left:6px;letter-spacing:0}
+.sp-bars{position:absolute;right:16px;top:20px;display:flex;align-items:flex-end;gap:5px;height:44px;z-index:1}
+.sp-bars i{width:7px;border-radius:4px;background:rgba(255,255,255,.35)}.sp-bars i.l{background:#fff}
+.sp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;position:relative;z-index:1}
+.sp-stats button{text-align:left;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:9px 10px;color:#fff}
+.sp-stats b{font-size:17px;font-weight:700;display:block}.sp-stats span{font-size:11px;opacity:.8}
+.sp-lbl{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px;font-size:15px;font-weight:700}
+.sp-lbl button{border:0;background:none;color:#1E3A8A;font-weight:700;font-size:13px}
+.sp-tch{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.sp-tch::-webkit-scrollbar{display:none}
+.sp-t{flex:none;width:64px;text-align:center;border:0;background:none;padding:0}
+.sp-ring{width:58px;height:58px;border-radius:50%;padding:3px;margin:0 auto}
+.sp-ring div{width:100%;height:100%;border-radius:50%;border:2.5px solid var(--bg,#F4F5F9);display:grid;place-items:center;font-weight:800;font-size:15px;background:#E8EDF7;color:#1E3A8A}
+.sp-t.on .sp-ring div{background:#1E3A8A;color:#fff}
+.sp-t small{display:block;margin-top:6px;font-size:11.5px;font-weight:700;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-t em{display:block;font-style:normal;font-size:10.5px;color:#94A3B8;font-weight:600}
+.sp-chips{display:flex;gap:6px;margin:16px 0 4px;overflow-x:auto;scrollbar-width:none}.sp-chips::-webkit-scrollbar{display:none}
+.sp-chip{flex:none;white-space:nowrap;border:0;padding:8px 13px;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:#475569;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+.sp-chip.on{background:#1E3A8A;color:#fff}.sp-chip b{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:#F1F5F9;color:#334155;font-size:10.5px;margin-left:5px;padding:0 5px}
+.sp-chip.on b{background:rgba(255,255,255,.2);color:#fff}
+.sp-card{margin-top:10px;background:#fff;border-radius:20px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -10px rgba(15,23,42,.10);cursor:pointer}
+.sp-card:active{transform:scale(.99)}
+.sp-av{width:46px;height:46px;border-radius:16px;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none;background:#E8EDF7;color:#1E3A8A}
+.sp-n{flex:1;min-width:0}.sp-n b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px;color:#0F172A}
+.sp-meta{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
+.sp-pill{font-size:11px;font-weight:600;padding:3px 8px;border-radius:8px;background:#F1F5F9;color:#334155}
+.sp-pill.w{background:#FEF2F2;color:#B91C1C}
+.sp-donut{flex:none;position:relative;width:46px;height:46px}.sp-donut span{position:absolute;inset:0;display:grid;place-items:center;font-size:11.5px;font-weight:800;color:#0F172A}
+.sp-empty{text-align:center;color:#64748B;padding:30px 10px;font-size:14px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  const num = s => { const v = parseInt(String(rateOf(s.id)), 10); return isNaN(v) ? null : v; };
+  const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const tFirst = t => t ? String(t.name).split(/\s+/)[0] : '';
+  const monthRate = ym => { let p = 0, t = 0; for (const k in DB.att) { const d = k.split('|')[0]; if (!d.startsWith(ym) || offDay(d)) continue; for (const sid in DB.att[k]) { const r = DB.att[k][sid]; if (r) { t++; if (r !== 'A') p++; } } } return t ? Math.round(p / t * 100) : null; };
+  const ring = (v, size) => {
+    const r = size / 2 - 4, c = 2 * Math.PI * r, col = v === null ? '#CBD5E1' : (v < 75 ? '#EF4444' : '#1E3A8A');
+    return `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#F1F5F9" stroke-width="5"/>${v === null ? '' : `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>`}</svg>`;
+  };
+  const needs = s => { const v = num(s); return (v !== null && v < 75) || !(s.goals || []).length; };
+
+  function spList() {
+    const T = DB.teachers, q = (S.spQ || '').toLowerCase().trim();
+    let list = DB.students.slice();
+    if (S.spT) list = list.filter(s => s.tch === S.spT);
+    if (S.spF === 'att') list = list.filter(needs);
+    if (S.spF === 'un') list = list.filter(s => !T.some(t => t.id === s.tch));
+    if (q) list = list.filter(s => (s.name + ' ' + (clsName(s.cls) || '') + ' ' + (tFirst(T.find(t => t.id === s.tch)) || '')).toLowerCase().includes(q));
+    list.sort((a, b) => a.name.localeCompare(b.name));
+    if (!list.length) return '<div class="sp-empty">No students here.</div>';
+    return list.map(s => {
+      const v = num(s), t = T.find(x => x.id === s.tch), cn = clsName(s.cls);
+      const pills = (cn ? `<span class="sp-pill">${esc(cn)}</span>` : '') + (t ? `<span class="sp-pill">${esc(tFirst(t))}</span>` : '<span class="sp-pill w">No teacher</span>') + (!(s.goals || []).length ? '<span class="sp-pill w">No indicators</span>' : '');
+      return `<div class="sp-card" data-a="stack" data-v="student:${s.id}"><div class="sp-av">${esc(ini(s.name))}</div><div class="sp-n"><b>${esc(s.name)}</b><div class="sp-meta">${pills}</div></div><div class="sp-donut">${ring(v, 46)}<span>${v === null ? '—' : v}</span></div></div>`;
+    }).join('');
+  }
+
+  vStudents = function () {
+    const T = DB.teachers, all = DB.students;
+    const rates = all.map(num).filter(v => v !== null);
+    const avg = rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null;
+    const now = dOf(today()), months = [];
+    for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+    const mr = months.map(monthRate), cur = mr[5], prev = mr[4];
+    const delta = cur !== null && prev !== null ? cur - prev : null;
+    const bars = mr.map((v, i) => `<i class="${i === 5 ? 'l' : ''}" style="height:${v === null ? 6 : Math.max(6, Math.round(v / 100 * 44))}px"></i>`).join('');
+    const un = all.filter(s => !T.some(t => t.id === s.tch)).length, att = all.filter(needs).length;
+    const tch = T.map(t => {
+      const mine = all.filter(s => s.tch === t.id), rs = mine.map(num).filter(v => v !== null);
+      const a = rs.length ? Math.round(rs.reduce((x, y) => x + y, 0) / rs.length) : 0;
+      return `<button class="sp-t ${S.spT === t.id ? 'on' : ''}" data-a="spT" data-v="${t.id}"><div class="sp-ring" style="background:conic-gradient(#1E3A8A 0 ${a}%,#E2E8F0 0)"><div>${esc(ini(t.name))}</div></div><small>${esc(tFirst(t))}</small><em>${mine.length}${rs.length ? ' · ' + a + '%' : ''}</em></button>`;
+    }).join('');
+    const f = S.spF || 'all';
+    return `<div class="sp-top"><div><small>Milandhoo School · GEMS</small><h1>Students</h1></div><div class="sp-ib"><button data-a="spSearch" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="p" data-a="stack" data-v="studentNew" aria-label="Add student"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+    <input id="spQ" class="sp-search ${S.spSearch || S.spQ ? 'on' : ''}" placeholder="Search name, class or teacher" value="${esc(S.spQ || '')}">
+    <div class="sp-hero"><div class="k">Average attendance</div><div class="big">${avg === null ? '—' : avg + '%'}${delta !== null ? `<small>${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}% vs last month</small>` : ''}</div><div class="sp-bars">${bars}</div>
+      <div class="sp-stats"><button data-a="spF" data-v="all"><b>${all.length}</b><span>Students</span></button><button data-a="spT" data-v=""><b>${T.length}</b><span>Teachers</span></button><button data-a="stack" data-v="assignTch"><b>${un}</b><span>Need a teacher</span></button></div></div>
+    <div class="sp-lbl"><span>Teachers</span><button data-a="stack" data-v="assignTch">Assign</button></div>
+    <div class="sp-tch"><button class="sp-t ${!S.spT ? 'on' : ''}" data-a="spT" data-v=""><div class="sp-ring" style="background:#1E3A8A"><div>All</div></div><small>Everyone</small><em>${all.length}</em></button>${tch}</div>
+    <div class="sp-chips"><button class="sp-chip ${f === 'all' ? 'on' : ''}" data-a="spF" data-v="all">All<b>${all.length}</b></button><button class="sp-chip ${f === 'att' ? 'on' : ''}" data-a="spF" data-v="att">Needs attention<b>${att}</b></button><button class="sp-chip ${f === 'un' ? 'on' : ''}" data-a="spF" data-v="un">Unassigned<b>${un}</b></button></div>
+    <div id="spList">${spList()}</div>`;
+  };
+  ACT.spT = d => { S.spT = d.v || ''; render(); };
+  ACT.spF = d => { S.spF = d.v; render(); };
+  ACT.spSearch = () => { S.spSearch = !S.spSearch; render(); const e = document.getElementById('spQ'); if (e && S.spSearch) e.focus(); };
+  document.addEventListener('input', e => {
+    if (!e.target || e.target.id !== 'spQ') return;
+    S.spQ = e.target.value; const l = document.getElementById('spList'); if (l) l.innerHTML = spList();
+  });
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
