@@ -9046,6 +9046,160 @@ mAttNames = function (m) { return (m.att || []).filter(x => !String(x).startsWit
   };
 })();
 
+/* ==================== Academic level per subject from the Academic Performance files (Drive): E = English, D = Dhivehi, M = Math; L1 Beginning, L2 Early, L3 Developing, L4 Near grade ==================== */
+const ACAD_LEVELS = {"Aarish Abdul Kareem": "E: L1 · D: L1 · M: L1", "Abdulla Adhiyaan": "E: L2 · D: L2 · M: L4", "Abdulla Alaf Khaleel": "E: L3 · D: L3 · M: L3", "Abdulla Iyadh": "E: L3 · D: L3 · M: L4", "Abdulla Jailaan Ibrahim": "E: L3 · D: L4 · M: L4", "Abdulla Nafaah Ali": "E: L3 · D: L3 · M: L3", "Adam Shadhaf": "E: L2 · D: L2 · M: L3", "Aflaak Bin Ali Naeem": "E: L3 · D: L4 · M: L3", "Ahmahullah Jool Mohamed Majudhee": "E: L1 · D: L1 · M: L1", "Ahmed Alyaan Nashid": "E: L4 · D: L3 · M: L4", "Ahmed Aroosh Ramzy": "E: L2 · D: L3 · M: L3", "Ahmed Ausaf": "E: L2 · D: L2 · M: L3", "Ahmed Naaf": "E: L3 · D: L3 · M: L4", "Ahmed Neeshaan Ali Waheed": "E: L3 · D: L3 · M: L3", "Aina binth Ismail": "E: L3 · D: L3 · M: L3", "Aishath Naash Shareef": "E: L3 · D: L4 · M: L3", "Aishath Shiraa Siraj": "E: L4 · D: L4 · M: L4", "Aishath Shiura Shaneez": "E: L2 · D: L2 · M: L1", "Alaau Bin Hassan Shiyam": "E: L2 · D: L1 · M: L2", "Ali Raahin Ahmed Saeed": "E: L1 · D: L1 · M: L1", "Aluk Bin Nazeel": "E: L2 · D: L3 · M: L3", "Alyas Abdul Ula": "E: L3 · D: L3 · M: L2", "Ayyoob Bin Ahmed": "E: L1 · D: L1 · M: L1", "Azeen Ahmed Razee": "E: L4 · D: L4 · M: L3", "Fathimath Aika Faiz": "E: L2 · D: L1 · M: L3", "Hasan Mauil": "E: L1 · D: L1 · M: L1", "Hawwa Maya Rasheed": "E: L4 · D: L4 · M: L3", "Hussain Arusal": "E: L4 · D: L2 · M: L3", "Hussain Luke Nahid": "E: L1 · D: L1 · M: L1", "Ibrahim Aain": "E: L1 · D: L2 · M: L4", "Ibrahim Azyan Adam": "E: L3 · D: L3 · M: L4", "Ibrahim Baasil Bin Atheeq": "E: L1 · D: L2 · M: L1", "Ibrahim Ma aal": "E: L3 · D: L4 · M: L3", "Ibrahim Naheek Nahid": "E: L1 · D: L1 · M: L1", "Ilfu Bin Abdul Salaam": "E: L4 · D: L3 · M: L4", "Ma'aan Mohamed": "E: L1 · D: L1 · M: L1", "Mariyam Niha Nahid": "E: L2 · D: L2 · M: L3", "Mariyam Saaima": "E: L4 · D: L2 · M: L3", "Mariyam Yanhaa Ahmed": "E: L3 · D: L3 · M: L4", "Mariyam Ziva Mubeen": "E: L4 · D: L4 · M: L3", "Mizyal Mohamed Mansoor": "E: L1 · D: L1 · M: L1", "Mohamed Azin Azeem": "E: L1 · D: L1 · M: L1", "Mohamed Azoof Hussain": "E: L1 · D: L2 · M: L3", "Mohamed Ishfaan Shaugath": "E: L2 · D: L1 · M: L1", "Mohamed Naavith Ahmed": "E: L2 · D: L2 · M: L3", "Mohamed Rayn Ali Faruhaan": "E: L3 · D: L4 · M: L3", "Mohamed Reez": "E: L2 · D: L3 · M: L3", "Mohamed Saleef Shareef": "E: L3 · D: L3 · M: L3", "Mohamed Shanoon Saamir": "E: L3 · D: L4 · M: L4", "Mohamed Yooaan Ali Shareef": "E: L2 · D: L3 · M: L3", "Mufthee Mohamed": "E: L3 · D: L2 · M: L3", "Nooh Mohamed Naseem": "E: L1 · D: L1 · M: L1", "Raamin": "E: L3 · D: L1 · M: L3", "Sunooh Bin Abdul Shakoor": "E: L2 · D: L1 · M: L3", "Yana binthu Mohamed": "E: L2 · D: L2 · M: L3", "Yoosuf Zukaan Adam": "E: L1 · D: L1 · M: L1", "Yumaan bin mohamed": "E: L3 · D: L2 · M: L2", "Zalaan Adam Shareef": "E: L2 · D: L3 · M: L3"};
+const ACAD_BANDS = 'L1 Beginning · L2 Early · L3 Developing · L4 Near grade level';
+function acadApply() {
+  DB.acadDone = DB.acadDone || {};
+  const changed = [];
+  Object.keys(ACAD_LEVELS).forEach(name => {
+    (DB.students || []).filter(x => aprNorm(x.name) === aprNorm(name)).forEach(st => {
+      if (DB.acadDone[st.id] === 'v1') return;
+      const old = (st.acad || '').trim();
+      if (old && !/^E: L/.test(old) && !(DB.classes || []).some(c => c.id === st.cls)) {   // keep the class that was stored here
+        const key = n => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        let g = DB.classes.find(c => key(c.name) === key(old));
+        if (!g) { g = { id: uid(), name: old, tch: '' }; DB.classes.push(g); if (typeof sbActive === 'function' && sbActive()) sbUpsert('gems_groups', [{ id: g.id, name: g.name, teacher_id: '' }], 'id').catch(() => { }); }
+        st.cls = g.id;
+      }
+      st.acad = ACAD_LEVELS[name]; changed.push(st);
+    });
+  });
+  if (!changed.length) return false;
+  save();
+  const mark = () => { changed.forEach(st => { DB.acadDone[st.id] = 'v1'; }); save(); };
+  if (typeof sbActive === 'function' && sbActive()) sbUpsert('gems_students', changed.map(sbStudentRow), 'id').then(mark).catch(() => { });
+  else mark();
+  return true;
+}
+(function () {
+  const prevAfter = aprAfterPull;
+  aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { if (acadApply()) render(); } catch (e) { console.warn('acadApply', e); } };
+  const prevBoot = boot;
+  boot = function () { prevBoot.apply(this, arguments); try { if (acadApply()) render(); } catch (e) { console.warn('acadApply', e); } };
+  const prevForm = vStudentForm;
+  vStudentForm = function (id) {
+    const h = prevForm.apply(this, arguments);
+    return h.replace('placeholder="For example, Level 1 or Year 3"></label>', 'placeholder="e.g. E: L2 · D: L1 · M: L3"></label><div class="sub" style="font-size:12px;margin-top:4px">E English · D Dhivehi · M Math — ' + ACAD_BANDS + '</div>');
+  };
+})();
+
+/* ==================== Academic performance: four more students from the Drive files; Add for students without a form; subject buttons (English, Maths, Dhivehi); minimised until tapped; shared in the database (gems_performance) ==================== */
+const APR_MORE = [
+  { name: 'Abdulla Zaan Mohamed Naseem', age: '9', idx: '1879', g: '4A', p: 'Mainstream pullout', ck: 'Ibrahim Azim', s: {
+    English: ['He can read and recognize all uppercase and lowercase letters.', 'He can write all the uppercase and lowercase letters but (D and d skips)', 'He can write his name on his own in English.', 'He knows all letter sounds except I U Y sound.', 'He can read simple CVC words and sentences.', 'He can do simple reading comprehensions.'],
+    Dhivehi: ['He can recognize all thaana letters.', 'He can write his own name in Dhivehi', 'He can write all the thaana letters.', 'He can read words and sentences on his own (but very slow)', 'He can write small words on his own.', 'He has difficulty doing reading comprehensions.'],
+    Math: ['He can recognize and count numbers from 1-100 in English.', 'He cannot count numbers in Dhivehi (knows 1 to 6 only)', 'He can write numbers from 1-100.', 'Can do addition & subtraction (with and without borrowing)'] } },
+  { name: 'Mohamed Shabeen', age: '12', idx: '1689', g: '7B', p: 'Mainstream pullout', ck: 'Ibrahim Azim', s: {
+    English: ['He can read all uppercase letters.', 'He can recognize all the lowercase letters.', 'He can write his own name.', 'He can write all the uppercase letters (mirror writing: J and Z)', 'He can write all the lowercase letters. (mirror writing j and z)', 'He knows some letter sounds (know: E I U Y B W)', 'He cannot read words and sentences.', 'He cannot write simple words.'],
+    Dhivehi: ['He can recognize most of the letters in Dhivehi (don’t know ޖ ، ޗ ، ޓ)', 'He can write his own name in Dhivehi', 'He can write all the letters (mirror writing ޑ)', 'He can read small words in Dhivehi (but very slow and fili & akuru olhey)', 'He cannot read sentences', 'He cannot do Dhivehi comprehension', 'He has difficulty writing simple sentences. (fili sukun olhey)'],
+    Math: ['He can count numbers from 1 to 100 in English', 'He can count numbers 1 to 25 in Dhivehi', 'He can recognize random numbers.', 'He can write numbers from 1 to 100.', 'He can do addition without borrowing.', 'He can do one digit subtraction without borrowing.', 'He can do one digit multiplication.', 'He don’t know division.'] } },
+  { name: 'Ibrahim Siraau Siraaj', age: '10', idx: '1760', g: '6B', p: 'Pullout', ck: 'Ibrahim Azim', s: {
+    English: ['He can recognize and tell all the uppercase and lowercase letters.', 'He can write most the uppercase letters (skips M and V do not know, wrote simple w)', 'He knows a and e to write in lowercase letters.', 'He knows few letter sounds. (knows: A, I, M, Q, Y, J, V, K)', 'He cannot write simple CVC words.', 'He cannot read most of the sight words and small sentences.', 'He cannot do reading comprehension.'],
+    Dhivehi: ['He can recognize most the letters in Dhivehi. (do not know: ޒ ، ޔ ، ޑ ، މ)', 'He can write most of the letters.', 'He has difficulty in writing simple words. (fili akuru olhey)', 'He cannot read and write simple words or sentences.'],
+    Math: ['He can recognize and count numbers from 1-100 in English. He can count random number in English.', 'He can do 1 and 2 digit addition (with borrowing).', 'He can do 1 and 2 digit subtraction (with borrowing).', 'He can do multiplication numbers.', 'He do not know division.'] } },
+  { name: 'Adam Nafah Ali', age: '12', idx: '2149', g: '6B', p: 'Mainstream pullout', ck: 'Ibrahim Azim', s: {
+    English: ['He can read and recognize all uppercase and lowercase letters.', 'He can write few uppercase letters. (know: A to G)', 'He can write only letter "a".', 'He do not know letter sounds.', 'He cannot read simple CVC words and sentences.', 'He cannot write simple CVC words and sentences.'],
+    Dhivehi: ['He can recognize some of the letters in Dhivehi (know: ލ ، މ ، ވ ، ބ ، ނ ، ހ ، ޅ ، ރ ، ށ)', 'He cannot write his own name in Dhivehi.', 'He can write some of the letters.', 'He cannot read simple words and sentences in Dhivehi.', 'He cannot write simple sentences.', 'He cannot do Dhivehi comprehension.', 'He has difficulty writing simple sentences. (fili sukun olhey)'],
+    Math: ['He can count numbers from 1 to 100 in English. He can recognize random numbers in English.', 'He can count numbers 1 to 39 in Dhivehi', 'He can write numbers from 1 to 100.', 'He can do one and two digit addition without borrowing.', 'He cannot do subtraction.', 'He don’t know multiplication and division.'] } }
+];
+Object.assign(ACAD_LEVELS, {
+  'Abdulla Zaan Mohamed Naseem': 'E: L4 · D: L3 · M: L4', 'Mohamed Shabeen': 'E: L2 · D: L2 · M: L4',
+  'Ibrahim Siraau Siraaj': 'E: L2 · D: L2 · M: L4', 'Adam Nafah Ali': 'E: L2 · D: L1 · M: L3'
+});
+function aprMoreEnsure() {
+  aprEnsure();
+  if (DB.aplMore === 'v1') return false;
+  APR_MORE.forEach(r => { if (!DB.apl.some(x => aprNorm(x.name) === aprNorm(r.name))) DB.apl.push(Object.assign({ id: 'aprm' + uid() }, JSON.parse(JSON.stringify(r)))); });
+  DB.aplMore = 'v1'; save(); return true;
+}
+function aprCloudPush(recs) {
+  if (!(typeof sbActive === 'function' && sbActive()) || !recs.length) return;
+  sbUpsert('gems_performance', recs.map(r => ({ id: r.id, data: r, updated_at: r.updatedAt || new Date().toISOString() })), 'id').catch(() => { });
+}
+async function aprCloudPull() {
+  if (!(typeof sbActive === 'function' && sbActive())) return false;
+  const rows = await sbReq('/rest/v1/gems_performance?select=*').catch(() => null);
+  if (!Array.isArray(rows)) return false;
+  aprEnsure(); let any = false;
+  rows.forEach(row => {
+    const d = row && row.data; if (!d || !d.id) return;
+    const i = DB.apl.findIndex(x => x.id === d.id);
+    if (i < 0) { DB.apl.push(d); any = true; }
+    else if ((d.updatedAt || '') > (DB.apl[i].updatedAt || '')) { DB.apl[i] = d; any = true; }
+  });
+  if (any) save();
+  return any;
+}
+const APR_TABS = [['English', 'English'], ['Math', 'Maths'], ['Dhivehi', 'Dhivehi']];
+aprStudentSection = function (r) {
+  const open = S.aprOpen === r.id;
+  const editing = open && S.aprEditId === r.id;
+  const sub = APR_TABS.some(t => t[0] === S.aprSub) ? S.aprSub : 'English';
+  const count = k => ((r.s && r.s[k]) || []).length;
+  const head = `<div class="apr-head" data-a="aprOpen" data-v="${r.id}"><div><div class="f" style="margin:0">Academic performance</div><div class="sub" style="font-size:12px">${APR_TABS.map(([k, l]) => l + ' ' + count(k)).join(' · ')}</div></div><span class="apr-chev">${open ? '▴' : '▾'}</span></div>`;
+  if (!open) return `<div class="apr-box">${head}</div>`;
+  const tabs = `<div class="apr-tabs">${APR_TABS.map(([k, l]) => `<button class="${k === sub ? 'on' : ''}" data-a="aprSub" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (editing) {
+    return `<div class="apr-box">${head}${tabs}
+      <div class="sub" style="margin:8px 0 4px">${esc(APR_TABS.find(t => t[0] === sub)[1])} · one point per line</div>
+      <textarea id="apr_t_${sub}" rows="8" style="width:100%">${esc(((r.s && r.s[sub]) || []).join('\n'))}</textarea>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-a="aprSave" data-id="${r.id}">Save</button><button class="btn ghost sm" data-a="aprCancel">Cancel</button></div></div>`;
+  }
+  const facts = [['Grade', r.g], ['Age', r.age], ['Index', r.idx], ['Programme', r.p]].filter(f => f[1]);
+  const pts = (r.s && r.s[sub]) || [];
+  return `<div class="apr-box">${head}${tabs}
+    ${facts.length ? `<div class="sub" style="margin-top:8px;font-size:12.5px">${facts.map(([k, v]) => `${k}: <b>${esc(v)}</b>`).join(' · ')}</div>` : ''}
+    ${pts.length ? `<ul class="apr-ul">${pts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="sub" style="margin:10px 0">No ${esc(APR_TABS.find(t => t[0] === sub)[1])} points yet. Tap Edit to add them.</div>`}
+    ${r.ck ? `<div class="sub" style="margin-top:6px;font-size:12px">Checked by ${esc(r.ck)}, SEN Leading Teacher</div>` : ''}
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn ghost sm" data-a="aprEdit" data-id="${r.id}">Edit ${esc(APR_TABS.find(t => t[0] === sub)[1])}</button><button class="btn ghost sm" data-a="aprPdf" data-id="${r.id}">Export PDF</button></div></div>`;
+};
+(function () {
+  const css = `.apr-box{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px;margin:14px 0 4px}
+.apr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+.apr-chev{width:32px;height:32px;border-radius:10px;background:var(--raise);color:var(--blue);display:grid;place-items:center;font-size:14px;flex:none}
+.apr-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;background:var(--raise);border-radius:12px;padding:4px}
+.apr-tabs button{border:0;background:none;border-radius:9px;padding:9px 4px;font-weight:800;font-size:13.5px;color:var(--muted)}
+.apr-tabs button.on{background:#fff;color:var(--blue);box-shadow:0 2px 8px rgba(14,27,54,.12)}
+.apr-ul{margin:10px 0 0;padding-left:18px}.apr-ul li{margin:5px 0;line-height:1.45}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  ACT.aprOpen = d => { if (S.aprOpen === d.v) { S.aprOpen = null; S.aprEditId = null; } else { S.aprOpen = d.v; S.aprSub = 'English'; S.aprEditId = null; } render(); };
+  ACT.aprSub = d => { if (S.aprEditId) return toast('Save or cancel first.'); S.aprSub = d.v; render(); };
+  ACT.aprEdit = d => { S.aprOpen = d.id; S.aprEditId = d.id; render(); };
+  ACT.aprSave = d => {
+    const r = DB.apl.find(x => x.id === d.id); if (!r) return;
+    r.s = r.s || {};
+    const sub = S.aprSub || 'English', el = document.getElementById('apr_t_' + sub);
+    if (el) r.s[sub] = el.value.split('\n').map(x => x.trim()).filter(Boolean);
+    r.updatedAt = new Date().toISOString();
+    save(); aprCloudPush([r]);
+    S.aprEditId = null; render(); toast('Academic performance saved');
+  };
+  ACT.aprNew = d => {
+    const st = DB.students.find(x => x.id === d.v); if (!st) return;
+    aprEnsure();
+    let r = aprForStudent(st.name);
+    if (!r) {
+      r = { id: 'aprn' + uid(), name: st.name, g: (DB.classes.find(c => c.id === st.cls) || {}).name || '', age: '', idx: st.indexNo || '', p: st.program || '', ck: '', s: { English: [], Math: [], Dhivehi: [] }, updatedAt: new Date().toISOString() };
+      DB.apl.push(r); save(); aprCloudPush([r]);
+    }
+    S.aprOpen = r.id; S.aprSub = 'English'; S.aprEditId = r.id; render();
+  };
+  // A student page always opens with the section minimised
+  const prevPush = push;
+  push = function (v) { if (String(v).startsWith('student:')) { S.aprOpen = null; S.aprEditId = null; } return prevPush.apply(this, arguments); };
+  const prevForm = vStudentForm;
+  vStudentForm = function (id) {
+    const h = prevForm.apply(this, arguments);
+    return h.replace('<div class="f" style="margin-top:14px">Academic performance</div><div class="sub" style="margin:4px 0 8px">No Academic Performance Level form matches this name.</div>',
+      `<div class="apr-box"><div class="between"><div><div class="f" style="margin:0">Academic performance</div><div class="sub" style="font-size:12px">Not added yet</div></div><button class="btn sm" data-a="aprNew" data-v="${esc(id)}">+ Add</button></div></div>`);
+  };
+  const prevAfter = aprAfterPull;
+  aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { const a = aprMoreEnsure(); const b = await aprCloudPull(); if (a || b) render(); } catch (e) { console.warn('aprCloudPull', e); } };
+  const prevBoot = boot;
+  boot = function () { prevBoot.apply(this, arguments); try { if (aprMoreEnsure()) render(); } catch (e) { console.warn('aprMore', e); } };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
