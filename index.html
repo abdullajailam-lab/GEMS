@@ -10676,18 +10676,12 @@ function regApply2026() {
     const keyOf = s => prog ? [s.program || 'No programme'] : (profileCats(s).length ? profileCats(s) : ['No learning profile']);
     const groups = {}; all.forEach(s => keyOf(s).forEach(k => (groups[k] = groups[k] || []).push(s)));
     const order = Object.keys(groups).sort((a, b) => (/^No /.test(a)) - (/^No /.test(b)) || groups[b].length - groups[a].length);
-    const title = prog ? 'Students by programme' : 'Students by learning profile';
+    const title = prog ? 'Programme summary' : 'Learning profile summary';
     const doc = new PdfDoc({ title, sub: all.length + ' students · Milandhoo School GEMS Department', brand: PDF_BRAND() });
-    doc.section('Summary');
+    doc.section(prog ? 'Programme' : 'Learning profile');
     doc.table([{ h: prog ? 'Programme' : 'Learning profile', w: 60 }, { h: 'Students', w: 20, align: 'right' }, { h: 'Share', w: 20, align: 'right' }],
       order.map(k => [{ t: k, b: true }, String(groups[k].length), Math.round(groups[k].length / Math.max(1, all.length) * 100) + '%']));
     if (!prog) doc.box('A student can have more than one learning profile, so the shares add up to more than 100%.', { size: 9 });
-    order.forEach(k => {
-      doc.section(k + ' · ' + groups[k].length);
-      doc.table([{ h: '#', w: 6 }, { h: 'Student', w: 38 }, { h: 'Class', w: 12 }, { h: 'Teacher', w: 20 }, { h: prog ? 'Learning profile' : 'Programme', w: 24 }],
-        groups[k].slice().sort((a, b) => (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '') || a.name.localeCompare(b.name))
-          .map((s, i) => [String(i + 1), { t: s.name, b: true }, clsName(s.cls) || '—', tchN(s), prog ? (profileCats(s).join(', ') || '—') : (s.program || '—')]));
-    });
     doc.sign(['GEMS coordinator', 'Principal']);
     exportFile(prog ? 'Students-by-programme' : 'Students-by-learning-profile', doc.build());
   };
