@@ -10766,6 +10766,113 @@ function fixWritesCapitals() {
   aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { if (fixWritesCapitals()) render(); } catch (e) { console.warn('fixCaps', e); } };
 })();
 
+/* ==================== Deletes: removed from the database too, never come back, and recorded in an audit log (gems_deleted) ==================== */
+const DEL_KINDS = [
+  ['student', 'Student', () => DB.students, s => s.name, 'gems_students'],
+  ['teacher', 'Teacher', () => DB.teachers, t => t.name, 'gems_teachers'],
+  ['group', 'Group / class', () => DB.classes, c => c.name, 'gems_groups'],
+  ['meeting', 'Meeting', () => DB.meetings || [], m => (m.title || 'Meeting') + (m.date ? ' · ' + m.date : ''), 'gems_meetings'],
+  ['plan', 'Lesson plan', () => DB.plans || [], p => p.title || p.topic || p.subject || 'Lesson plan', 'gems_plans'],
+  ['budget', 'Budget entry', () => (typeof bgDB === 'function' ? bgDB().items : []), b => (b.note || b.cat || 'Entry') + ' · MVR ' + (b.amount || 0), 'gems_budget'],
+  ['reading', 'Reading file', () => DB.reading || [], r => r.title || 'Reading file', ''],
+  ['doc', 'Document', () => DB.docs || [], d => d.title || d.name || 'Document', ''],
+  ['event', 'Calendar event', () => DB.events || [], e => (e.t || 'Event') + (e.s ? ' · ' + e.s : ''), ''],
+  ['indicator', 'Indicator', () => DB.custom || [], g => g.text || 'Indicator', '']
+];
+function delLog() { DB.delLog = DB.delLog || {}; return DB.delLog; }
+function delIs(kind, id) { const e = delLog()[kind + ':' + id]; return !!(e && !e.restored); }
+function delWho() { const me = typeof tchOf === 'function' ? tchOf(DB.me) : null; let em = ''; try { em = (sbSession() || {}).email || ''; } catch (e) { } return { by_name: me ? String(me.name).trim().replace(/\s+/g, ' ') : '', by_email: em }; }
+function delRecord(kind, item) {
+  const K = DEL_KINDS.find(k => k[0] === kind); if (!K || !item || !item.id) return;
+  const row = Object.assign({ id: kind + ':' + item.id, kind, item_id: item.id, label: String(K[3](item) || '').slice(0, 300), deleted_at: new Date().toISOString(), data: item, restored: false }, delWho());
+  delLog()[row.id] = row;
+  if (typeof sbActive === 'function' && sbActive()) {
+    sbUpsert('gems_deleted', [row], 'id').catch(() => { });
+    if (K[4]) sbReq('/rest/v1/' + K[4] + '?id=eq.' + encodeURIComponent(item.id), { method: 'DELETE' }).catch(() => { });
+    if (kind === 'student') sbReq('/rest/v1/gems_attendance?student_id=eq.' + encodeURIComponent(item.id), { method: 'DELETE' }).catch(() => { });
+  }
+}
+function delPurge() {
+  let any = false;
+  DEL_KINDS.forEach(([kind, , get]) => { const arr = get(); if (!Array.isArray(arr)) return;
+    for (let i = arr.length - 1; i >= 0; i--) if (arr[i] && delIs(kind, arr[i].id)) { arr.splice(i, 1); any = true; } });
+  if (any) save();
+  return any;
+}
+(function () {
+  const SKIP = new Set(['resetAll', 'restore', 'restoreBackup', 'bkRestore', 'delRestore']);
+  // watch every button: anything that disappears from a list after a tap was deleted by the user
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-a]'); if (!t || SKIP.has(t.dataset.a)) return;
+    const snap = DEL_KINDS.map(([kind, , get]) => [kind, (get() || []).map(x => x)]);
+    const check = () => snap.forEach(([kind, before]) => { const now = new Set((DEL_KINDS.find(k => k[0] === kind)[2]() || []).map(x => x && x.id));
+      before.forEach(x => { if (x && x.id && !now.has(x.id) && !delLog()[kind + ':' + x.id]) delRecord(kind, x); }); });
+    setTimeout(check, 400); setTimeout(check, 2500);
+  }, true);
+  // never send a deleted item back to the database
+  const TBL = { gems_students: 'student', gems_teachers: 'teacher', gems_groups: 'group', gems_meetings: 'meeting', gems_plans: 'plan', gems_budget: 'budget' };
+  const up0 = sbUpsert;
+  sbUpsert = function (table, rows, key) {
+    let list = rows || [];
+    if (TBL[table]) list = list.filter(r => !(r && delIs(TBL[table], r.id) && !(table === 'gems_plans' && r.deleted)));
+    if (table === 'gems_attendance') list = list.filter(r => !(r && delIs('student', r.student_id)));
+    if (table === 'gems_report_books') list = list.filter(r => !(r && delIs('student', r.student_id)));
+    return list.length ? up0(table, list, key) : Promise.resolve();
+  };
+  // after every cloud pull: load the delete log and remove deleted items again
+  const pull0 = sbPullAll;
+  sbPullAll = async function () {
+    await pull0.apply(this, arguments);
+    if (!(typeof sbActive === 'function' && sbActive())) return;
+    const rows = await sbReq('/rest/v1/gems_deleted?select=*').catch(() => null);
+    if (Array.isArray(rows)) rows.forEach(r => { if (r && r.id) delLog()[r.id] = r; });
+    delPurge();
+  };
+  // restore an item from the audit log
+  ACT.delRestore = d => {
+    const e = delLog()[d.v]; if (!e) return;
+    const K = DEL_KINDS.find(k => k[0] === e.kind); if (!K) return;
+    if (e.kind === 'student') return toast('Students are restored from Settings → Removed students.');
+    if (!confirm('Restore "' + e.label + '"?')) return;
+    const arr = K[2](); if (Array.isArray(arr) && e.data && !arr.some(x => x.id === e.item_id)) arr.push(e.data);
+    e.restored = true; save();
+    if (typeof sbActive === 'function' && sbActive()) { sbUpsert('gems_deleted', [e], 'id').catch(() => { }); sbPushAll().catch(() => { }); }
+    toast('Restored'); render();
+  };
+  ACT.delF = d => { S.delF = d.v; render(); };
+  ACT.delPdf = () => {
+    const list = Object.values(delLog()).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at)));
+    const d = new PdfDoc({ title: 'Deleted items audit report', sub: list.length + ' deleted item' + (list.length === 1 ? '' : 's'), brand: PDF_BRAND() });
+    const cnt = {}; list.forEach(e => { cnt[e.kind] = (cnt[e.kind] || 0) + 1; });
+    d.table([{ h: 'Type', w: 60 }, { h: 'Deleted', w: 40, align: 'right' }], DEL_KINDS.filter(k => cnt[k[0]]).map(k => [{ t: k[1], b: true }, String(cnt[k[0]])]));
+    d.section('All deleted items');
+    d.table([{ h: 'Date', w: 18 }, { h: 'Type', w: 16 }, { h: 'Item', w: 36 }, { h: 'Deleted by', w: 20 }, { h: 'Status', w: 10 }],
+      list.map(e => [new Date(e.deleted_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), (DEL_KINDS.find(k => k[0] === e.kind) || [, e.kind])[1], { t: e.label || e.item_id, b: true }, e.by_name || e.by_email || '—', e.restored ? 'Restored' : 'Deleted']));
+    d.sign(['GEMS coordinator', 'Principal']);
+    exportFile('Deleted-items-audit', d.build());
+  };
+  function vDelLog() {
+    const all = Object.values(delLog()).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at)));
+    const f = S.delF || 'all', list = all.filter(e => f === 'all' || e.kind === f);
+    const cnt = {}; all.forEach(e => { cnt[e.kind] = (cnt[e.kind] || 0) + 1; });
+    const kinds = DEL_KINDS.filter(k => cnt[k[0]]);
+    const when = s => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return `<div class="at-hd"><div><small>Milandhoo School · GEMS</small><h1>Deleted items</h1></div><button class="rd-lib" data-a="delPdf"><svg class="at-ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg>PDF</button></div>
+    <div class="at-sum" style="margin-top:0"><small style="font-size:12px;opacity:.75">Audit log</small><b style="display:block;font-size:28px">${all.length} deleted</b>
+      <div class="bd-tiles"><div><span>This week</span><b>${all.filter(e => Date.now() - new Date(e.deleted_at) < 7 * 864e5).length}</b></div><div><span>Restored</span><b>${all.filter(e => e.restored).length}</b></div><div><span>Types</span><b>${kinds.length}</b></div></div></div>
+    <div class="chips" style="margin-top:14px"><button class="chip ${f === 'all' ? 'on' : ''}" data-a="delF" data-v="all">All <span class="cnt">${all.length}</span></button>${kinds.map(k => `<button class="chip ${f === k[0] ? 'on' : ''}" data-a="delF" data-v="${k[0]}">${k[1]} <span class="cnt">${cnt[k[0]]}</span></button>`).join('')}</div>
+    <div class="mo-card" style="margin-top:12px">${list.map(e => `<div class="pr-r" style="cursor:default"><div class="at-av" style="background:#FEF2F2;color:#B91C1C"><svg class="at-ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></div><div class="t"><b>${esc(e.label || e.item_id)}</b><div class="pr-tags"><span>${esc((DEL_KINDS.find(k => k[0] === e.kind) || [, e.kind])[1])}</span><span>${esc(when(e.deleted_at))}</span>${e.by_name || e.by_email ? `<span>${esc(e.by_name || e.by_email)}</span>` : ''}${e.restored ? '<span style="background:#E8EDF7;color:#1E3A8A">Restored</span>' : ''}</div></div>${!e.restored && e.kind !== 'student' ? `<button class="lnk" data-a="delRestore" data-v="${esc(e.id)}">Restore</button>` : ''}</div>`).join('') || '<div class="at-empty">Nothing has been deleted yet.</div>'}</div>
+    <div class="rk-n" style="margin-top:10px">Every delete is removed from the database for all teachers and saved here with who and when.</div>`;
+  }
+  const prevRoute = routeMain;
+  routeMain = function () { return cur() === 'delLog' ? vDelLog() : prevRoute(); };
+  Object.assign(TOP_TITLE, { delLog: 'Deleted items' });
+  // add it to the More page, Settings group
+  const prevMore = vMore;
+  vMore = function () { return prevMore().replace(/(<div class="mo-sec">Settings<\/div><div class="mo-card">)/, `$1<div class="mo-r" data-a="stack" data-v="delLog"><div class="mo-ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></div><b>Deleted items (audit)</b><span class="mo-ch">›</span></div>`); };
+  setTimeout(() => { try { if (delPurge()) render(); } catch (e) { } }, 1500);
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
