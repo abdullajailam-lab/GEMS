@@ -10921,6 +10921,180 @@ function delPurge() {
   ACT.mgRm = d => { if (typeof mKeep === 'function') mKeep(); S.mDraft.att = (S.mDraft.att || []).filter(x => x !== d.v); render(); };
 })();
 
+/* ==================== Student page: navy header, Profile · Goals · Attendance · Reading tabs, Edit opens the form ==================== */
+(function () {
+  const css = `.sd-hero{background:#0B1B4D;color:#fff;border-radius:22px;padding:16px;position:relative;overflow:hidden}
+.sd-hero:before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,#2747A8 0%,transparent 55%)}.sd-hero>*{position:relative}
+.sd-top{display:flex;gap:12px;align-items:center}.sd-av{width:54px;height:54px;border-radius:17px;background:rgba(255,255,255,.14);display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.sd-top .n{flex:1;min-width:0}.sd-top b{font-size:18px;display:block;letter-spacing:-.3px;line-height:1.25}.sd-dv{font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif;direction:rtl;text-align:left;font-size:15px;opacity:.85;margin-top:2px}
+.sd-ring{width:58px;height:58px;position:relative;flex:none}.sd-ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:800}
+.sd-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.sd-tags span{font-size:11.5px;font-weight:600;background:rgba(255,255,255,.12);padding:4px 9px;border-radius:8px}
+.sd-st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}.sd-st div{background:rgba(255,255,255,.08);border-radius:12px;padding:8px}.sd-st span{font-size:10.5px;opacity:.7;display:block}.sd-st b{font-size:16px}
+.sd-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.sd-acts button{background:#fff;border:1px solid #EBEEF3;border-radius:14px;padding:10px 4px;font-size:12px;font-weight:600;color:#1E3A8A;font-family:inherit}
+.sd-acts button.on{background:#1E3A8A;color:#fff;border-color:#1E3A8A}
+.sd-acts svg{display:block;margin:0 auto 4px;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sd-seg{display:flex;background:#E9EDF3;border-radius:13px;padding:3px;margin-top:14px}.sd-seg button{flex:1;border:0;background:none;font-family:inherit;text-align:center;padding:8px 2px;font-size:12.5px;font-weight:600;color:#64748B;border-radius:10px}.sd-seg .on{background:#fff;color:#0F172A;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.sd-sec{font-size:11px;font-weight:700;color:#64748B;margin:16px 6px 8px;letter-spacing:.6px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}.sd-sec button{text-transform:none;letter-spacing:0;color:#1E3A8A;font-size:12.5px;font-weight:700;border:0;background:none;font-family:inherit}
+.sd-card{background:#fff;border:1px solid #EBEEF3;border-radius:18px;overflow:hidden}
+.sd-r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid #F1F3F7;font-size:13.5px}.sd-r:first-child{border:0}.sd-r>span{color:#64748B;flex:none}.sd-r b{font-weight:600;text-align:right;margin-left:auto}
+.sd-call{background:#1E3A8A;color:#fff!important;font-size:12px;font-weight:700;padding:6px 11px;border-radius:9px;text-decoration:none;flex:none}
+.sd-chips{display:flex;gap:6px;flex-wrap:wrap;padding:12px 14px 0}.sd-chips span{font-size:11.5px;font-weight:600;background:#E8EDF7;color:#1E3A8A;padding:4px 9px;border-radius:8px}
+.sd-txt{padding:10px 14px 12px;font-size:13px;line-height:1.5;color:#334155}
+.sd-subj{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid #F1F3F7;cursor:pointer}.sd-subj:first-child{border:0}.sd-subj.on{background:#F5F7FC}
+.sd-si{width:38px;height:38px;border-radius:12px;background:#E8EDF7;color:#1E3A8A;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+.sd-subj .t{flex:1;min-width:0}.sd-subj b{font-size:14px;display:block}.sd-subj small{font-size:11px;color:#64748B}
+.sd-bar{display:flex;height:6px;border-radius:4px;overflow:hidden;background:#F1F5F9;margin-top:6px;gap:2px}
+.sd-lg{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#64748B;padding:8px 14px 12px}.sd-lg span{display:flex;align-items:center;gap:5px}.sd-lg i{width:9px;height:9px;border-radius:3px;display:block}
+.sd-mon{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 0;font-weight:700;font-size:14px}.sd-mon button{border:0;background:none;color:#64748B;font-size:20px;width:32px;height:32px;font-family:inherit}
+.sd-cal{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:12px}.sd-cal .h{font-size:10.5px;color:#94A3B8;font-weight:700;text-align:center}
+.sd-c{height:36px;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:700;background:#F1F5F9;color:#94A3B8}.sd-c.P{background:#1E3A8A;color:#fff}.sd-c.A{background:#DC2626;color:#fff}.sd-c.M{background:#93C5FD;color:#0B1B4D}.sd-c.L{background:#F59E0B;color:#fff}.sd-c.o{background:transparent;color:#CBD5E1}.sd-c.x{background:transparent}
+.sd-c.td{box-shadow:inset 0 0 0 2px #0B1B4D}
+.sd-lv{display:flex;gap:5px;margin-top:8px}.sd-lv i{flex:1;height:7px;border-radius:4px;background:#E2E8F0}.sd-lv i.on{background:#1E3A8A}
+.sd-btn{display:flex;align-items:center;justify-content:center;width:100%;height:46px;border-radius:14px;background:#1E3A8A;color:#fff;border:0;font-weight:700;font-size:14px;margin-top:12px;font-family:inherit}
+.sd-empty{padding:16px;text-align:center;color:#94A3B8;font-size:13px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const SVG = { edit: '<path d="M4 20h4L18 10l-4-4L4 16z"/>', book: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>', pdf: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>' };
+  const ic = k => `<svg viewBox="0 0 24 24">${SVG[k]}</svg>`;
+  const SUBJ = [['Mathematics', 'Maths', 'Ma'], ['English', 'English', 'En'], ['Dhivehi', 'Dhivehi', 'Dv']];
+  const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const isDv = t => /[ހ-޿]/.test(t || '');
+
+  function attOf(sid) {
+    const days = {};
+    for (const k in DB.att) { const [d] = k.split('|'); const v = DB.att[k][sid]; if (!v || offDay(d)) continue; if (!days[d] || v === 'A') days[d] = v; }
+    let P = 0, A = 0, L = 0, M = 0; Object.values(days).forEach(v => { if (v === 'A') A++; else if (v === 'L') L++; else if (v === 'M') M++; else P++; });
+    const t = P + A + L + M;
+    return { days, P, A, L, M, t, rate: t ? Math.round((t - A) / t * 100) : null };
+  }
+  function goalStats(s) {
+    const all = [...IND, ...(DB.custom || [])];
+    const r = (typeof rbOf === 'function') ? rbOf(s.id) : null;
+    const out = {}; SUBJ.forEach(([k]) => out[k] = { n: 0, a: 0, p: 0 });
+    const ids = (S.draft && S.draft.id === s.id && S.draft.goals) || s.goals || [];
+    const seen = new Set();
+    ids.forEach(gid => {
+      const g = all.find(x => x.id === gid); if (!g || seen.has(g.text)) return; seen.add(g.text);
+      const sb = out[g.subj] ? g.subj : (isDv(g.text) ? 'Dhivehi' : 'English');
+      out[sb].n++;
+      let v = '';
+      if (r) { const i = rbList(r, sb).indexOf(g.text); if (i >= 0) v = ((r.ratings || {})[sb] || {})[i] || ''; }
+      if (v === 'A') out[sb].a++; else if (v === 'MA' || v === 'FA') out[sb].p++;
+    });
+    return out;
+  }
+  function hero(s, a, small) {
+    const t = tchOf(s.tch);
+    const tags = [clsName(s.cls), t && t.name, s.program, s.indexNo && 'Index ' + s.indexNo].filter(Boolean);
+    const rate = a.rate == null ? '—' : a.rate + '%';
+    const dash = a.rate == null ? 0 : Math.round(150.8 * a.rate / 100);
+    if (small) return `<div class="sd-hero" style="padding:12px 14px"><div class="sd-top"><div class="sd-av" style="width:42px;height:42px;font-size:15px">${esc(ini(s.name))}</div><div class="n"><b style="font-size:16px">${esc(s.name)}</b><div style="font-size:12px;opacity:.75">${esc([clsName(s.cls), t && t.name].filter(Boolean).join(' · '))}</div></div></div>${small === 'att' ? `<div class="sd-st"><div><span>Rate</span><b>${rate}</b></div><div><span>Present</span><b>${a.P + a.L}</b></div><div><span>Absent</span><b>${a.A}</b></div><div><span>Mainstr.</span><b>${a.M}</b></div></div>` : ''}</div>`;
+    return `<div class="sd-hero"><div class="sd-top"><div class="sd-av">${esc(ini(s.name))}</div><div class="n"><b>${esc(s.name)}</b>${s.dvName ? `<div class="sd-dv">${esc(s.dvName)}</div>` : ''}</div>
+      <div class="sd-ring"><svg width="58" height="58"><circle cx="29" cy="29" r="24" stroke="rgba(255,255,255,.15)" stroke-width="5" fill="none"/><circle cx="29" cy="29" r="24" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="${dash} 151" transform="rotate(-90 29 29)"/></svg><span>${rate}</span></div></div>
+      ${tags.length ? `<div class="sd-tags">${tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`;
+  }
+  function tabProfile(s) {
+    const cats = profileCats(s).filter(x => x !== 'Other');
+    const row = (l, v) => `<div class="sd-r"><span>${l}</span><b>${v ? esc(v) : '<span style="color:#CBD5E1">—</span>'}</b></div>`;
+    const tel = String(s.phone || '').replace(/[^\d+]/g, '');
+    return `<div class="sd-sec">Parent</div><div class="sd-card">${row('Guardian', s.guardian)}<div class="sd-r"><span>Phone</span><b>${s.phone ? esc(s.phone) : '<span style="color:#CBD5E1">—</span>'}</b>${tel ? `<a class="sd-call" href="tel:${esc(tel)}">Call</a>` : ''}</div></div>
+    <div class="sd-sec">School details</div><div class="sd-card">${row('Index number', s.indexNo)}${row('NID', s.nid)}${row('Address', s.address)}${row('Programme', s.program)}</div>
+    <div class="sd-sec">Learning profile</div><div class="sd-card">${cats.length ? `<div class="sd-chips">${cats.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}<div class="sd-txt">${s.need ? esc(s.need) : '<span style="color:#94A3B8">Not written yet. Tap Edit to add.</span>'}</div></div>`;
+  }
+  function tabGoals(s) {
+    const g = goalStats(s), total = SUBJ.reduce((n, [k]) => n + g[k].n, 0);
+    const rows = SUBJ.map(([k, l, ab]) => { const x = g[k], nr = x.n - x.a - x.p;
+      return `<div class="sd-subj ${S.goalOpen === k ? 'on' : ''}" data-a="goalSub" data-v="${k}"><div class="sd-si">${ab}</div><div class="t"><b>${l}</b><small>${x.n} goal${x.n === 1 ? '' : 's'} · ${x.a} achieved</small>${x.n ? `<div class="sd-bar">${x.a ? `<i style="flex:${x.a};background:#1E3A8A"></i>` : ''}${x.p ? `<i style="flex:${x.p};background:#F59E0B"></i>` : ''}${nr ? `<i style="flex:${nr};background:#E2E8F0"></i>` : ''}</div>` : ''}</div><span style="color:#CBD5E1;font-size:20px">${S.goalOpen === k ? '⌄' : '›'}</span></div>`; }).join('');
+    return `<div class="sd-sec">Learning goals (ICP) · ${total}</div><div class="sd-card">${rows}<div class="sd-lg"><span><i style="background:#1E3A8A"></i>A achieved</span><span><i style="background:#F59E0B"></i>MA / FA</span><span><i style="background:#E2E8F0"></i>Not rated</span></div></div>`;
+  }
+  function tabAtt(s, a) {
+    const base = S.sdMon || today().slice(0, 7);
+    const [y, m] = base.split('-').map(Number);
+    const first = new Date(y, m - 1, 1), last = new Date(y, m, 0).getDate();
+    const cells = [];
+    let lead = first.getDay(); // Sun = 0 … Thu = 4; Fri/Sat skipped
+    if (lead <= 4) for (let i = 0; i < lead; i++) cells.push('<div class="sd-c x"></div>');
+    const absent = [], td = today();
+    for (let d = 1; d <= last; d++) {
+      const dt = new Date(y, m - 1, d), wd = dt.getDay(); if (wd === 5 || wd === 6) continue;
+      const key = ld(dt), v = a.days[key];
+      if (v === 'A') absent.push(key);
+      const cls = v ? (v === 'A' ? 'A' : v === 'L' ? 'L' : v === 'M' ? 'M' : 'P') : (offDay(key) ? 'o' : '');
+      cells.push(`<div class="sd-c ${cls} ${key === td ? 'td' : ''}">${d}</div>`);
+    }
+    const name = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    return `<div class="sd-card" style="margin-top:14px"><div class="sd-mon"><button data-a="sdMon" data-v="-1">‹</button>${esc(name)}<button data-a="sdMon" data-v="1">›</button></div>
+      <div class="sd-cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].map(x => `<div class="h">${x}</div>`).join('')}${cells.join('')}</div>
+      <div class="sd-lg"><span><i style="background:#1E3A8A"></i>Present</span><span><i style="background:#DC2626"></i>Absent</span><span><i style="background:#F59E0B"></i>Late</span><span><i style="background:#93C5FD"></i>Mainstream</span></div></div>
+      <div class="sd-sec">Absent days · ${esc(first.toLocaleDateString('en-GB', { month: 'long' }))}</div><div class="sd-card">${absent.length ? absent.reverse().map(k => `<div class="sd-r"><span>${esc(dOf(k).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))}</span><b style="color:#B91C1C">Absent</b></div>`).join('') : '<div class="sd-empty">No absent days this month.</div>'}</div>`;
+  }
+  function tabRead(s) {
+    const box = (lang, l) => { const lv = typeof rdLevel === 'function' ? rdLevel(s.id, lang) : 1;
+      return `<div class="sd-r" style="display:block"><div style="display:flex;justify-content:space-between"><span style="color:#64748B">${l}</span><b>Level ${lv} · ${esc((typeof RD_LV_NAME !== 'undefined' && RD_LV_NAME[lv]) || '')}</b></div><div class="sd-lv">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</div></div>`; };
+    return `<div class="sd-sec">Reading level</div><div class="sd-card">${box('dv', 'Dhivehi')}${box('en', 'English')}</div>
+      <button class="sd-btn" data-a="stack" data-v="rdStu:${esc(s.id)}">Open reading page</button>`;
+  }
+
+  ACT.sdTab = d => { try { keepStudent(); } catch (e) { } S.sdTab = d.v; window.scrollTo(0, 0); render(); };
+  ACT.sdMon = d => { try { keepStudent(); } catch (e) { } const b = S.sdMon || today().slice(0, 7); const [y, m] = b.split('-').map(Number); const x = new Date(y, m - 1 + Number(d.v), 1); S.sdMon = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); render(); };
+  const prevPush = push;
+  push = function (v) { if (String(v).startsWith('student:')) { S.sdTab = 'profile'; S.sdMon = null; } return prevPush.apply(this, arguments); };
+
+  const prevForm = vStudentForm;
+  vStudentForm = function (id) {
+    const h = prevForm.apply(this, arguments);
+    if (id === 'new') return h;
+    const s0 = DB.students.find(x => x.id === id); if (!s0) return h;
+    const F = (S.draft && S.draft.id === id && S.draft.f) || {};
+    const s = { ...s0, name: F.name ?? s0.name, guardian: F.guard ?? s0.guardian, phone: F.phone ?? s0.phone, need: F.need ?? s0.need, dvName: F.dv ?? s0.dvName, indexNo: F.idx ?? s0.indexNo, nid: F.nid ?? s0.nid, address: F.addr ?? s0.address, program: F.prog ?? s0.program };
+    const tab = S.sdTab || 'profile';
+    // sort the old page into parts; all inputs stay on the page so Save keeps working
+    const box = document.createElement('div'); box.innerHTML = h;
+    let fields = '', goals = '', saveRow = '', other = '';
+    let skipNext = false;
+    [...box.children].forEach(c => {
+      const o = c.outerHTML, tx = c.textContent || '';
+      if (skipNext) { skipNext = false; return; }
+      if (c.querySelector('#f_name')) fields += o;
+      else if (c.querySelector('#f_note') || c.querySelector('.lg-tabs')) goals += o;
+      else if (c.querySelector('[data-a="stSave"]')) saveRow += o;
+      else if (c.classList.contains('sec') && /Attendance history/.test(tx)) skipNext = true;
+      else if (c.classList.contains('between') && c.querySelector('h1')) { }
+      else if (c.querySelector('[data-v^="reportbook:"]') && !c.querySelector('input')) { }
+      else other += o;
+    });
+    const a = attOf(id);
+    const acts = `<div class="sd-acts"><button class="${tab === 'edit' ? 'on' : ''}" data-a="sdTab" data-v="${tab === 'edit' ? 'profile' : 'edit'}">${ic('edit')}${tab === 'edit' ? 'Close edit' : 'Edit'}</button><button data-a="stack" data-v="reportbook:${esc(id)}">${ic('book')}Report book</button><button data-a="sdPdf" data-v="${esc(id)}">${ic('pdf')}PDF</button></div>`;
+    const seg = `<div class="sd-seg">${[['profile', 'Profile'], ['goals', 'Goals'], ['att', 'Attendance'], ['read', 'Reading']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="sdTab" data-v="${k}">${l}</button>`).join('')}</div>`;
+    const hide = x => `<div style="display:none">${x}</div>`;
+    let body;
+    if (tab === 'edit') body = `<div class="sd-sec">Edit student</div>${fields}${hide(goals)}${saveRow}${other}`;
+    else if (tab === 'goals') body = tabGoals(s) + `<div style="margin-top:12px">${goals}</div>${hide(fields)}${saveRow}${other}`;
+    else body = (tab === 'att' ? tabAtt(s, a) : tab === 'read' ? tabRead(s) : tabProfile(s)) + hide(fields + goals + saveRow) + other;
+    return `<div class="sd">${hero(s, a, tab === 'profile' || tab === 'edit' ? '' : tab === 'att' ? 'att' : 'x')}${acts}${seg}${body}</div>`;
+  };
+
+  // One-page student profile PDF (school logo, drawn by the browser so Thaana shows)
+  ACT.sdPdf = async d => {
+    const s = DB.students.find(x => x.id === d.v); if (!s) return;
+    toast('Creating PDF…');
+    try {
+      const a = attOf(s.id), g = goalStats(s), t = tchOf(s.tch), cats = profileCats(s).filter(x => x !== 'Other');
+      const row = (l, v, dv) => `<tr><td style="padding:6px 10px;border-bottom:1px solid #E5E9F2;color:#5C6B88;width:38%">${l}</td><td style="padding:6px 10px;border-bottom:1px solid #E5E9F2;color:#14203B;font-weight:600;${dv ? 'direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif;font-size:14px' : ''}">${v ? esc(v) : '—'}</td></tr>`;
+      const sec = l => `<div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1B3A7A;margin:16px 0 6px">${l}</div>`;
+      const tbl = rows => `<table style="width:100%;border-collapse:collapse;font-size:12px;border:1px solid #E5E9F2">${rows}</table>`;
+      const html = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1B3A7A;padding-bottom:8px;margin-bottom:14px"><div style="display:flex;align-items:center;gap:10px"><img src="data:image/png;base64,${RB_LOGO_B64}" style="width:46px;height:46px;object-fit:contain"><div><div style="font-size:16px;font-weight:700;color:#14203B">${esc(DB.school || 'Milandhoo School')}</div><div style="font-size:10.5px;color:#5C6B88">GEMS Department · Sh. Milandhoo, Maldives</div></div></div><div style="font-size:10.5px;color:#5C6B88;text-align:right">Student profile<br>${esc(fmtD(today()))}</div></div>
+        <div style="font-size:18px;font-weight:700;color:#14203B">${esc(s.name)}</div>${s.dvName ? `<div style="font-family:Faruma,'MV Boli',sans-serif;font-size:15px;color:#5C6B88;direction:rtl;text-align:left">${esc(s.dvName)}</div>` : ''}
+        <div style="display:flex;gap:8px;margin-top:12px">${[['Attendance', a.rate == null ? '—' : a.rate + '%'], ['Present', a.P + a.L], ['Absent', a.A], ['Mainstream', a.M]].map(([l, v]) => `<div style="flex:1;border:1px solid #E5E9F2;border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:#5C6B88">${l}</div><div style="font-size:17px;font-weight:700;color:#1B3A7A">${v}</div></div>`).join('')}</div>
+        ${sec('Student details')}${tbl(row('Class / Grade', clsName(s.cls)) + row('Teacher', t && t.name) + row('Index number', s.indexNo) + row('NID', s.nid) + row('Address', s.address) + row('Programme', s.program))}
+        ${sec('Parent')}${tbl(row('Guardian', s.guardian) + row('Phone', s.phone))}
+        ${sec('Learning profile')}${tbl((cats.length ? row('Categories', cats.join(', ')) : '') + row('Notes', s.need))}
+        ${sec('Learning goals (ICP)')}${tbl(SUBJ.map(([k, l]) => row(l, g[k].n + ' goals · ' + g[k].a + ' achieved · ' + g[k].p + ' MA/FA')).join(''))}
+        ${sec('Reading level')}${tbl(['dv', 'en'].map(L => { const lv = typeof rdLevel === 'function' ? rdLevel(s.id, L) : 1; return row(L === 'dv' ? 'Dhivehi' : 'English', 'Level ' + lv + ' · ' + ((typeof RD_LV_NAME !== 'undefined' && RD_LV_NAME[lv]) || '')); }).join(''))}`;
+      exportBlob('Student profile - ' + s.name, rbBuildPdf([await rbPageJpeg(html)]), 'pdf');
+    } catch (e) { console.warn(e); toast('Could not create the PDF on this device.'); }
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
