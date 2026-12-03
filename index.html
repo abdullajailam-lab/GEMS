@@ -10873,6 +10873,47 @@ function delPurge() {
   setTimeout(() => { try { if (delPurge()) render(); } catch (e) { } }, 1500);
 })();
 
+/* ==================== Meetings: add a new person on the spot (not a teacher or a listed parent) ==================== */
+(function () {
+  const css = `.mg-add{width:44px;flex:none;border-radius:12px;border:0;background:#1E3A8A;color:#fff;font-size:22px;font-weight:600;line-height:1}
+.mg-form{background:#fff;border:1px solid #EBEEF3;border-radius:16px;padding:12px;margin-top:10px}
+.mg-form input{width:100%;margin-top:6px}.mg-roles{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mg-roles button{border:1px solid #E2E8F0;background:#fff;border-radius:10px;padding:6px 11px;font-size:12.5px;font-weight:600;color:#334155}.mg-roles button.on{background:#1E3A8A;border-color:#1E3A8A;color:#fff}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const ROLES = ['Parent', 'Visitor', 'Officer', 'Staff', 'Other'];
+  const exts = d => (d.att || []).filter(x => String(x).startsWith('ext:'));
+  const prevForm = vMeetingForm;
+  vMeetingForm = function (id) {
+    let html = prevForm(id);
+    const d = S.mDraft; if (!d) return html;
+    // quick "+" next to the parent search
+    html = html.replace('data-a="mParNone">Clear</button>', 'data-a="mParNone">Clear</button><button class="mg-add" data-a="mgOpen" aria-label="Add a new person">+</button>');
+    const chips = exts(d).map(x => `<span class="att-chip">${esc(String(x).slice(4))}<button class="att-x" data-a="mgRm" data-v="${esc(x)}" aria-label="Remove">×</button></span>`).join('') || '<span class="sub">None added.</span>';
+    const role = S.mgRole || 'Parent';
+    const form = S.mgOpen ? `<div class="mg-form"><div class="f" style="margin-top:0">New person</div>
+      <input id="mgName" placeholder="Full name" value="${esc(S.mgName || '')}">
+      <div class="mg-roles">${ROLES.map(r => `<button class="${r === role ? 'on' : ''}" data-a="mgRole" data-v="${r}">${r}</button>`).join('')}</div>
+      <input id="mgNote" placeholder="${role === 'Parent' ? 'Parent of… (student name)' : 'Office or reason (optional)'}" value="${esc(S.mgNote || '')}">
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-a="mgAdd">Add to meeting</button><button class="lnk" data-a="mgOpen">Cancel</button></div></div>` : '';
+    const block = `<div class="f" style="margin-top:16px">Other people attending <span class="sub">(${exts(d).length})</span></div>
+      <div class="att-wrap" style="margin:6px 0 8px">${chips}</div>${S.mgOpen ? '' : '<button class="btn ghost sm" data-a="mgOpen">+ Add new person</button>'}${form}`;
+    const marker = '<div class="f" style="margin-top:16px">Minutes</div>';
+    return html.includes(marker) ? html.replace(marker, block + marker) : html + block;
+  };
+  const keepTyped = () => { const n = document.getElementById('mgName'), t = document.getElementById('mgNote'); if (n) S.mgName = n.value; if (t) S.mgNote = t.value; };
+  ACT.mgOpen = () => { if (typeof mKeep === 'function') mKeep(); keepTyped(); S.mgOpen = !S.mgOpen; S.mParOpen = false; render(); setTimeout(() => { const e = document.getElementById('mgName'); if (e) { e.focus(); e.scrollIntoView({ block: 'center' }); } }, 50); };
+  ACT.mgRole = d => { if (typeof mKeep === 'function') mKeep(); keepTyped(); S.mgRole = d.v; render(); };
+  ACT.mgAdd = () => {
+    if (typeof mKeep === 'function') mKeep(); keepTyped();
+    const name = String(S.mgName || '').trim(); if (!name) return toast('Type the person’s name.');
+    const role = S.mgRole || 'Parent', note = String(S.mgNote || '').trim();
+    const label = name + ' (' + (role === 'Parent' && note ? 'parent of ' + note : role + (note ? ', ' + note : '')) + ')';
+    const d = S.mDraft; d.att = d.att || []; if (!d.att.includes('ext:' + label)) d.att.push('ext:' + label);
+    S.mgName = ''; S.mgNote = ''; S.mgOpen = false; toast('Added: ' + name); render();
+  };
+  ACT.mgRm = d => { if (typeof mKeep === 'function') mKeep(); S.mDraft.att = (S.mDraft.att || []).filter(x => x !== d.v); render(); };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
