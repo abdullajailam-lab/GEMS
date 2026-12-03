@@ -10780,6 +10780,9 @@ const DEL_KINDS = [
   ['indicator', 'Indicator', () => DB.custom || [], g => g.text || 'Indicator', '']
 ];
 function delLog() { DB.delLog = DB.delLog || {}; return DB.delLog; }
+// only a delete the teacher confirmed ("OK" on the question) is recorded; items the app tidies away by itself are not
+const DEL_CONFIRM = { n: 0, at: 0 };
+(function () { const c0 = window.confirm.bind(window); window.confirm = function (m) { const ok = c0(m); if (ok) { DEL_CONFIRM.n++; DEL_CONFIRM.at = Date.now(); } return ok; }; })();
 function delIs(kind, id) { const e = delLog()[kind + ':' + id]; return !!(e && !e.restored); }
 function delWho() { const me = typeof tchOf === 'function' ? tchOf(DB.me) : null; let em = ''; try { em = (sbSession() || {}).email || ''; } catch (e) { } return { by_name: me ? String(me.name).trim().replace(/\s+/g, ' ') : '', by_email: em }; }
 function delRecord(kind, item) {
@@ -10804,8 +10807,9 @@ function delPurge() {
   // watch every button: anything that disappears from a list after a tap was deleted by the user
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('[data-a]'); if (!t || SKIP.has(t.dataset.a)) return;
+    const stamp = DEL_CONFIRM.n;
     const snap = DEL_KINDS.map(([kind, , get]) => [kind, (get() || []).map(x => x)]);
-    const check = () => snap.forEach(([kind, before]) => { const now = new Set((DEL_KINDS.find(k => k[0] === kind)[2]() || []).map(x => x && x.id));
+    const check = () => DEL_CONFIRM.n !== stamp && Date.now() - DEL_CONFIRM.at < 4000 && snap.forEach(([kind, before]) => { const now = new Set((DEL_KINDS.find(k => k[0] === kind)[2]() || []).map(x => x && x.id));
       before.forEach(x => { if (x && x.id && !now.has(x.id) && !delLog()[kind + ':' + x.id]) delRecord(kind, x); }); });
     setTimeout(check, 400); setTimeout(check, 2500);
   }, true);
@@ -10870,7 +10874,10 @@ function delPurge() {
   // add it to the More page, Settings group
   const prevMore = vMore;
   vMore = function () { return prevMore().replace(/(<div class="mo-sec">Settings<\/div><div class="mo-card">)/, `$1<div class="mo-r" data-a="stack" data-v="delLog"><div class="mo-ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></div><b>Deleted items (audit)</b><span class="mo-ch">›</span></div>`); };
-  setTimeout(() => { try { if (delPurge()) render(); } catch (e) { } }, 1500);
+  const WRONG = ['s9zz52vq', '8bp5k3qa', 'y7wbkvjz', '6eumenl1', '786uzp3q', 'g4eddu8t', 'c6er0cq7', 'yy1exwbl', 'hyo70smg', '5jb00nm2'];
+  const fixWrong = () => { let n = 0; WRONG.forEach(id => { if (delLog()['student:' + id]) { delete delLog()['student:' + id]; n++; } }); if (n) save(); };
+  const pull1 = sbPullAll; sbPullAll = async function () { await pull1.apply(this, arguments); fixWrong(); };
+  setTimeout(() => { try { fixWrong(); if (delPurge()) render(); } catch (e) { } }, 1500);
 })();
 
 /* ==================== Meetings: add a new person on the spot (not a teacher or a listed parent) ==================== */
