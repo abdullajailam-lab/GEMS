@@ -10698,6 +10698,43 @@ function regApply2026() {
   document.head.appendChild(st);
 })();
 
+/* ==================== Ticked learning goals (indicators) are added to the student's report book when the student is saved ==================== */
+function rbSyncFromGoals(st) {
+  if (!st) return false;
+  const all = [...IND, ...(DB.custom || [])], known = new Set(all.map(x => String(x.text).toLowerCase()));
+  const want = { English: [], Mathematics: [], Dhivehi: [] };
+  (st.goals || []).forEach(id => { const g = all.find(x => x.id === id); if (!g) return;
+    const sb = want[g.subj] ? g.subj : (/[ހ-޿]/.test(g.text) ? 'Dhivehi' : 'English');
+    if (!want[sb].some(t => t.toLowerCase() === String(g.text).toLowerCase())) want[sb].push(g.text); });
+  const r = rbOf(st.id); r.list = r.list || {}; r.ratings = r.ratings || {};
+  let changed = false;
+  Object.keys(want).forEach(sb => {
+    const old = r.list[sb] || [], oldR = r.ratings[sb] || {}, byText = {};
+    old.forEach((t, i) => { if (oldR[i]) byText[String(t).toLowerCase()] = oldR[i]; });
+    // keep items the teacher typed in the report book themselves; library items follow the ticked goals
+    const extra = old.filter(t => !known.has(String(t).toLowerCase()) && !want[sb].some(w => w.toLowerCase() === String(t).toLowerCase()));
+    const next = want[sb].concat(extra);
+    if (JSON.stringify(next) === JSON.stringify(old)) return;
+    const rr = {}; next.forEach((t, i) => { if (byText[String(t).toLowerCase()]) rr[i] = byText[String(t).toLowerCase()]; });
+    r.list[sb] = next; r.ratings[sb] = rr; changed = true;
+  });
+  if (changed) {
+    r.savedAt = new Date().toISOString(); save();
+    if (typeof sbActive === 'function' && sbActive()) sbUpsert('gems_report_books', [{ student_id: st.id, data: r, saved_at: r.savedAt }], 'student_id').catch(() => { });
+  }
+  return changed;
+}
+(function () {
+  const prev = ACT.stSave;
+  ACT.stSave = d => {
+    const before = DB.students.length;
+    prev(d);
+    const st = d.v === 'new' ? (DB.students.length > before ? DB.students[DB.students.length - 1] : null) : DB.students.find(s => s.id === d.v);
+    if (st && rbSyncFromGoals(st)) toast('Saved · report book updated');
+    if (st && typeof sbActive === 'function' && sbActive()) sbUpsert('gems_students', [sbStudentRow(st)], 'id').catch(() => { });
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
