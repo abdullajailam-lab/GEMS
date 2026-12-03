@@ -10687,6 +10687,17 @@ function regApply2026() {
   };
 })();
 
+/* ==================== Learning goals subject tabs: three equal tabs on one line ==================== */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `#main .lg-tabs{display:grid!important;grid-template-columns:repeat(3,1fr);gap:4px;background:#E9EDF3;border-radius:13px;padding:4px}
+#main .lg-tabs button{display:flex!important;align-items:center;justify-content:center;gap:5px;white-space:nowrap;padding:9px 4px!important;min-width:0;border-radius:10px;border:0;background:transparent;font-size:13.5px;font-weight:600;color:#475569;box-shadow:none}
+#main .lg-tabs button b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#fff;color:#334155;font-size:11px;font-weight:700;margin:0}
+#main .lg-tabs button span{font-size:9px!important;color:#94A3B8;margin:0}
+#main .lg-tabs button.on{background:#fff;color:#0F172A;box-shadow:0 1px 3px rgba(15,23,42,.08)}#main .lg-tabs button.on b{background:#1E3A8A;color:#fff}`;
+  document.head.appendChild(st);
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
