@@ -11095,6 +11095,170 @@ function delPurge() {
   };
 })();
 
+/* ==================== Daily lesson plans 2026: one plan for every timetable session on every school day, built from each student's ICP goals and subject level ==================== */
+const DP_PREP = '2026-12-04';
+const DP_TT = [
+  ['gu98gyrl', [['7:15 – 8:00', 'sw8ss9j7 kmn5ibfk y15568rg tg1wmhlv gmfotvqp 2ny4l31e'], ['8:00 – 8:45', 'sw8ss9j7 y15568rg wp5oh2jx tg1wmhlv gmfotvqp 2ny4l31e'], ['8:45 – 9:30', 'y15568rg wp5oh2jx tg1wmhlv iml4kbto opkx6y8a zsy29vrn 2ny4l31e'], ['10:30 – 11:15', 'bj5w551j', 1], ['11:15 – 12:00', 'u5idzskh', 1]]],
+  ['dcfwapyv', [['7:15 – 8:00', 'cloefh9h jj0g9y6q 77j8k3wc zdbghq47 0ttecoin ch5bq2b2'], ['8:00 – 8:45', 'cloefh9h jj0g9y6q 77j8k3wc zdbghq47 05zv0vad 0ttecoin ch5bq2b2'], ['8:45 – 9:30', '05zv0vad cloefh9h tqwfhkk7 jj0g9y6q 379t7dac lymf5twc']]],
+  ['1sd4tyd8', [['7:15 – 8:00', 'xl4c8d9x ny7zznqj cswhcr1t fy1ao7qj bwsfpq90'], ['8:00 – 8:45', 'xl4c8d9x cswhcr1t 963yj7id ny7zznqj bwsfpq90 fy1ao7qj'], ['8:45 – 9:30', 'xl4c8d9x 963yj7id bwsfpq90 bbsyhjb2 kwdek6ib in3m97nu'], ['9:45 – 10:30', 'xl4c8d9x'], ['11:15 – 12:00', '1o2twy2w', 1]]],
+  ['9spstbt9', [['7:15 – 8:00', '8lzk6bg5 57lk1axf 0ydgoxxr ogthm9wo e8wsanod faffqbrn jtlmt3n4'], ['8:00 – 8:45', 'avip1ipa 57lk1axf 0ydgoxxr ogthm9wo e4m0gsxf 8lzk6bg5 jtlmt3n4'], ['8:45 – 9:30', 'avip1ipa 57lk1axf e4m0gsxf 4lyrffxi'], ['9:45 – 10:30', 'avip1ipa']]],
+  ['za81pvyr', [['7:15 – 8:00', 'r8g17o8c 6ifagkg8 lrpgv7iy 04j5buwb q1b8rx8f'], ['8:00 – 8:45', '6ifagkg8 nw7ww1ua lrpgv7iy r8g17o8c 04j5buwb q1b8rx8f'], ['8:45 – 9:30', 'r8g17o8c 9hdbs4fw nw7ww1ua xvy7swnk q1b8rx8f axdr2yu7']]],
+  ['iax0h73n', [['7:15 – 8:00', 'wj911aal h1hxauan urleddr2 4wpim8hn w6nw841b'], ['8:00 – 8:45', 'izkbsh3m wj911aal h1hxauan urleddr2 a7zsztqp w6nw841b 4wpim8hn'], ['8:45 – 9:30', 'tiop46yd h1hxauan urleddr2 a7zsztqp no2cwnhs'], ['9:45 – 10:30', 'h1hxauan']]]
+];
+const DP_SUBJ = ['English', 'Mathematics', 'Dhivehi'];
+const DP_LIB = {
+  English: {
+    1: { focus: 'Letters and sounds (a–z)', tasks: ['Match letter cards to pictures that start with the same sound (a – apple, b – ball).', 'Trace 3 letters in a sand tray, then on a worksheet, saying each sound aloud.', 'Listen to a letter sound and point to the right letter card from 3 choices.'], res: 'Letter cards, picture cards, sand tray, tracing sheet' },
+    2: { focus: 'Blending CVC words', tasks: ['Blend 3-letter words (c-a-t) with sound buttons, then match each word to its picture.', 'Build CVC words with magnetic letters and read them back to the teacher.', 'Read 5 picture–word cards and copy 3 of the words neatly.'], res: 'Magnetic letters, CVC word cards, picture cards, whiteboard' },
+    3: { focus: 'Short words and simple sentences', tasks: ['Put word cards in order to make a short sentence (I have a red bag.) and read it aloud.', 'Read 5 high-frequency words, then use one in a spoken sentence.', 'Look at a picture and write one simple sentence about it with a word bank.'], res: 'Sentence strips, word cards, picture prompts, word bank' },
+    4: { focus: 'Reading a short text', tasks: ['Read a short levelled text aloud and answer 3 oral questions (who, what, where).', 'Retell a short story in order using 3 picture cards.', 'Write 2 sentences about a picture using capital letters and full stops.'], res: 'Levelled readers, question cards, story sequence cards' },
+    5: { focus: 'Reading and writing sentences', tasks: ['Read a short paragraph and find 3 key words; answer questions in full sentences.', 'Write 3 sentences about own day using first, next, last.', 'Read with a partner and check each other’s reading of tricky words.'], res: 'Short passages, writing frame, word wall' }
+  },
+  Mathematics: {
+    1: { focus: 'Counting and matching 1–10', tasks: ['Count objects 1–5 (then 1–10) and match each set to the right numeral card.', 'Sort counters by colour and shape, then count each group.', 'Make a simple AB pattern with blocks and continue it.'], res: 'Counters, numeral cards 1–10, blocks, sorting trays' },
+    2: { focus: 'Numbers to 20, more and less', tasks: ['Order number cards 1–20 and find the missing numbers on a number track.', 'Compare two groups of objects and say which has more or fewer.', 'Count on from a given number using a number line.'], res: 'Number track, number cards 1–20, counters, number line' },
+    3: { focus: 'Adding and taking away within 10', tasks: ['Add two small groups with counters and write the number sentence (3 + 2 = 5).', 'Take away objects from a group and say how many are left.', 'Use a number line to solve 4 addition and subtraction sums within 10.'], res: 'Counters, ten frames, number line, whiteboard' },
+    4: { focus: 'Number facts within 20 and money', tasks: ['Solve addition and subtraction within 20 using a number line and doubles.', 'Use play coins (MVR) to pay for items and give change in a shop role-play.', 'Solve 2 one-step word problems with objects, then explain the answer.'], res: 'Number line to 20, play money, word problem cards' },
+    5: { focus: 'Place value and problem solving', tasks: ['Build 2-digit numbers with tens and ones blocks and write them.', 'Solve 2-step word problems and show the working.', 'Tell the time to the hour and half hour on a clock face.'], res: 'Base-10 blocks, problem cards, teaching clock' }
+  },
+  Dhivehi: {
+    1: { focus: 'Thaana letters (akuru)', tasks: ['Match Thaana letter cards to pictures and say each letter name.', 'Trace 3 Thaana letters in a sand tray and on a tracing sheet (right to left).', 'Find a named letter from 3 letter cards on the table.'], res: 'Thaana letter cards, picture cards, sand tray, tracing sheet' },
+    2: { focus: 'Letters with fili (sounds)', tasks: ['Join a letter card with a fili card and say the sound.', 'Listen to a sound and choose the letter with the right fili.', 'Write 3 letters with fili on a whiteboard, saying each sound.'], res: 'Letter and fili cards, whiteboard, sound pictures' },
+    3: { focus: 'Reading and writing short words', tasks: ['Read 5 short Dhivehi word cards and match each to its picture.', 'Build short words with letter and fili cards, then read them aloud.', 'Copy 3 short words neatly with every fili in place.'], res: 'Word cards, picture cards, letter and fili cards, copy book' },
+    4: { focus: 'Reading short sentences', tasks: ['Read a short Dhivehi sentence and answer 2 oral questions about it.', 'Put word cards in order to make a sentence and read it aloud.', 'Write one short sentence about a picture with help from a word bank.'], res: 'Sentence strips, word cards, picture prompts' },
+    5: { focus: 'Reading a short passage', tasks: ['Read a short passage aloud and tell the main idea.', 'Write 2 sentences about a familiar topic with correct fili.', 'Read with the teacher and correct own mistakes.'], res: 'Short passages, writing frame' }
+  }
+};
+const DP_INTRO = { English: ['Sing the alphabet song and point to the letters.', 'Show a picture and ask students to name things they can see.', 'Quick sound game: say a sound, students show the letter.'], Mathematics: ['Count together forwards and backwards with actions.', 'Number song and finger counting warm-up.', 'Show a number card; students show it with fingers or counters.'], Dhivehi: ['Say the Thaana letters together in order with the chart.', 'Show a picture and talk about it in Dhivehi.', 'Letter game: teacher says a letter, students find it on the chart.'] };
+const DP_CONCL = ['Students show what they did; teacher gives praise and a sticker.', 'Quick check: each student answers one question about today’s task.', 'Review the key word or skill of the day and tidy the materials together.'];
+function dpLevel(s, subj) {
+  const k = subj === 'English' ? 'E' : subj === 'Dhivehi' ? 'D' : 'M';
+  const m = String(s.acad || '').match(new RegExp(k + ':\\s*L(\\d)'));
+  let v = m ? +m[1] : 0;
+  if (!v && subj !== 'Mathematics' && typeof rdLevel === 'function') { try { v = rdLevel(s.id, subj === 'English' ? 'en' : 'dv'); } catch (e) { } }
+  return Math.max(1, Math.min(5, v || 1));
+}
+function dpDays() {
+  if (dpDays.c) return dpDays.c;
+  const out = [], d = new Date(2026, 0, 1);
+  while (d.getFullYear() === 2026) { const ds = ld(d); try { const i = dayInfo(ds); if (i.state === 'school' && ds >= '2026-01-27') out.push(ds); } catch (e) { } d.setDate(d.getDate() + 1); }
+  return (dpDays.c = out);
+}
+function dpPlan(ds, tid, k) {
+  const row = DP_TT.find(x => x[0] === tid); if (!row || !row[1][k]) return null;
+  const [time, ids, home] = row[1][k];
+  const studs = ids.split(' ').map(id => DB.students.find(s => s.id === id)).filter(Boolean);
+  if (!studs.length) return null;
+  const info = dayInfo(ds), dow = dOf(ds).getDay();
+  const subj = DP_SUBJ[(k + dow) % 3];
+  const week = info.week || 1, seed = dpDays().indexOf(ds);
+  const all = [...IND, ...(DB.custom || [])];
+  const rows = studs.map((s, i) => {
+    const lv = dpLevel(s, subj), lib = DP_LIB[subj][lv];
+    const goals = (s.goals || []).map(id => all.find(x => x.id === id)).filter(g => g && g.subj === subj);
+    const g = goals.length ? goals[(week - 1 + i) % goals.length] : null;
+    return { s, lv, goal: g ? g.text : 'Working towards: ' + lib.focus, task: lib.tasks[seed % lib.tasks.length], focus: lib.focus };
+  });
+  const lvs = [...new Set(rows.map(r => r.lv))].sort();
+  const groups = lvs.map(lv => ({ lv, names: rows.filter(r => r.lv === lv).map(r => r.s.name.split(' ')[0]), task: DP_LIB[subj][lv].tasks[seed % 3], focus: DP_LIB[subj][lv].focus }));
+  const res = [...new Set(lvs.map(lv => DP_LIB[subj][lv].res).join(', ').split(', '))].join(', ');
+  return { ds, tid, k, time, home: !!home, subj, rows, groups, res, term: info.term ? 'Term ' + info.term.n : '', week, intro: DP_INTRO[subj][seed % 3], concl: DP_CONCL[(seed + k) % 3] };
+}
+function dpPlansOn(ds, tid) {
+  const out = []; DP_TT.forEach(([t, ss]) => { if (tid && tid !== t) return; ss.forEach((x, k) => { const p = dpPlan(ds, t, k); if (p) out.push(p); }); });
+  return out;
+}
+function dpPageHtml(p) {
+  const t = tchOf(p.tid), dv = x => /[ހ-޿]/.test(x);
+  const cell = 'padding:5px 7px;border:1px solid #D7DEEC;vertical-align:top';
+  const head = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1B3A7A;padding-bottom:7px;margin-bottom:10px"><div style="display:flex;align-items:center;gap:9px"><img src="data:image/png;base64,${RB_LOGO_B64}" style="width:42px;height:42px;object-fit:contain"><div><div style="font-size:15px;font-weight:700;color:#14203B">${esc(DB.school || 'Milandhoo School')}</div><div style="font-size:10px;color:#5C6B88">GEMS Department · Sh. Milandhoo, Maldives</div></div></div><div style="font-size:12px;font-weight:700;color:#1B3A7A;text-align:right">DAILY LESSON PLAN<br/><span style="font-size:10px;color:#5C6B88;font-weight:400">${esc(fmtD(p.ds))}</span></div></div>`;
+  const meta = `<table style="width:100%;border-collapse:collapse;font-size:10.5px;margin-bottom:8px"><tr><td style="${cell}"><b>Teacher</b><br/>${esc(t ? t.name : '')}</td><td style="${cell}"><b>Subject</b><br/>${esc(p.subj === 'Mathematics' ? 'Maths' : p.subj)}</td><td style="${cell}"><b>Time</b><br/>${esc(p.time)} (45 mins)</td><td style="${cell}"><b>Term / Week</b><br/>${esc(p.term)} · Week ${p.week}</td><td style="${cell}"><b>Group</b><br/>${p.rows.length} student${p.rows.length === 1 ? '' : 's'}${p.home ? ' · Home school' : ''}</td></tr></table>`;
+  const sec = l => `<div style="background:#1B3A7A;color:#fff;font-size:10px;font-weight:700;letter-spacing:.05em;padding:4px 8px;margin-top:8px">${l}</div>`;
+  const stu = `<table style="width:100%;border-collapse:collapse;font-size:10px"><tr style="background:#EEF2F9"><td style="${cell};width:24%"><b>Student</b></td><td style="${cell};width:8%;text-align:center"><b>Level</b></td><td style="${cell};width:36%"><b>ICP goal (indicator)</b></td><td style="${cell}"><b>Task for this student</b></td></tr>${p.rows.map(r => `<tr><td style="${cell}"><b>${esc(r.s.name)}</b><br/><span style="color:#5C6B88">${esc(clsName(r.s.cls) || '')}</span></td><td style="${cell};text-align:center">L${r.lv}</td><td style="${cell};${dv(r.goal) ? 'direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif;font-size:11.5px' : ''}">${esc(r.goal.length > 170 ? r.goal.slice(0, 167) + '…' : r.goal)}</td><td style="${cell}">${esc(r.task)}</td></tr>`).join('')}</table>`;
+  const flow = `<table style="width:100%;border-collapse:collapse;font-size:10.5px"><tr><td style="${cell};width:22%"><b>Introduction</b><br/>5 mins</td><td style="${cell}">${esc(p.intro)}</td></tr><tr><td style="${cell}"><b>Main activities</b><br/>30 mins</td><td style="${cell}">${p.groups.map(g => `<div style="margin-bottom:3px"><b>Level ${g.lv} (${esc(g.names.join(', '))}):</b> ${esc(g.focus)}. ${esc(g.task)}</div>`).join('')}</td></tr><tr><td style="${cell}"><b>Conclusion</b><br/>10 mins</td><td style="${cell}">${esc(p.concl)}</td></tr></table>`;
+  const foot = `<table style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:8px"><tr><td style="${cell};width:50%"><b>Assessment</b><br/>Observation, oral questioning, work sample. Mark FA / MA / A for each student.</td><td style="${cell}"><b>Resources</b><br/>${esc(p.res)}</td></tr></table>
+    <div style="display:flex;gap:30px;margin-top:22px;font-size:10px;color:#5C6B88"><div style="flex:1;border-top:1px solid #9AA6BF;padding-top:4px">Teacher</div><div style="flex:1;border-top:1px solid #9AA6BF;padding-top:4px">Leading teacher</div></div>
+    <div style="font-size:9px;color:#8A95AD;margin-top:10px">GEMS plan book · prepared ${esc(fmtD(DP_PREP))} from each student’s ICP goals and subject level.</div>`;
+  return head + meta + sec('STUDENTS · LEVEL · GOAL · TASK') + stu + sec('LESSON') + flow + foot;
+}
+async function dpPdf(list, name) {
+  if (!list.length) return toast('No lesson plans for this choice.');
+  toast('Creating PDF… (' + list.length + ' page' + (list.length === 1 ? '' : 's') + ')');
+  try { const imgs = []; for (const p of list) imgs.push(await rbPageJpeg(dpPageHtml(p))); exportBlob(name, rbBuildPdf(imgs), 'pdf'); }
+  catch (e) { console.warn(e); toast('Could not create the PDF on this device.'); }
+}
+(function () {
+  const css = `.dp-hd{display:flex;align-items:center;gap:8px;margin:4px 0 12px}.dp-hd button{width:40px;height:40px;border-radius:12px;border:1px solid #E2E8F0;background:#fff;color:#1E3A8A;font-size:20px;font-family:inherit}
+.dp-hd .d{flex:1;text-align:center;background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:6px}.dp-hd .d b{display:block;font-size:15px}.dp-hd .d span{font-size:11.5px;color:#64748B}
+.dp-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}.dp-chips button{flex:none;border:1px solid #E2E8F0;background:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;color:#475569;font-family:inherit}.dp-chips .on{background:#1E3A8A;color:#fff;border-color:#1E3A8A}
+.dp-card{background:#fff;border:1px solid #EBEEF3;border-radius:18px;overflow:hidden;margin-bottom:10px}.dp-t{padding:11px 14px;font-weight:700;font-size:14px;border-bottom:1px solid #F1F3F7;display:flex;justify-content:space-between;align-items:center}.dp-t button{border:0;background:none;color:#1E3A8A;font-weight:700;font-size:12.5px;font-family:inherit}
+.dp-r{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid #F1F3F7;cursor:pointer}.dp-r:first-of-type{border-top:0}.dp-s{width:40px;height:40px;border-radius:12px;background:#E8EDF7;color:#1E3A8A;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+.dp-r .t{flex:1;min-width:0}.dp-r b{font-size:13.5px;display:block}.dp-r small{font-size:11.5px;color:#64748B;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-lv{display:inline-block;font-size:10.5px;font-weight:700;background:#E8EDF7;color:#1E3A8A;border-radius:6px;padding:1px 6px;margin-right:4px}
+.dp-note{font-size:12px;color:#64748B;background:#fff;border:1px solid #EBEEF3;border-radius:14px;padding:10px 12px;margin-bottom:10px;line-height:1.45}
+.dp-page{background:#fff;border:1px solid #EBEEF3;border-radius:14px;padding:14px;overflow-x:auto}.dp-page table{min-width:520px}
+.dp-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.dp-btns button{height:42px;border-radius:12px;border:1px solid #E2E8F0;background:#fff;color:#1E3A8A;font-weight:700;font-size:13px;font-family:inherit}.dp-btns .p{background:#1E3A8A;color:#fff;border:0}
+.dp-entry{display:flex;align-items:center;gap:12px;background:#0B1B4D;color:#fff;border-radius:18px;padding:14px;margin:8px 0 12px;cursor:pointer}.dp-entry b{font-size:15px;display:block}.dp-entry span{font-size:12px;opacity:.75}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const abbr = { English: 'En', Mathematics: 'Ma', Dhivehi: 'Dv' };
+  const near = () => { const d = dpDays(), t = today(); let x = d[0]; for (const y of d) { if (y <= t) x = y; else break; } return x; };
+  ACT.dpStep = d => { const days = dpDays(); let i = days.indexOf(S.dpDate || near()); i = Math.max(0, Math.min(days.length - 1, i + Number(d.v))); S.dpDate = days[i]; render(); };
+  ACT.dpPick = d => { const v = (document.getElementById('dp_date') || {}).value; if (!v) return; const days = dpDays(); const x = days.find(y => y >= v) || days[days.length - 1]; if (x !== v) toast(offDayWhy(v) || 'Not a teaching day', ); S.dpDate = x; render(); };
+  ACT.dpT = d => { S.dpT = d.v; render(); };
+  ACT.dpDayPdf = () => { const ds = S.dpDate || near(); dpPdf(dpPlansOn(ds, S.dpT || ''), 'Lesson plans ' + ds + (S.dpT ? ' - ' + ((tchOf(S.dpT) || {}).name || '') : '')); };
+  ACT.dpWeekPdf = () => {
+    if (!S.dpT) return toast('Choose a teacher first, then tap Week PDF.');
+    const ds = S.dpDate || near(), wk = dayInfo(ds).week, tn = (dayInfo(ds).term || {}).n;
+    const days = dpDays().filter(x => { const i = dayInfo(x); return i.week === wk && (i.term || {}).n === tn; });
+    dpPdf(days.flatMap(x => dpPlansOn(x, S.dpT || '')), 'Lesson plans Term ' + tn + ' Week ' + wk + (S.dpT ? ' - ' + ((tchOf(S.dpT) || {}).name || '') : ''));
+  };
+  ACT.dpOnePdf = d => { const [ds, tid, k] = d.v.split('|'); const p = dpPlan(ds, tid, +k); if (p) dpPdf([p], 'Lesson plan ' + ds + ' ' + ((tchOf(tid) || {}).name || '') + ' ' + p.time.split(' ')[0]); };
+  function vDpDay() {
+    const ds = S.dpDate || near(), info = dayInfo(ds);
+    const list = dpPlansOn(ds, S.dpT || '');
+    const by = {}; list.forEach(p => (by[p.tid] = by[p.tid] || []).push(p));
+    const chips = `<div class="dp-chips"><button class="${S.dpT ? '' : 'on'}" data-a="dpT" data-v="">All teachers</button>${DP_TT.map(([t]) => tchOf(t) ? `<button class="${S.dpT === t ? 'on' : ''}" data-a="dpT" data-v="${t}">${esc(tchOf(t).name)}</button>` : '').join('')}</div>`;
+    return `<div class="dp-hd"><button data-a="dpStep" data-v="-1">‹</button><div class="d"><b>${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span>${esc(info.term ? 'Term ' + info.term.n + ' · Week ' + info.week : '')}</span></div><button data-a="dpStep" data-v="1">›</button></div>
+      <label class="dp-note" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">Go to date<input id="dp_date" type="date" min="2026-01-25" max="2026-12-17" value="${ds}" onchange="ACT.dpPick()" style="flex:1;border:0;font:inherit;color:#1E3A8A;background:none"></label>
+      ${chips}
+      <div class="dp-btns"><button data-a="dpDayPdf">Day PDF</button><button class="p" data-a="dpWeekPdf">Week PDF</button></div>
+      ${Object.keys(by).map(t => `<div class="dp-card"><div class="dp-t">${esc((tchOf(t) || {}).name || 'Teacher')}<span style="font-size:11.5px;color:#64748B;font-weight:600">${by[t].length} lessons</span></div>${by[t].map(p => `<div class="dp-r" data-a="stack" data-v="dpPlan:${ds}|${t}|${p.k}"><div class="dp-s">${abbr[p.subj]}</div><div class="t"><b>${esc(p.time)} · ${esc(p.subj === 'Mathematics' ? 'Maths' : p.subj)}${p.home ? ' · Home school' : ''}</b><small>${p.groups.map(g => `<span class="dp-lv">L${g.lv}</span>${esc(g.names.join(', '))}`).join(' ')}</small></div><span style="color:#CBD5E1;font-size:20px">›</span></div>`).join('')}</div>`).join('') || '<div class="dp-note">No lessons for this choice.</div>'}
+      <div class="dp-note">Each plan uses the timetable groups, the student’s English, Dhivehi or Maths level, and their own ICP goals (one goal is practised for a week). Prepared ${esc(fmtD(DP_PREP))}.</div>`;
+  }
+  function vDpPlan(v) {
+    const [ds, tid, k] = v.split('|'); const p = dpPlan(ds, tid, +k);
+    if (!p) return '<div class="empty">Plan not found.</div>';
+    const t = tchOf(p.tid), sj = p.subj === 'Mathematics' ? 'Maths' : p.subj, dvx = x => /[\u0780-\u07BF]/.test(x);
+    const box = (l, body) => `<div class="dp-card"><div class="dp-t">${l}</div><div style="padding:11px 14px;font-size:13px;line-height:1.5;color:#334155">${body}</div></div>`;
+    return `<div class="sd-hero" style="margin-bottom:12px"><div style="font-size:11px;opacity:.7;font-weight:700;letter-spacing:.5px">DAILY LESSON PLAN</div><b style="font-size:18px;display:block;margin-top:4px">${esc(sj)} · ${esc(p.time)}</b><div style="font-size:12.5px;opacity:.8;margin-top:2px">${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(p.term)} Week ${p.week}</div><div class="sd-tags"><span>${esc(t ? t.name : '')}</span><span>${p.rows.length} student${p.rows.length === 1 ? '' : 's'}</span><span>45 mins</span>${p.home ? '<span>Home school</span>' : ''}</div></div>
+      <div class="dp-btns" style="grid-template-columns:1fr"><button class="p" data-a="dpOnePdf" data-v="${esc(v)}">Download PDF</button></div>
+      <div class="sd-sec">Students · level · goal</div><div class="dp-card">${p.rows.map(r => `<div style="padding:11px 14px;border-top:1px solid #F1F3F7"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13.5px">${esc(r.s.name)}</b><span class="dp-lv">L${r.lv}</span></div><div style="font-size:12.5px;color:#334155;margin-top:4px;${dvx(r.goal) ? 'direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif;font-size:15px' : ''}">${esc(r.goal)}</div><div style="font-size:12px;color:#64748B;margin-top:4px"><b style="color:#1E3A8A;font-size:12px;display:inline">Task:</b> ${esc(r.task)}</div></div>`).join('')}</div>
+      <div class="sd-sec">Lesson</div>
+      ${box('Introduction · 5 mins', esc(p.intro))}
+      ${box('Main activities · 30 mins', p.groups.map(g => `<div style="margin-bottom:6px"><b>Level ${g.lv} (${esc(g.names.join(', '))}):</b> ${esc(g.focus)}. ${esc(g.task)}</div>`).join(''))}
+      ${box('Conclusion · 10 mins', esc(p.concl))}
+      ${box('Assessment', 'Observation, oral questioning, work sample. Mark FA / MA / A for each student.')}
+      ${box('Resources', esc(p.res))}
+      <div class="dp-note">Prepared ${esc(fmtD(DP_PREP))} from each student’s ICP goals and subject level.</div>`;
+  }
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const c = cur() || '';
+    if (c === 'dpDay') return vDpDay();
+    if (c.startsWith('dpPlan:')) return vDpPlan(c.slice(7));
+    return prevRoute();
+  };
+  Object.assign(TOP_TITLE, { dpDay: 'Daily lesson plans', dpPlan: 'Lesson plan' });
+  const prevPlans = vPlans;
+  vPlans = function () {
+    const h = prevPlans.apply(this, arguments);
+    const n = dpDays().length;
+    const entry = `<div class="dp-entry" data-a="stack" data-v="dpDay"><div style="flex:1"><b>Daily lesson plans 2026</b><span>${n} school days · every timetable session · by student level</span></div><span style="font-size:22px">›</span></div>`;
+    const i = h.indexOf('</div>') + 6;
+    return h.slice(0, i) + entry + h.slice(i);
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
