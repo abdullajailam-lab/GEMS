@@ -11150,7 +11150,7 @@ function dpPlan(ds, tid, k) {
   const studs = ids.split(' ').map(id => DB.students.find(s => s.id === id)).filter(Boolean);
   if (!studs.length) return null;
   const info = dayInfo(ds), dow = dOf(ds).getDay();
-  const subj = DP_SUBJ[(k + dow) % 3];
+  const subj = dpSubjFor(tid, ds);
   const week = info.week || 1, seed = dpDays().indexOf(ds);
   const all = [...IND, ...(DB.custom || [])];
   const rows = studs.map((s, i) => {
@@ -11163,6 +11163,15 @@ function dpPlan(ds, tid, k) {
   const groups = lvs.map(lv => ({ lv, names: rows.filter(r => r.lv === lv).map(r => r.s.name.split(' ')[0]), task: DP_LIB[subj][lv].tasks[seed % 3], focus: DP_LIB[subj][lv].focus }));
   const res = [...new Set(lvs.map(lv => DP_LIB[subj][lv].res).join(', ').split(', '))].join(', ');
   return { ds, tid, k, time, home: !!home, subj, rows, groups, res, term: info.term ? 'Term ' + info.term.n : '', week, intro: DP_INTRO[subj][seed % 3], concl: DP_CONCL[(seed + k) % 3] };
+}
+// one subject a day for each teacher, mixed at random (fixed once chosen) across Sunday–Thursday; each week has all 3 subjects
+function dpSubjFor(tid, ds) {
+  const info = dayInfo(ds), wk = ((info.term || {}).n || 0) * 100 + (info.week || 0), dow = dOf(ds).getDay();
+  let h = 2166136261; for (const ch of tid + '|' + wk) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+  const slots = [0, 1, 2, Math.floor(rnd() * 3), Math.floor(rnd() * 3)];
+  for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
+  return DP_SUBJ[slots[Math.min(4, dow)]];
 }
 function dpPlansOn(ds, tid) {
   const out = []; DP_TT.forEach(([t, ss]) => { if (tid && tid !== t) return; ss.forEach((x, k) => { const p = dpPlan(ds, t, k); if (p) out.push(p); }); });
