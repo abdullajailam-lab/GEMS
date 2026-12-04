@@ -11212,17 +11212,31 @@ async function dpPdf(list, name) {
     const days = dpDays().filter(x => { const i = dayInfo(x); return i.week === wk && (i.term || {}).n === tn; });
     dpPdf(days.flatMap(x => dpPlansOn(x, S.dpT || '')), 'Lesson plans Term ' + tn + ' Week ' + wk + (S.dpT ? ' - ' + ((tchOf(S.dpT) || {}).name || '') : ''));
   };
+  ACT.dpRangePdf = () => {
+    const f = (document.getElementById('dp_from') || {}).value || S.dpFrom, t = (document.getElementById('dp_to') || {}).value || S.dpTo;
+    if (!f || !t) return toast('Choose From and To dates.');
+    const a = f <= t ? f : t, b = f <= t ? t : f;
+    const days = dpDays().filter(x => x >= a && x <= b);
+    if (!days.length) return toast('No school days between these dates.');
+    const list = days.flatMap(x => dpPlansOn(x, S.dpT || ''));
+    if (list.length > 120) return toast(list.length + ' pages is too many for one PDF. Choose a teacher or fewer days (up to 120 pages).');
+    dpPdf(list, 'Lesson plans ' + a + ' to ' + b + (S.dpT ? ' - ' + ((tchOf(S.dpT) || {}).name || '') : ''));
+  };
   ACT.dpOnePdf = d => { const [ds, tid, k] = d.v.split('|'); const p = dpPlan(ds, tid, +k); if (p) dpPdf([p], 'Lesson plan ' + ds + ' ' + ((tchOf(tid) || {}).name || '') + ' ' + p.time.split(' ')[0]); };
+  window.vDpDay = vDpDay;
   function vDpDay() {
     const ds = S.dpDate || near(), info = dayInfo(ds);
     const list = dpPlansOn(ds, S.dpT || '');
     const by = {}; list.forEach(p => (by[p.tid] = by[p.tid] || []).push(p));
+    const own = {}; (DB.plans || []).forEach(p => { const to = p.dateTo || p.date; if (!p.date || ds < p.date || ds > to) return; if (S.dpT && p.tid !== S.dpT) return; const k = p.tid || '_'; (own[k] = own[k] || []).push(p); by[k] = by[k] || []; });
+    const ownRows = t => (own[t] || []).map(p => `<div class="dp-r" data-a="stack" data-v="plan:${esc(p.id)}"><div class="dp-s" style="background:#0B1B4D;color:#fff">${esc((p.subj || 'L').slice(0, 2))}</div><div class="t"><b>${esc(String(p.title || 'Lesson plan').split(' · ')[0])}</b><small>Added plan · ${p.kind === 'daily' ? 'Daily' : 'Weekly'} · ${esc(p.subj || '')}${p.minutes ? ' · ' + p.minutes + ' min' : ''}</small></div><span style="color:#CBD5E1;font-size:20px">›</span></div>`).join('');
     const chips = `<div class="dp-chips"><button class="${S.dpT ? '' : 'on'}" data-a="dpT" data-v="">All teachers</button>${DP_TT.map(([t]) => tchOf(t) ? `<button class="${S.dpT === t ? 'on' : ''}" data-a="dpT" data-v="${t}">${esc(tchOf(t).name)}</button>` : '').join('')}</div>`;
     return `<div class="dp-hd"><button data-a="dpStep" data-v="-1">‹</button><div class="d"><b>${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span>${esc(info.term ? 'Term ' + info.term.n + ' · Week ' + info.week : '')}</span></div><button data-a="dpStep" data-v="1">›</button></div>
       <label class="dp-note" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">Go to date<input id="dp_date" type="date" min="2026-01-25" max="2026-12-17" value="${ds}" onchange="ACT.dpPick()" style="flex:1;border:0;font:inherit;color:#1E3A8A;background:none"></label>
       ${chips}
-      <div class="dp-btns"><button data-a="dpDayPdf">Day PDF</button><button class="p" data-a="dpWeekPdf">Week PDF</button></div>
-      ${Object.keys(by).map(t => `<div class="dp-card"><div class="dp-t">${esc((tchOf(t) || {}).name || 'Teacher')}<span style="font-size:11.5px;color:#64748B;font-weight:600">${by[t].length} lessons</span></div>${by[t].map(p => `<div class="dp-r" data-a="stack" data-v="dpPlan:${ds}|${t}|${p.k}"><div class="dp-s">${abbr[p.subj]}</div><div class="t"><b>${esc(p.time)} · ${esc(p.subj === 'Mathematics' ? 'Maths' : p.subj)}${p.home ? ' · Home school' : ''}</b><small>${p.groups.map(g => `<span class="dp-lv">L${g.lv}</span>${esc(g.names.join(', '))}`).join(' ')}</small></div><span style="color:#CBD5E1;font-size:20px">›</span></div>`).join('')}</div>`).join('') || '<div class="dp-note">No lessons for this choice.</div>'}
+      <div class="dp-card" style="padding:12px 14px"><div style="font-weight:700;font-size:13.5px;margin-bottom:8px">PDF by date</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:11.5px;color:#64748B">From<input id="dp_from" type="date" min="2026-01-27" max="2026-12-17" value="${esc(S.dpFrom || ds)}" onchange="S.dpFrom=this.value" style="width:100%;margin-top:3px;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 8px;font:inherit;color:#0F172A;background:#fff"></label><label style="font-size:11.5px;color:#64748B">To<input id="dp_to" type="date" min="2026-01-27" max="2026-12-17" value="${esc(S.dpTo || ds)}" onchange="S.dpTo=this.value" style="width:100%;margin-top:3px;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 8px;font:inherit;color:#0F172A;background:#fff"></label></div>
+      <button class="sd-btn" data-a="dpRangePdf" style="margin-top:10px">Download PDF${S.dpT ? ' · ' + esc((tchOf(S.dpT) || {}).name || '') : ' · all teachers'}</button></div>
+      ${Object.keys(by).map(t => `<div class="dp-card"><div class="dp-t">${esc(t === '_' ? 'Other plans' : ((tchOf(t) || {}).name || 'Teacher'))}<span style="font-size:11.5px;color:#64748B;font-weight:600">${by[t].length + (own[t] || []).length} lessons</span></div>${ownRows(t)}${by[t].map(p => `<div class="dp-r" data-a="stack" data-v="dpPlan:${ds}|${t}|${p.k}"><div class="dp-s">${abbr[p.subj]}</div><div class="t"><b>${esc(p.time)} · ${esc(p.subj === 'Mathematics' ? 'Maths' : p.subj)}${p.home ? ' · Home school' : ''}</b><small>${p.groups.map(g => `<span class="dp-lv">L${g.lv}</span>${esc(g.names.join(', '))}`).join(' ')}</small></div><span style="color:#CBD5E1;font-size:20px">›</span></div>`).join('')}</div>`).join('') || '<div class="dp-note">No lessons for this choice.</div>'}
       <div class="dp-note">Each plan uses the timetable groups, the student’s English, Dhivehi or Maths level, and their own ICP goals (one goal is practised for a week). Prepared ${esc(fmtD(DP_PREP))}.</div>`;
   }
   function vDpPlan(v) {
@@ -11249,67 +11263,8 @@ async function dpPdf(list, name) {
     return prevRoute();
   };
   Object.assign(TOP_TITLE, { dpDay: 'Daily lesson plans', dpPlan: 'Lesson plan' });
-  const prevPlans = vPlans;
   vPlans = function () {
-    const h = prevPlans.apply(this, arguments);
-    const n = dpDays().length;
-    const entry = `<div class="dp-entry" data-a="stack" data-v="dpDay"><div style="flex:1"><b>Daily lesson plans 2026</b><span>${n} school days · every timetable session · by student level</span></div><span style="font-size:22px">›</span></div>`;
-    const i = h.indexOf('</div>') + 6;
-    return h.slice(0, i) + entry + h.slice(i);
-  };
-})();
-
-/* ==================== Daily lesson plans: Full year view (every school day for each teacher, month by month) ==================== */
-(function () {
-  const css = `.dp-seg{display:flex;background:#E9EDF3;border-radius:13px;padding:3px;margin:2px 0 12px}.dp-seg button{flex:1;border:0;background:none;font-family:inherit;padding:9px 2px;font-size:13px;font-weight:600;color:#64748B;border-radius:10px}.dp-seg .on{background:#fff;color:#0F172A;box-shadow:0 1px 3px rgba(15,23,42,.08)}
-.dp-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.dp-sum div{background:#0B1B4D;color:#fff;border-radius:14px;padding:10px}.dp-sum span{font-size:10.5px;opacity:.7;display:block}.dp-sum b{font-size:18px}
-.dp-m{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;font-weight:700;font-size:14px;cursor:pointer}.dp-m small{font-size:11.5px;color:#64748B;font-weight:600}
-.dp-day{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid #F1F3F7;cursor:pointer}.dp-day .dt{width:44px;text-align:center;flex:none}.dp-day .dt b{display:block;font-size:16px;line-height:1.1}.dp-day .dt span{font-size:10.5px;color:#64748B;font-weight:600}
-.dp-day .ls{flex:1;display:flex;gap:4px;flex-wrap:wrap}.dp-day .ls i{font-style:normal;font-size:11px;font-weight:700;background:#E8EDF7;color:#1E3A8A;border-radius:6px;padding:2px 6px}`;
-  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-  const abbr = { English: 'En', Mathematics: 'Ma', Dhivehi: 'Dv' };
-  ACT.dpView = d => { S.dpView = d.v; if (d.v === 'year' && !S.dpT) S.dpT = DP_TT[0][0]; render(); window.scrollTo(0, 0); };
-  ACT.dpMon = d => { S.dpOpenM = S.dpOpenM === d.v ? '' : d.v; render(); };
-  ACT.dpGoDay = d => { S.dpDate = d.v; S.dpView = 'day'; render(); window.scrollTo(0, 0); };
-  function vYear() {
-    const tid = S.dpT || DP_TT[0][0];
-    const row = DP_TT.find(x => x[0] === tid);
-    const days = dpDays();
-    const per = row ? row[1].filter(x => x[1].split(' ').some(id => DB.students.some(s => s.id === id))).length : 0;
-    const total = days.length * per;
-    const months = {}; days.forEach(ds => (months[ds.slice(0, 7)] = months[ds.slice(0, 7)] || []).push(ds));
-    const openM = S.dpOpenM === undefined ? (today().slice(0, 7) <= '2026-12' ? today().slice(0, 7) : '') : S.dpOpenM;
-    const chips = `<div class="dp-chips">${DP_TT.map(([t]) => tchOf(t) ? `<button class="${tid === t ? 'on' : ''}" data-a="dpT" data-v="${t}">${esc(tchOf(t).name)}</button>` : '').join('')}</div>`;
-    const allTotal = DP_TT.reduce((n, [t, ss]) => n + days.length * ss.filter(x => x[1].split(' ').some(id => DB.students.some(s => s.id === id))).length, 0);
-    return chips + `<div class="dp-sum"><div><span>School days</span><b>${days.length}</b></div><div><span>Lessons a day</span><b>${per}</b></div><div><span>Plans in 2026</span><b>${total}</b></div></div>
-      ${Object.keys(months).map(m => {
-        const list = months[m], op = openM === m;
-        const name = dOf(m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-        return `<div class="dp-card"><div class="dp-m" data-a="dpMon" data-v="${m}"><span>${esc(name)}</span><small>${list.length} days · ${list.length * per} plans ${op ? '⌄' : '›'}</small></div>${op ? list.map(ds => {
-          const ps = dpPlansOn(ds, tid), d = dOf(ds), info = dayInfo(ds);
-          return `<div class="dp-day" data-a="dpGoDay" data-v="${ds}"><div class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-GB', { weekday: 'short' })}</span></div><div class="ls">${ps.map(p => `<i>${esc(p.time.split(' ')[0])} ${abbr[p.subj]}</i>`).join('')}</div><span style="font-size:11px;color:#94A3B8">W${info.week}</span></div>`;
-        }).join('') : ''}</div>`;
-      }).join('')}
-      <div class="dp-note">All teachers together: ${allTotal} daily lesson plans for 2026. Holidays, Fridays, Saturdays, exam days and breaks are left out, following the school calendar.</div>`;
-  }
-  const prevRoute = routeMain;
-  routeMain = function () {
-    const c = cur() || '';
-    if (c === 'dpDay') {
-      const v = S.dpView || 'year';
-      const seg = `<div class="dp-seg"><button class="${v === 'year' ? 'on' : ''}" data-a="dpView" data-v="year">Full year</button><button class="${v === 'day' ? 'on' : ''}" data-a="dpView" data-v="day">Day</button></div>`;
-      if (v === 'year') { if (!S.dpT) S.dpT = DP_TT[0][0]; return seg + vYear(); }
-      return seg + prevRoute();
-    }
-    return prevRoute();
-  };
-  const prevPush = push;
-  push = function (v) { if (v === 'dpDay') { S.dpView = 'year'; S.dpOpenM = undefined; } return prevPush.apply(this, arguments); };
-  const prevPlans = vPlans;
-  vPlans = function () {
-    const h = prevPlans.apply(this, arguments);
-    const days = dpDays().length, n = DP_TT.reduce((a, [t, ss]) => a + days * ss.length, 0);
-    return h.replace(/<span>\d+ school days · every timetable session · by student level<\/span>/, `<span>${n.toLocaleString('en-US')} plans · ${DP_TT.length} teachers · ${days} school days</span>`);
+    return `<div class="between"><h1>Lesson plans</h1><button class="btn sm" data-a="stack" data-v="planNew">${ico('plus', 18)}New plan</button></div>` + vDpDay();
   };
 })();
 
