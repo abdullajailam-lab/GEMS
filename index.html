@@ -12027,7 +12027,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   const clsByName = n => DB.classes.find(c => norm(c.name) === norm(n));
   function plan() {
     S.ny = S.ny || { keepTch: true, to: {} };
-    DB.students.filter(s => !left(s)).forEach(s => { if (S.ny.to[s.id] === undefined) { const cn = clsName(s.cls) || ''; S.ny.to[s.id] = s.program === 'Home schooling' ? cn : nextName(cn); } });
+    DB.students.filter(s => !left(s)).forEach(s => { if (S.ny.to[s.id] === undefined) { const cn = clsName(s.cls) || ''; S.ny.to[s.id] = s.program === 'Home schooling' ? cn : /^(grade\s*)?10\s*[A-Z]?$/i.test(cn.trim()) ? '__leave' : nextName(cn); } });
     return S.ny;
   }
   const css = `.ny-h{background:radial-gradient(circle at 100% 0,transparent 50px,rgba(255,255,255,.06) 51px,transparent 52px,transparent 80px,rgba(255,255,255,.06) 81px,transparent 82px),linear-gradient(135deg,#1E3A8A,#0B1B4D);color:#fff;border-radius:20px;padding:16px;margin-bottom:12px}
@@ -12140,6 +12140,52 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   const prevRoute = routeMain;
   routeMain = function () { return (cur() || '') === 'newYear' ? vNewYear() : prevRoute(); };
   Object.assign(TOP_TITLE, { newYear: 'Start new year' });
+})();
+
+/* ==================== Next academic year locked with a one-time password ==================== */
+(function () {
+  const PWH = 'u2f5w', ph = v => { let h = 7; for (const c of String(v)) h = (h * 131 + c.charCodeAt(0) * 17) % 60466175; return h.toString(36).slice(-5); };
+  const st = document.createElement('style');
+  st.textContent = `.pw-in{width:100%;height:54px;border:1px solid #C7D2EC;border-radius:14px;text-align:center;font:800 24px inherit;font-family:inherit;letter-spacing:12px;color:#0B1B4D;background:#F8FAFC;margin:10px 0}
+.pw-in.bad{border-color:#FCA5A5;background:#FEF2F2;animation:pwShake .3s}@keyframes pwShake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.pw-err{color:#B91C1C;font-size:12px;text-align:center;min-height:16px}`;
+  document.head.appendChild(st);
+  const close = () => document.querySelectorAll('.yr-dim,.yr-sh').forEach(x => x.remove());
+  const nextY = () => String(Number(DB.yearCur || '2026') + 1);
+  const baseOpen = ACT.yrOpen;
+  ACT.yrOpen = d => {
+    baseOpen(d);
+    const sh = document.querySelector('.yr-sh'); if (!sh) return;
+    const nb = sh.querySelector('[data-a="yrNext"]');
+    if (nb) { nb.querySelector('small').textContent = 'Locked · password needed to start'; nb.querySelector('em').textContent = '🔒 Locked'; }
+    const mv = DB.yearMove;
+    if (mv && mv.to === DB.yearCur && !yPast()) sh.insertAdjacentHTML('beforeend', `<button class="yr-o" style="justify-content:center;color:#B91C1C;border-color:#FECACA" data-a="nyUndoAsk">Undo start of ${esc(mv.to)}</button>`);
+  };
+  ACT.yrNext = () => {
+    close();
+    const ny = nextY();
+    document.body.insertAdjacentHTML('beforeend', `<div class="yr-dim" data-a="yrClose"></div><div class="yr-sh"><div class="gr"></div><h3>🔒 ${esc(ny)} is locked</h3>
+      <p>Enter the password to start ${esc(ny)}. Students move up one class, Grade 10 students finish school, teachers stay the same and ${esc(DB.yearCur || '2026')} is saved as read only.</p>
+      <input id="pw_in" class="pw-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+      <div class="pw-err" id="pw_err"></div>
+      <button class="sd-btn" data-a="pwGo">Unlock and start ${esc(ny)}</button></div>`);
+    const i = document.getElementById('pw_in');
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') ACT.pwGo(); });
+    setTimeout(() => i.focus(), 50);
+  };
+  ACT.pwGo = async () => {
+    const i = document.getElementById('pw_in'); if (!i) return;
+    if (ph(i.value.trim()) !== PWH) {
+      i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad'); i.value = '';
+      document.getElementById('pw_err').textContent = 'Wrong password. Try again.'; return;
+    }
+    const ny = nextY(); close();
+    S.year = ''; S.ny = null;
+    push('newYear');
+    const c = document.getElementById('ny_conf'); if (c) c.value = ny;
+    await ACT.nyStart();
+  };
+  ACT.nyUndoAsk = () => { close(); ACT.nyUndo(); };
 })();
 
 function boot() {
