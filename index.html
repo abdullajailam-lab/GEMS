@@ -12340,7 +12340,18 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
 .sw-seg button{border:0;background:none;border-radius:9px;height:36px;font:700 13px inherit;font-family:inherit;color:#475569}.sw-seg button.on{background:#fff;color:#1E3A8A;box-shadow:0 1px 3px rgba(15,23,42,.15)}
 .sw-hero{background:radial-gradient(circle at 100% 0,transparent 60px,rgba(255,255,255,.06) 61px,transparent 62px,transparent 95px,rgba(255,255,255,.06) 96px,transparent 97px),linear-gradient(135deg,#1E3A8A,#0B1B4D);color:#fff;border-radius:20px;padding:16px;margin-bottom:12px}
 .sw-hero small{font-size:11px;opacity:.7;font-weight:700;letter-spacing:.06em}.sw-hero b{font-size:19px;display:block;margin:3px 0 10px}
-.sw-st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.sw-st div{background:rgba(255,255,255,.1);border-radius:12px;padding:8px 6px;text-align:center}.sw-st b{font-size:17px;margin:0}.sw-st span{font-size:10.5px;opacity:.75}
+.sw-st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.sw-st div{background:rgba(255,255,255,.1);border-radius:12px;padding:7px 4px;text-align:center}.sw-st b{font-size:16px;margin:0;display:block}.sw-st span{font-size:10px;opacity:.75;display:block}
+.sw-bar{display:flex;gap:8px;margin-bottom:10px}.sw-sel{flex:1;min-width:0;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:6px 12px;position:relative}
+.sw-sel span{display:block;font-size:10.5px;font-weight:700;color:#94A3B8;letter-spacing:.05em;text-transform:uppercase}.sw-sel select{width:100%!important;border:0!important;background:none!important;font-size:15px!important;font-weight:700;font-family:inherit;color:#0F172A;padding:0!important;height:auto!important;box-shadow:none!important;-webkit-appearance:none;appearance:none}
+.sw-sel:after{content:'⌄';position:absolute;right:14px;top:16px;color:#64748B;font-size:16px;pointer-events:none}
+.sw-dlb{flex:none;border:1px solid #E2E8F0;background:#fff;border-radius:14px;padding:0 16px;font:700 13.5px inherit;font-family:inherit;color:#1E3A8A}.sw-dlb.on{background:#1E3A8A;color:#fff;border-color:#1E3A8A}
+.sw-dl{background:#fff;border:1px solid #E2E8F0;border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:0 10px 24px -18px rgba(15,23,42,.35)}
+.sw-dlh{display:flex;justify-content:space-between;align-items:center}.sw-dlh b{font-size:15px;color:#0F172A;display:block}.sw-dlh small{font-size:12px;color:#64748B}.sw-dlh button{width:32px;height:32px;border-radius:10px;border:0;background:#F1F5F9;color:#475569;font-family:inherit}
+.sw-ch{display:flex;flex-wrap:wrap;gap:6px}.sw-ch button{border:1px solid #E2E8F0;background:#fff;border-radius:999px;padding:7px 12px;font:600 12.5px inherit;font-family:inherit;color:#334155}.sw-ch button.on{background:#EEF2FA;border-color:#1E3A8A;color:#1E3A8A}.sw-ch button.all{font-weight:800}.sw-ch button.all.on{background:#1E3A8A;color:#fff}
+.sw-ht{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.sw-ht b{font-size:21px;margin:2px 0 1px}.sw-ht span{font-size:12.5px;opacity:.75}
+.sw-ring{display:flex;flex-direction:column;align-items:center;flex:none}.sw-ring em{font-style:normal;font-size:10px;opacity:.7;margin-top:1px}
+.sw-lv{display:flex;gap:8px;overflow-x:auto;margin-bottom:6px;scrollbar-width:none}.sw-lv div{flex:1;min-width:120px;background:#fff;border:1px solid #E8ECF3;border-radius:14px;padding:9px 11px}
+.sw-lv b{color:#1E3A8A;font-size:14px;margin-right:6px}.sw-lv span{font-size:12px;color:#334155;font-weight:600}.sw-lv small{display:block;font-size:11px;color:#94A3B8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sw-tm{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 8px}.sw-tm b{font-size:15px;color:#0F172A}.sw-tm span{font-size:12px;color:#64748B}
 .sw-wk{background:#fff;border:1px solid #E8ECF3;border-radius:16px;margin-bottom:8px;overflow:hidden}
 .sw-wh{display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer}.sw-wh .n{width:38px;height:38px;border-radius:11px;background:#EEF2FA;color:#1E3A8A;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
@@ -12386,17 +12397,30 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     S.swS = S.swS || 'Dhivehi';
     const sw = window.swBuild(S.swT, S.swS), t = tchOf(S.swT);
     const y = typeof CAL_Y === 'function' ? CAL_Y() : '2026';
-    const head = `<div class="sw-pills">${tids.map(x => `<button class="${x === S.swT ? 'on' : ''}" data-a="swT" data-v="${x}">${esc((tchOf(x) || {}).name || 'Teacher')}</button>`).join('')}</div>
+    const sjName = SJ.find(x => x[0] === S.swS)[1];
+    const pdf = S.swPdfOpen ? (() => {
+      const pt = S.swPT || [], ps = S.swPS || [], allT = tids.every(x => pt.includes(x)), allS = SJ.every(x => ps.includes(x[0]));
+      const n = tids.filter(x => pt.includes(x)).length * SJ.filter(x => ps.includes(x[0])).length;
+      return `<div class="sw-dl"><div class="sw-dlh"><div><b>Download schemes of work</b><small>One PDF · each scheme starts on a new page</small></div><button data-a="swPdfOpen" aria-label="Close">✕</button></div>
+        <div class="sw-l">Teachers</div><div class="sw-ch"><button class="all ${allT ? 'on' : ''}" data-a="swPT" data-v="*">${allT ? '✓ ' : ''}All teachers</button>${tids.map(x => `<button class="${pt.includes(x) ? 'on' : ''}" data-a="swPT" data-v="${x}">${pt.includes(x) ? '✓ ' : ''}${esc((tchOf(x) || {}).name || '')}</button>`).join('')}</div>
+        <div class="sw-l">Subjects</div><div class="sw-ch"><button class="all ${allS ? 'on' : ''}" data-a="swPS" data-v="*">${allS ? '✓ ' : ''}All subjects</button>${SJ.map(([k, l]) => `<button class="${ps.includes(k) ? 'on' : ''}" data-a="swPS" data-v="${k}">${ps.includes(k) ? '✓ ' : ''}${l}</button>`).join('')}</div>
+        <div class="dpx-sum"><b>${n}</b> scheme${n === 1 ? '' : 's'} will be in the PDF${n > 6 ? ' · large file, may take a minute' : ''}</div>
+        <button class="sd-btn" data-a="swPdfGo"${n ? '' : ' disabled style="opacity:.5"'}>Download PDF</button></div>`;
+    })() : '';
+    const head = `<div class="sw-bar"><div class="sw-sel"><span>Teacher</span><select onchange="S.swT=this.value;S.swOpen={};render()">${tids.map(x => `<option value="${x}" ${x === S.swT ? 'selected' : ''}>${esc((tchOf(x) || {}).name || 'Teacher')}</option>`).join('')}</select></div>
+        <button class="sw-dlb ${S.swPdfOpen ? 'on' : ''}" data-a="swPdfOpen">⤓ PDF</button></div>
       <div class="sw-seg">${SJ.map(([k, l]) => `<button class="${k === S.swS ? 'on' : ''}" data-a="swS" data-v="${k}">${l}</button>`).join('')}</div>
-      <div class="sw-hero"><small>SCHEME OF WORK · ${esc(y)}</small><b>${esc(SJ.find(x => x[0] === S.swS)[1])} · ${esc(t ? t.name : '')}</b>
-        <div class="sw-st"><div><b>${sw.list.length}</b><br><span>Indicators</span></div><div><b>${sw.covered}</b><br><span>Covered</span></div><div><b>${sw.lessons}</b><br><span>Lessons</span></div><div><b>${sw.studs.length}</b><br><span>Students</span></div></div></div>
-      <button class="sd-btn" data-a="swPdf" style="margin-bottom:6px">Download scheme of work (PDF)</button>
-      <div class="sub" style="margin:0 2px 4px;font-size:12px">Levels in this class: ${sw.levels.map(lv => `<b>L${lv}</b> ${esc(sw.lvMap[lv].join(', '))}`).join(' · ') || 'none'}. Tap a week to see the details.</div>`;
+      ${pdf}
+      <div class="sw-hero"><div class="sw-ht"><div><small>SCHEME OF WORK · ${esc(y)}</small><b>${esc(sjName)}</b><span>${esc(t ? t.name : '')} · 7:15 – 10:00</span></div>
+        <div class="sw-ring">${(() => { const v = sw.list.length ? sw.covered / sw.list.length : 0, c = 2 * Math.PI * 24; return `<svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" stroke="rgba(255,255,255,.15)" stroke-width="6" fill="none"/><circle cx="30" cy="30" r="24" stroke="#86EFAC" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="${(c * v).toFixed(1)} 999" transform="rotate(-90 30 30)"/><text x="30" y="34" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${Math.round(v * 100)}%</text></svg>`; })()}<em>covered</em></div></div>
+        <div class="sw-st"><div><b>${sw.list.length}</b><span>Indicators</span></div><div><b>${sw.lessons}</b><span>Lessons</span></div><div><b>${sw.terms.reduce((a, T) => a + T.weeks.length, 0)}</b><span>Weeks</span></div><div><b>${sw.studs.length}</b><span>Students</span></div></div></div>
+      <div class="sw-lv">${sw.levels.map(lv => `<div><b>L${lv}</b><span>${sw.lvMap[lv].length} student${sw.lvMap[lv].length === 1 ? '' : 's'}</span><small>${esc(sw.lvMap[lv].join(', '))}</small></div>`).join('') || '<div><small>No students</small></div>'}</div>
+      <div class="sub" style="margin:2px 2px 0;font-size:12px">Tap a week to see indicators, activities, resources and assessment.</div>`;
     const body = sw.terms.map(T => {
       const nInd = new Set(T.weeks.flatMap(W => W.lessons.flatMap(l => l.inds.map(x => x.no)))).size;
       return `<div class="sw-tm"><b>Term ${T.n}</b><span>${T.weeks.length} weeks · ${T.weeks.reduce((a, W) => a + W.lessons.length, 0)} lessons · ${nInd} indicators</span></div>` + T.weeks.map(W => {
         const key = T.n + '-' + W.wk, open = (S.swOpen || {})[key];
-        const nos = [...new Set(W.lessons.flatMap(l => l.inds.map(x => x.no)))];
+        const nos = [...new Set(W.lessons.flatMap(l => l.inds.map(x => x.no)))].sort((a, b) => a - b);
         const hd = `<div class="sw-wh" data-a="swWk" data-v="${key}"><div class="n">W${W.wk}</div><div class="t"><b>${short(W.lessons[0].ds)}${W.lessons.length > 1 ? ' – ' + short(W.lessons[W.lessons.length - 1].ds) : ''} · ${W.lessons.length} lesson${W.lessons.length === 1 ? '' : 's'}</b><small>Indicator${nos.length === 1 ? '' : 's'} ${nos.join(', ')}</small></div><i>${open ? '⌃' : '⌄'}</i></div>`;
         if (!open) return `<div class="sw-wk">${hd}</div>`;
         const F = wkFocus(sw, W);
@@ -12418,12 +12442,9 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   ACT.swS = d => { S.swS = d.v; S.swOpen = {}; render(); };
   ACT.swWk = d => { S.swOpen = S.swOpen || {}; S.swOpen[d.v] = !S.swOpen[d.v]; render(); };
   // PDF: cover summary, then a week-by-week table, then the coverage list
-  ACT.swPdf = async () => {
-    const sw = window.swBuild(S.swT, S.swS), t = tchOf(S.swT), sj = SJ.find(x => x[0] === S.swS)[1], y = typeof CAL_Y === 'function' ? CAL_Y() : '2026';
-    toast('Creating PDF…'); await new Promise(r => setTimeout(r, 50));
-    try {
-      try { await meetingLogo(); } catch (e) { }
-      const d = new PdfDoc({ title: 'Scheme of work' }); d.pages = [];
+  function swDraw(d, tid, subj) {
+    const sw = window.swBuild(tid, subj), t = tchOf(tid), sj = SJ.find(x => x[0] === subj)[1], y = typeof CAL_Y === 'function' ? CAL_Y() : '2026';
+    {
       const M = 32, W = d.W - 2 * M, BD = '#D7DEEC', NV = '#1B3A7A', INK = '#14203B', MU = '#5C6B88', pad = 4, fs = 7.6, lh = 9.6;
       let yy = 0;
       const page = () => { d.ops = []; d.pages.push(d.ops); yy = 30; };
@@ -12494,10 +12515,31 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
       yy += 22; need(30);
       d.rect(M, yy, W * 0.4, 0.7, '#9AA6BF'); d.rect(M + W * 0.6, yy, W * 0.4, 0.7, '#9AA6BF');
       d.text('Teacher', M, yy + 4, { size: 8, color: MU }); d.text('Leading teacher', M + W * 0.6, yy + 4, { size: 8, color: MU });
+    }
+  }
+  async function swPdfMany(pairs, name) {
+    if (!pairs.length) return toast('Choose at least one teacher and one subject.');
+    toast('Creating PDF… ' + pairs.length + ' scheme' + (pairs.length === 1 ? '' : 's')); await new Promise(r => setTimeout(r, 60));
+    try {
+      try { await meetingLogo(); } catch (e) { }
+      const d = new PdfDoc({ title: 'Scheme of work' }); d.pages = [];
+      for (const [tid, subj] of pairs) { swDraw(d, tid, subj); await new Promise(r => setTimeout(r, 0)); }
       d.build = PdfDoc.prototype.build.__base || d.build;
-      exportBlob('Scheme of work ' + y + ' - ' + sj + ' - ' + (t ? t.name : ''), d.build(), 'pdf');
+      exportBlob(name, d.build(), 'pdf');
     } catch (e) { console.warn(e); toast('Could not create the PDF on this device.'); }
+  }
+  ACT.swPdfOpen = () => { S.swPdfOpen = !S.swPdfOpen; if (S.swPdfOpen) { S.swPT = S.swPT || [S.swT]; S.swPS = S.swPS || [S.swS]; } render(); };
+  const tog = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : arr.concat(v);
+  ACT.swPT = d => { const all = DP_TT.map(x => x[0]).filter(t => tchOf(t)); S.swPT = d.v === '*' ? (S.swPT.length === all.length ? [] : all.slice()) : tog(S.swPT, d.v); render(); };
+  ACT.swPS = d => { const all = SJ.map(x => x[0]); S.swPS = d.v === '*' ? (S.swPS.length === all.length ? [] : all.slice()) : tog(S.swPS, d.v); render(); };
+  ACT.swPdfGo = () => {
+    const ts = DP_TT.map(x => x[0]).filter(t => (S.swPT || []).includes(t) && tchOf(t)), ss = SJ.map(x => x[0]).filter(x => (S.swPS || []).includes(x));
+    const pairs = ts.flatMap(t => ss.map(x => [t, x])), y = typeof CAL_Y === 'function' ? CAL_Y() : '2026';
+    const allT = ts.length === DP_TT.filter(x => tchOf(x[0])).length, allS = ss.length === 3;
+    const nm = 'Scheme of work ' + y + ' - ' + (allT ? 'All teachers' : ts.map(t => (tchOf(t) || {}).name).join(', ')) + ' - ' + (allS ? 'All subjects' : ss.map(x => SJ.find(z => z[0] === x)[1]).join(', '));
+    swPdfMany(pairs, nm);
   };
+  ACT.swPdf = () => swPdfMany([[S.swT, S.swS]], 'Scheme of work ' + (typeof CAL_Y === 'function' ? CAL_Y() : '2026') + ' - ' + SJ.find(x => x[0] === S.swS)[1] + ' - ' + ((tchOf(S.swT) || {}).name || ''));
   const prevRoute = routeMain;
   routeMain = function () { return (cur() || '') === 'sow' ? vSow() : prevRoute(); };
   Object.assign(TOP_TITLE, { sow: 'Scheme of work' });
