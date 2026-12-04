@@ -12545,7 +12545,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   Object.assign(TOP_TITLE, { sow: 'Scheme of work' });
 })();
 
-/* ==================== Key documents: IED list read automatically from ied.gov.mv (new uploads appear by themselves) ==================== */
+/* ==================== Key documents: IED documents list (added by hand; ied.gov.mv does not allow automatic reading) ==================== */
 (function () {
   const st = document.createElement('style');
   st.textContent = `.kd-h{background:radial-gradient(circle at 100% 0,transparent 60px,rgba(255,255,255,.06) 61px,transparent 62px,transparent 95px,rgba(255,255,255,.06) 96px,transparent 97px),linear-gradient(135deg,#1E3A8A,#0B1B4D);color:#fff;border-radius:20px;padding:16px;margin:12px 0}
@@ -12558,45 +12558,32 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
 .kd-b{display:flex;gap:6px;margin-top:8px}.kd-b a{height:32px;padding:0 12px;border-radius:10px;font-size:12px;font-weight:700;display:inline-grid;place-items:center;text-decoration:none;border:1px solid #E2E8F0;color:#1E3A8A;background:#fff}.kd-b a.p{background:#1E3A8A;color:#fff;border-color:#1E3A8A}
 .kd-m{font-size:12.5px;color:#64748B;text-align:center;padding:18px}`;
   document.head.appendChild(st);
-  const K = () => (DB.ied = DB.ied || { docs: [], checked: '', known: [] });
-  let busy = false;
-  async function iedLoad(force) {
-    if (busy) return; const k = K();
-    if (!force && k.checked && Date.now() - new Date(k.checked).getTime() < 3600e3) return;
-    busy = true; S.iedErr = ''; if (cur() === 'docs') render();
-    try {
-      const r = await fetch('/api/ied-docs' + (force ? '?t=' + Date.now() : ''));
-      if (!r.ok) throw new Error('status ' + r.status);
-      const j = await r.json();
-      if (!j.docs || !j.docs.length) throw new Error((j.errors || [])[0] || 'No documents found');
-      const known = new Set(k.known || []), first = !k.known || !k.known.length;
-      k.docs = j.docs.map(d => ({ ...d, isNew: !first && !known.has(d.url) }));
-      const nw = k.docs.filter(d => d.isNew).length;
-      k.known = [...new Set([...(k.known || []), ...j.docs.map(d => d.url)])];
-      k.checked = j.checked || new Date().toISOString(); save();
-      if (nw) toast(nw + ' new document' + (nw === 1 ? '' : 's') + ' from IED');
-    } catch (e) { S.iedErr = 'Could not reach ied.gov.mv right now. Showing the last saved list.'; console.warn(e); }
-    busy = false; if (cur() === 'docs') render();
-  }
-  ACT.iedRefresh = () => iedLoad(true);
-  ACT.iedAll = () => {
-    const list = K().docs; if (!list.length) return;
-    if (!confirm('Download all ' + list.length + ' documents? Your phone may ask to allow several downloads.')) return;
-    list.forEach((d, i) => setTimeout(() => { const a = document.createElement('a'); a.href = '/api/ied-docs?file=' + encodeURIComponent(d.url); a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }, i * 900));
+  const SEED = [
+    { title: 'Inclusive Education Policy (2021)', url: 'https://ied.gov.mv/storage/uploads/7jqJbjq5/iziq8fk9.pdf', date: '2021' },
+    { title: 'Inclusive Education Policy (2013)', url: 'https://ied.gov.mv/storage/uploads/NAq7RdYe/6gwxnnnq.pdf', date: '2013' },
+    { title: 'Education Act (2020)', url: 'https://ied.gov.mv/storage/uploads/4EonBloM/njvvhqho.pdf', date: '2020' },
+    { title: 'National Curriculum Framework (2014)', url: 'https://ied.gov.mv/storage/uploads/79qgR3YD/rhf38rlj.pdf', date: '2014' },
+    { title: 'Department of Inclusive Education Annual Report (2022)', url: 'https://ied.gov.mv/storage/uploads/xRwXOkoW/wvabsjqt.pdf', date: '2022' }
+  ];
+  const K = () => { DB.ied = DB.ied || {}; if (!DB.ied.list) DB.ied.list = SEED.map(d => ({ id: uid(), ...d })); return DB.ied; };
+  if (DB.docs) DB.docs = DB.docs.filter(d => d.custom || !/ied\.gov\.mv\/storage/.test(d.url));
+  ACT.iedForm = () => { S.iedForm = !S.iedForm; render(); };
+  ACT.iedAdd = () => {
+    const t = ($('#ied_t') || {}).value.trim(), u = ($('#ied_u') || {}).value.trim(), d = ($('#ied_d') || {}).value.trim();
+    if (!t || !/^https?:\/\//.test(u)) return toast('Enter the title and the link (starting with https://).');
+    K().list.unshift({ id: uid(), title: t, url: u, date: d, added: today() }); S.iedForm = false; save(); toast('Document added'); render();
   };
+  ACT.iedDel = d => { if (!confirm('Remove this document from the list?')) return; K().list = K().list.filter(x => x.id !== d.v); save(); render(); };
   const ext = u => ((u.match(/\.(pdf|docx?|xlsx?|pptx?|zip)(\?|#|$)/i) || [])[1] || 'FILE').toUpperCase().replace('DOCX', 'DOC').replace('XLSX', 'XLS').replace('PPTX', 'PPT');
   const prevDocs = vDocs;
   vDocs = function () {
-    iedLoad(false);
-    const k = K(), dv = /[ހ-޿]/;
-    const when = k.checked ? new Date(k.checked).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
-    const nNew = k.docs.filter(d => d.isNew).length;
+    const k = K(), dv = /[ހ-޿]/, isNew = d => d.added && (Date.now() - dOf(d.added).getTime()) < 14 * 864e5;
     const ied = `<div class="kd-h"><small>DEPARTMENT OF INCLUSIVE EDUCATION</small><b>IED key documents</b>
-      <p>${busy ? 'Checking ied.gov.mv for new documents…' : k.docs.length + ' documents · checked ' + esc(when)}${nNew ? ' · ' + nNew + ' new' : ''}. New uploads on the IED website appear here automatically.</p>
-      <div class="r"><button data-a="iedRefresh">${busy ? 'Checking…' : '↻ Check now'}</button>${k.docs.length ? `<button data-a="iedAll">⤓ Download all</button>` : ''}<a href="https://ied.gov.mv/dv/documents/key-documents" target="_blank" rel="noopener">Website ↗</a></div></div>
-      ${S.iedErr ? `<div class="kd-m" style="color:#B45309">${esc(S.iedErr)}</div>` : ''}
-      <div class="card" style="padding:0">${k.docs.length ? k.docs.map(d => `<div class="kd-i"><div class="kd-ic">${ext(d.url)}</div><div class="kd-t"><b dir="${dv.test(d.title) ? 'rtl' : 'auto'}">${esc(d.title)}</b><small>${esc(d.date || 'IED')}${d.isNew ? '<span class="kd-new">NEW</span>' : ''}</small>
-        <div class="kd-b"><a class="p" href="${esc(d.url)}" target="_blank" rel="noopener">Open</a><a href="/api/ied-docs?file=${encodeURIComponent(d.url)}">Save copy</a></div></div></div>`).join('') : `<div class="kd-m">${busy ? 'Loading documents from ied.gov.mv…' : 'No documents yet. Tap Check now.'}</div>`}</div>
+      <p>${k.list.length} document${k.list.length === 1 ? '' : 's'}. When IED uploads a new document, add it here with its link.</p>
+      <div class="r"><button data-a="iedForm">${S.iedForm ? '✕ Close' : '＋ Add IED document'}</button><a href="https://ied.gov.mv/dv/documents/key-documents" target="_blank" rel="noopener">IED website ↗</a></div></div>
+      ${S.iedForm ? `<div class="card"><label class="f">Title<input id="ied_t" placeholder="Document name (English or Dhivehi)"></label><label class="f">Link<input id="ied_u" type="url" placeholder="https://ied.gov.mv/storage/..."></label><label class="f">Date or year<input id="ied_d" placeholder="For example, 2026"></label><div style="margin-top:12px"><button class="btn sm" data-a="iedAdd">Add document</button></div></div>` : ''}
+      <div class="card" style="padding:0">${k.list.map(d => `<div class="kd-i"><div class="kd-ic">${ext(d.url)}</div><div class="kd-t"><b dir="${dv.test(d.title) ? 'rtl' : 'auto'}">${esc(d.title)}</b><small>${esc(d.date || 'IED')}${isNew(d) ? '<span class="kd-new">NEW</span>' : ''}</small>
+        <div class="kd-b"><a class="p" href="${esc(d.url)}" target="_blank" rel="noopener">Open</a><a href="#" data-a="iedDel" data-v="${d.id}" style="color:#B91C1C">Remove</a></div></div></div>`).join('') || '<div class="kd-m">No IED documents yet.</div>'}</div>
       <div class="sec"><h3>Other documents</h3></div>`;
     return prevDocs().replace(/(<div class="sub">Official policies[^<]*<\/div>)/, '$1' + ied);
   };
