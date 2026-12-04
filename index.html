@@ -10044,7 +10044,7 @@ function indIcpApply() {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const I = { plan: '<path d="M4 5h7v15H4zM13 5h7v15h-7z"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', book: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>', bars: '<path d="M5 20V10M12 20V4M19 20v-7"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 010 7"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', meet: '<path d="M8 3h8v3H8z"/><path d="M6 5H5v16h14V5h-1"/><path d="M9 12h6M9 16h4"/>', doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', cloud: '<path d="M7 18a4 4 0 01-.5-8A6 6 0 0118 9a4.5 4.5 0 01-1 9z"/>' };
   const row = (i, l, a, v, right) => `<div class="mo-r" data-a="${a}" data-v="${v}"><div class="mo-ic"><svg viewBox="0 0 24 24">${I[i]}</svg></div><b>${l}</b>${right || '<span class="mo-ch">›</span>'}</div>`;
-  const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators'], ['up', 'Assessments', 'stack', 'assess']]],
+  const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['book', 'Scheme of work', 'stack', 'sow'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators'], ['up', 'Assessments', 'stack', 'assess']]],
     ['Students', [['up', 'Import students', 'stack', 'import'], ['bars', 'Import levels', 'stack', 'levelsFile'], ['users', 'Profile report', 'stack', 'profileReport']]],
     ['School', [['bars', 'Charts', 'stack', 'charts'], ['cal', 'Academic calendar', 'stack', 'calendar'], ['meet', 'Meetings', 'tab', 'meetings'], ['doc', 'Key documents', 'stack', 'docs'], ['dl', 'Reports and export', 'stack', 'reports']]]];
   vMore = function () {
@@ -12289,7 +12289,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   // For one teacher group and subject: the teaching days of that subject get indicators from a shuffled list.
   // Every indicator is used before any comes back; sometimes one indicator runs over two lessons in a row.
   window.dpIndSched = function (tid, k, subj) {
-    const list = indList(subj), key = yr() + '|' + tid + '|' + k + '|' + subj + '|' + list.length;
+    const list = indList(subj), key = yr() + '|' + tid + '|' + subj + '|' + list.length;
     if (SC[key]) return SC[key];
     const days = dpDays().filter(ds => dpSubjFor(tid, ds) === subj), n = list.length, map = {};
     if (!n) return (SC[key] = { map, list, days });
@@ -12329,6 +12329,178 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const at = h.indexOf('<div class="dp-card"><div class="dp-t">Learning objectives');
     return at < 0 ? h : h.slice(0, at) + box + h.slice(at);
   };
+})();
+
+/* ==================== Scheme of work: every indicator of a subject, planned term by term and week by week for each teacher ==================== */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.sw-pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;margin-bottom:10px;scrollbar-width:none}.sw-pills::-webkit-scrollbar{display:none}
+.sw-pills button{flex:none;border:1px solid #E2E8F0;background:#fff;border-radius:999px;padding:8px 14px;font:600 13px inherit;font-family:inherit;color:#334155}.sw-pills button.on{background:#1E3A8A;border-color:#1E3A8A;color:#fff}
+.sw-seg{display:grid;grid-template-columns:repeat(3,1fr);background:#E9EDF5;border-radius:12px;padding:3px;gap:2px;margin-bottom:12px}
+.sw-seg button{border:0;background:none;border-radius:9px;height:36px;font:700 13px inherit;font-family:inherit;color:#475569}.sw-seg button.on{background:#fff;color:#1E3A8A;box-shadow:0 1px 3px rgba(15,23,42,.15)}
+.sw-hero{background:radial-gradient(circle at 100% 0,transparent 60px,rgba(255,255,255,.06) 61px,transparent 62px,transparent 95px,rgba(255,255,255,.06) 96px,transparent 97px),linear-gradient(135deg,#1E3A8A,#0B1B4D);color:#fff;border-radius:20px;padding:16px;margin-bottom:12px}
+.sw-hero small{font-size:11px;opacity:.7;font-weight:700;letter-spacing:.06em}.sw-hero b{font-size:19px;display:block;margin:3px 0 10px}
+.sw-st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.sw-st div{background:rgba(255,255,255,.1);border-radius:12px;padding:8px 6px;text-align:center}.sw-st b{font-size:17px;margin:0}.sw-st span{font-size:10.5px;opacity:.75}
+.sw-tm{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 8px}.sw-tm b{font-size:15px;color:#0F172A}.sw-tm span{font-size:12px;color:#64748B}
+.sw-wk{background:#fff;border:1px solid #E8ECF3;border-radius:16px;margin-bottom:8px;overflow:hidden}
+.sw-wh{display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer}.sw-wh .n{width:38px;height:38px;border-radius:11px;background:#EEF2FA;color:#1E3A8A;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+.sw-wh .t{flex:1;min-width:0}.sw-wh .t b{font-size:13.5px;color:#0F172A;display:block}.sw-wh .t small{font-size:11.5px;color:#64748B}.sw-wh i{font-style:normal;color:#94A3B8;font-size:18px}
+.sw-wb{border-top:1px solid #F1F3F7;padding:4px 12px 12px}.sw-l{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:#94A3B8;text-transform:uppercase;margin:10px 0 5px}
+.sw-in{display:flex;gap:8px;align-items:flex-start;padding:5px 0}.sw-in span.k{flex:none;background:#EEF2FA;color:#1E3A8A;font-weight:800;font-size:11px;border-radius:7px;padding:2px 6px;margin-top:1px}.sw-in .x{flex:1;font-size:12.5px;line-height:1.55;color:#334155}.sw-in .x.dv{direction:rtl;text-align:right;font-family:Faruma,'MV Boli',sans-serif;font-size:14.5px}
+.sw-in small{display:block;font-size:10.5px;color:#94A3B8;direction:ltr;text-align:left;font-family:Inter,system-ui,sans-serif}
+.sw-a{font-size:12.5px;color:#334155;line-height:1.5;margin:3px 0}.sw-a b{color:#0F172A}
+.sw-empty{padding:18px;text-align:center;color:#64748B;font-size:13px}`;
+  document.head.appendChild(st);
+  const SJ = [['Dhivehi', 'Dhivehi'], ['English', 'English'], ['Mathematics', 'Maths']];
+  const dvRe = /[ހ-޿]/;
+  const short = ds => dOf(ds).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const wd = ds => dOf(ds).toLocaleDateString('en-GB', { weekday: 'short' });
+  function tStudents(tid) {
+    const row = DP_TT.find(x => x[0] === tid); if (!row) return [];
+    const y = typeof CAL_Y === 'function' ? CAL_Y() : '2026';
+    const ids = [...new Set(row[1].flatMap(x => x[1].split(' ')))];
+    return ids.map(id => DB.students.find(s => s.id === id)).filter(s => s && !(s.leftIn && s.leftIn <= y));
+  }
+  // the scheme: terms -> weeks -> lessons (date + indicators), plus level groups and coverage
+  window.swBuild = function (tid, subj) {
+    const sc = window.dpIndSched(tid, 0, subj), list = sc.list, studs = tStudents(tid);
+    const lvMap = {}; studs.forEach(s => { const lv = dpLevel(s, subj); (lvMap[lv] = lvMap[lv] || []).push(s.name.split(' ')[0]); });
+    const levels = Object.keys(lvMap).map(Number).sort();
+    const terms = [], seen = {}; let n = 0;
+    sc.days.forEach(ds => {
+      const info = dayInfo(ds), tn = (info.term || {}).n || 0, wk = info.week || 0;
+      let T = terms.find(x => x.n === tn); if (!T) terms.push(T = { n: tn, weeks: [] });
+      let W = T.weeks.find(x => x.wk === wk); if (!W) T.weeks.push(W = { wk, lessons: [] });
+      const inds = (sc.map[ds] || []).map(i => ({ no: i + 1, text: list[i] })).sort((a, b) => a.no - b.no);
+      inds.forEach(x => { (seen[x.no] = seen[x.no] || []).push('T' + tn + ' W' + wk); });
+      W.lessons.push({ ds, inds, seed: n++ });
+    });
+    const covered = Object.keys(seen).length;
+    return { tid, subj, list, terms, levels, lvMap, lessons: sc.days.length, covered, seen, studs };
+  };
+  const wkFocus = (sw, W) => sw.levels.map(lv => { const L = DP_LIB[sw.subj][lv], X = (DP_X[sw.subj] || {})[lv] || {}; return { lv, names: sw.lvMap[lv], focus: L.focus, task: L.tasks[(W.wk + lv) % L.tasks.length], ok: X.ok || '', res: L.res }; });
+  function vSow() {
+    const tids = DP_TT.map(x => x[0]).filter(t => tchOf(t));
+    if (!tids.length) return '<div class="sw-empty">No teachers in the timetable yet.</div>';
+    if (!tids.includes(S.swT)) S.swT = tids[0];
+    S.swS = S.swS || 'Dhivehi';
+    const sw = window.swBuild(S.swT, S.swS), t = tchOf(S.swT);
+    const y = typeof CAL_Y === 'function' ? CAL_Y() : '2026';
+    const head = `<div class="sw-pills">${tids.map(x => `<button class="${x === S.swT ? 'on' : ''}" data-a="swT" data-v="${x}">${esc((tchOf(x) || {}).name || 'Teacher')}</button>`).join('')}</div>
+      <div class="sw-seg">${SJ.map(([k, l]) => `<button class="${k === S.swS ? 'on' : ''}" data-a="swS" data-v="${k}">${l}</button>`).join('')}</div>
+      <div class="sw-hero"><small>SCHEME OF WORK · ${esc(y)}</small><b>${esc(SJ.find(x => x[0] === S.swS)[1])} · ${esc(t ? t.name : '')}</b>
+        <div class="sw-st"><div><b>${sw.list.length}</b><br><span>Indicators</span></div><div><b>${sw.covered}</b><br><span>Covered</span></div><div><b>${sw.lessons}</b><br><span>Lessons</span></div><div><b>${sw.studs.length}</b><br><span>Students</span></div></div></div>
+      <button class="sd-btn" data-a="swPdf" style="margin-bottom:6px">Download scheme of work (PDF)</button>
+      <div class="sub" style="margin:0 2px 4px;font-size:12px">Levels in this class: ${sw.levels.map(lv => `<b>L${lv}</b> ${esc(sw.lvMap[lv].join(', '))}`).join(' · ') || 'none'}. Tap a week to see the details.</div>`;
+    const body = sw.terms.map(T => {
+      const nInd = new Set(T.weeks.flatMap(W => W.lessons.flatMap(l => l.inds.map(x => x.no)))).size;
+      return `<div class="sw-tm"><b>Term ${T.n}</b><span>${T.weeks.length} weeks · ${T.weeks.reduce((a, W) => a + W.lessons.length, 0)} lessons · ${nInd} indicators</span></div>` + T.weeks.map(W => {
+        const key = T.n + '-' + W.wk, open = (S.swOpen || {})[key];
+        const nos = [...new Set(W.lessons.flatMap(l => l.inds.map(x => x.no)))];
+        const hd = `<div class="sw-wh" data-a="swWk" data-v="${key}"><div class="n">W${W.wk}</div><div class="t"><b>${short(W.lessons[0].ds)}${W.lessons.length > 1 ? ' – ' + short(W.lessons[W.lessons.length - 1].ds) : ''} · ${W.lessons.length} lesson${W.lessons.length === 1 ? '' : 's'}</b><small>Indicator${nos.length === 1 ? '' : 's'} ${nos.join(', ')}</small></div><i>${open ? '⌃' : '⌄'}</i></div>`;
+        if (!open) return `<div class="sw-wk">${hd}</div>`;
+        const F = wkFocus(sw, W);
+        return `<div class="sw-wk">${hd}<div class="sw-wb">
+          <div class="sw-l">Indicators taught</div>${W.lessons.map(l => l.inds.map(x => `<div class="sw-in"><span class="k">${x.no}</span><div class="x ${dvRe.test(x.text) ? 'dv' : ''}">${esc(x.text)}<small>${wd(l.ds)} ${short(l.ds)}</small></div></div>`).join('')).join('')}
+          <div class="sw-l">Learning activities by level</div>${F.map(f => `<div class="sw-a"><b>Level ${f.lv} (${esc(f.names.join(', '))}):</b> ${esc(f.focus)}. ${esc(f.task)}</div>`).join('')}
+          <div class="sw-l">Success criteria</div>${F.map(f => `<div class="sw-a"><b>L${f.lv}:</b> ${esc(f.ok)}.</div>`).join('')}
+          <div class="sw-l">Resources</div><div class="sw-a">${esc([...new Set(F.map(f => f.res).join(', ').split(', '))].join(', '))}</div>
+          <div class="sw-l">Assessment</div><div class="sw-a">Observation and questioning in each lesson; mark FA / MA / A for every indicator in the student's record. Work samples kept in the portfolio.</div>
+          <div class="sw-l">SEN support</div><div class="sw-a">${esc(DP_SEN[W.wk % DP_SEN.length])}. ${esc(DP_SEN[(W.wk + 2) % DP_SEN.length])}.</div>
+        </div></div>`;
+      }).join('');
+    }).join('');
+    const miss = sw.list.length - sw.covered;
+    const cov = `<div class="sw-tm"><b>Indicator coverage</b><span>${miss ? miss + ' not planned' : 'All ' + sw.list.length + ' planned ✓'}</span></div><div class="sw-wk"><div class="sw-wb" style="border:0">${sw.list.map((x, i) => `<div class="sw-in"><span class="k">${i + 1}</span><div class="x ${dvRe.test(x) ? 'dv' : ''}">${esc(x)}<small>${esc((sw.seen[i + 1] || ['Not planned']).join(' · '))}</small></div></div>`).join('')}</div></div>`;
+    return `<div class="between"><h1>Scheme of work</h1></div>` + head + body + cov;
+  }
+  ACT.swT = d => { S.swT = d.v; S.swOpen = {}; render(); };
+  ACT.swS = d => { S.swS = d.v; S.swOpen = {}; render(); };
+  ACT.swWk = d => { S.swOpen = S.swOpen || {}; S.swOpen[d.v] = !S.swOpen[d.v]; render(); };
+  // PDF: cover summary, then a week-by-week table, then the coverage list
+  ACT.swPdf = async () => {
+    const sw = window.swBuild(S.swT, S.swS), t = tchOf(S.swT), sj = SJ.find(x => x[0] === S.swS)[1], y = typeof CAL_Y === 'function' ? CAL_Y() : '2026';
+    toast('Creating PDF…'); await new Promise(r => setTimeout(r, 50));
+    try {
+      try { await meetingLogo(); } catch (e) { }
+      const d = new PdfDoc({ title: 'Scheme of work' }); d.pages = [];
+      const M = 32, W = d.W - 2 * M, BD = '#D7DEEC', NV = '#1B3A7A', INK = '#14203B', MU = '#5C6B88', pad = 4, fs = 7.6, lh = 9.6;
+      let yy = 0;
+      const page = () => { d.ops = []; d.pages.push(d.ops); yy = 30; };
+      const need = h => { if (yy + h > d.H - 40) { page(); hdr(); } };
+      const col = [W * 0.09, W * 0.40, W * 0.33, W * 0.18], cx = col.map((_, i) => M + col.slice(0, i).reduce((a, b) => a + b, 0));
+      const hdr = () => { d.rect(M, yy, W, 15, NV); ['Week', 'Indicators taught', 'Learning activities by level', 'Resources · assessment'].forEach((h, i) => d.text(h, cx[i] + pad, yy + 3.5, { size: 7.2, bold: true, color: '#FFFFFF' })); yy += 15; };
+      page();
+      const logo = MEETING_PHOTO;
+      if (logo) { if (d.images.indexOf(logo) < 0) d.images.push(logo); const r = logo.w / logo.h, w = r >= 1 ? 36 : 36 * r, h = r >= 1 ? 36 / r : 36; d.photoAt(logo, M + (36 - w) / 2, yy + (36 - h) / 2, w, h); } else d.logo(M, yy, 36);
+      d.text(DB.school || 'Milandhoo School', M + 46, yy + 4, { size: 13.5, bold: true, color: INK });
+      d.text('GEMS Department · Sh. Milandhoo, Maldives', M + 46, yy + 21, { size: 8.5, color: MU });
+      d.text('SCHEME OF WORK ' + y, M + W, yy + 4, { size: 10.5, bold: true, color: NV, align: 'right' });
+      d.text(sj + ' · ' + (t ? t.name : ''), M + W, yy + 20, { size: 8.5, color: MU, align: 'right' });
+      yy += 42; d.rect(M, yy, W, 2, NV); yy += 8;
+      const cells = [['Teacher', t ? t.name : ''], ['Subject', sj], ['Indicators', sw.list.length + ' (' + sw.covered + ' planned)'], ['Lessons', sw.lessons + ' · 7:15 – 10:00'], ['Students', String(sw.studs.length)]];
+      const cw = W / 5; cells.forEach((c, i) => { const x = M + i * cw; d.rect(x, yy, cw, 28, null, BD, 0.7); d.text(c[0], x + 5, yy + 4, { size: 7.6, bold: true, color: INK }); d.text(pdfFit(c[1], cw - 10, false, 8), x + 5, yy + 15, { size: 8, color: INK }); });
+      yy += 34;
+      const lv = sw.levels.map(l => 'Level ' + l + ': ' + sw.lvMap[l].join(', ')).join('   ·   ');
+      pdfWrap('Class levels: ' + (lv || 'none'), W, false, 8).forEach(ln => { d.text(ln, M, yy, { size: 8, color: MU }); yy += 10; });
+      yy += 4;
+      sw.terms.forEach(T => {
+        need(40); d.rect(M, yy, W, 16, '#EEF2F9'); d.text('TERM ' + T.n + '  ·  ' + T.weeks.length + ' weeks  ·  ' + T.weeks.reduce((a, w) => a + w.lessons.length, 0) + ' lessons', M + 6, yy + 4, { size: 8.5, bold: true, color: NV }); yy += 16; hdr();
+        T.weeks.forEach(Wk => {
+          const F = wkFocus(sw, Wk);
+          // indicators: text lines or Thaana images, each with number and date
+          const items = Wk.lessons.flatMap(l => l.inds.map(x => ({ no: x.no, ds: l.ds, text: x.text, dv: dvRe.test(x.text) })));
+          const iw = col[1] - 2 * pad - 16;
+          const blocks = items.map(it => { const tx = it.text.length > 260 ? it.text.slice(0, 257) + '…' : it.text; if (it.dv) { const img = dpThaanaImg(tx, iw); return { it, img, h: img.ptH + lh }; } const ls = pdfWrap(tx, iw, false, fs); return { it, ls, h: (ls.length + 1) * lh }; });
+          const act = F.flatMap(f => pdfWrap('L' + f.lv + ' (' + f.names.join(', ') + '): ' + f.focus + '. ' + f.task, col[2] - 2 * pad, false, fs).map((ln, j) => ({ ln, b: j === 0 ? 'L' + f.lv : '' })));
+          const res = pdfWrap([...new Set(F.map(f => f.res).join(', ').split(', '))].join(', '), col[3] - 2 * pad, false, fs).concat(['']).concat(pdfWrap('Assess: observation, FA / MA / A per indicator.', col[3] - 2 * pad, false, fs));
+          const h = Math.max(blocks.reduce((a, b) => a + b.h + 2, 0), act.length * lh, res.length * lh, 2 * lh) + 2 * pad;
+          need(Math.min(h, d.H - 120));
+          col.forEach((w, i) => d.rect(cx[i], yy, w, h, null, BD, 0.7));
+          d.text('W' + Wk.wk, cx[0] + pad, yy + pad, { size: 8.5, bold: true, color: NV });
+          d.text(short(Wk.lessons[0].ds), cx[0] + pad, yy + pad + 11, { size: 7, color: MU });
+          if (Wk.lessons.length > 1) d.text('– ' + short(Wk.lessons[Wk.lessons.length - 1].ds), cx[0] + pad, yy + pad + 20, { size: 7, color: MU });
+          let iy = yy + pad;
+          blocks.forEach(b => {
+            d.text(String(b.it.no), cx[1] + pad, iy, { size: fs, bold: true, color: NV });
+            d.text(wd(b.it.ds) + ' ' + short(b.it.ds), cx[1] + pad + 16, iy, { size: 6.8, color: MU });
+            iy += lh;
+            if (b.img) { d.photoAt(b.img, cx[1] + pad + 16, iy, b.img.ptW, b.img.ptH); iy += b.img.ptH + 2; }
+            else { b.ls.forEach(ln => { d.text(ln, cx[1] + pad + 16, iy, { size: fs, color: INK }); iy += lh; }); iy += 2; }
+          });
+          act.forEach((o, i) => { if (o.b) { const bw = d.text(o.b, cx[2] + pad, yy + pad + i * lh, { size: fs, bold: true, color: INK }); d.text(o.ln.slice(o.b.length), cx[2] + pad + bw, yy + pad + i * lh, { size: fs, color: INK }); } else d.text(o.ln, cx[2] + pad, yy + pad + i * lh, { size: fs, color: INK }); });
+          res.forEach((ln, i) => d.text(ln, cx[3] + pad, yy + pad + i * lh, { size: fs, color: i > res.indexOf('') && res.indexOf('') >= 0 ? MU : INK }));
+          yy += h;
+        });
+        yy += 8;
+      });
+      // coverage list
+      page();
+      d.text('Indicator coverage · ' + sj + ' · ' + sw.covered + ' of ' + sw.list.length + ' planned', M, yy, { size: 11, bold: true, color: NV }); yy += 18;
+      const c2 = [W * 0.07, W * 0.63, W * 0.30], x2 = [M, M + c2[0], M + c2[0] + c2[1]];
+      const h2 = () => { d.rect(M, yy, W, 15, NV); ['No.', 'Indicator', 'Planned in'].forEach((h, i) => d.text(h, x2[i] + pad, yy + 3.5, { size: 7.2, bold: true, color: '#FFFFFF' })); yy += 15; };
+      h2();
+      sw.list.forEach((x, i) => {
+        const dv = dvRe.test(x), img = dv ? dpThaanaImg(x, c2[1] - 2 * pad) : null, ls = dv ? [] : pdfWrap(x, c2[1] - 2 * pad, false, fs);
+        const wl = pdfWrap((sw.seen[i + 1] || ['Not planned']).join(', '), c2[2] - 2 * pad, false, fs);
+        const h = Math.max(img ? img.ptH : ls.length * lh, wl.length * lh, lh) + 2 * pad;
+        if (yy + h > d.H - 40) { page(); h2(); }
+        c2.forEach((w, j) => d.rect(x2[j], yy, w, h, null, BD, 0.7));
+        d.text(String(i + 1), x2[0] + pad, yy + pad, { size: fs, bold: true, color: INK });
+        if (img) d.photoAt(img, x2[1] + pad, yy + pad, img.ptW, img.ptH); else ls.forEach((ln, j) => d.text(ln, x2[1] + pad, yy + pad + j * lh, { size: fs, color: INK }));
+        wl.forEach((ln, j) => d.text(ln, x2[2] + pad, yy + pad + j * lh, { size: fs, color: sw.seen[i + 1] ? INK : '#B91C1C' }));
+        yy += h;
+      });
+      yy += 22; need(30);
+      d.rect(M, yy, W * 0.4, 0.7, '#9AA6BF'); d.rect(M + W * 0.6, yy, W * 0.4, 0.7, '#9AA6BF');
+      d.text('Teacher', M, yy + 4, { size: 8, color: MU }); d.text('Leading teacher', M + W * 0.6, yy + 4, { size: 8, color: MU });
+      d.build = PdfDoc.prototype.build.__base || d.build;
+      exportBlob('Scheme of work ' + y + ' - ' + sj + ' - ' + (t ? t.name : ''), d.build(), 'pdf');
+    } catch (e) { console.warn(e); toast('Could not create the PDF on this device.'); }
+  };
+  const prevRoute = routeMain;
+  routeMain = function () { return (cur() || '') === 'sow' ? vSow() : prevRoute(); };
+  Object.assign(TOP_TITLE, { sow: 'Scheme of work' });
 })();
 
 function boot() {
