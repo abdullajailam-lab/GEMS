@@ -10014,7 +10014,7 @@ function indIcpApply() {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const I = { plan: '<path d="M4 5h7v15H4zM13 5h7v15h-7z"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', book: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>', bars: '<path d="M5 20V10M12 20V4M19 20v-7"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 010 7"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', meet: '<path d="M8 3h8v3H8z"/><path d="M6 5H5v16h14V5h-1"/><path d="M9 12h6M9 16h4"/>', doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', cloud: '<path d="M7 18a4 4 0 01-.5-8A6 6 0 0118 9a4.5 4.5 0 01-1 9z"/>' };
   const row = (i, l, a, v, right) => `<div class="mo-r" data-a="${a}" data-v="${v}"><div class="mo-ic"><svg viewBox="0 0 24 24">${I[i]}</svg></div><b>${l}</b>${right || '<span class="mo-ch">›</span>'}</div>`;
-  const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators']]],
+  const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators'], ['up', 'Assessments', 'stack', 'assess']]],
     ['Students', [['up', 'Import students', 'stack', 'import'], ['bars', 'Import levels', 'stack', 'levelsFile'], ['users', 'Profile report', 'stack', 'profileReport']]],
     ['School', [['bars', 'Charts', 'stack', 'charts'], ['cal', 'Academic calendar', 'stack', 'calendar'], ['meet', 'Meetings', 'tab', 'meetings'], ['doc', 'Key documents', 'stack', 'docs'], ['dl', 'Reports and export', 'stack', 'reports']]]];
   vMore = function () {
@@ -11006,7 +11006,7 @@ function delPurge() {
     const tel = String(s.phone || '').replace(/[^\d+]/g, '');
     return `<div class="sd-sec">Parent</div><div class="sd-card">${row('Guardian', s.guardian)}<div class="sd-r"><span>Phone</span><b>${s.phone ? esc(s.phone) : '<span style="color:#CBD5E1">—</span>'}</b>${tel ? `<a class="sd-call" href="tel:${esc(tel)}">Call</a>` : ''}</div></div>
     <div class="sd-sec">School details</div><div class="sd-card">${row('Index number', s.indexNo)}${row('NID', s.nid)}${row('Address', s.address)}${row('Programme', s.program)}</div>
-    <div class="sd-sec">Learning profile</div><div class="sd-card">${cats.length ? `<div class="sd-chips">${cats.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}<div class="sd-txt">${s.need ? esc(s.need) : '<span style="color:#94A3B8">Not written yet. Tap Edit to add.</span>'}</div></div>`;
+    <div class="sd-sec">Learning profile</div><div class="sd-card">${cats.length ? `<div class="sd-chips">${cats.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}<div class="sd-txt">${s.need ? esc(s.need) : '<span style="color:#94A3B8">Not written yet. Tap Edit to add.</span>'}</div></div>${typeof asLevelsCard === 'function' ? asLevelsCard(s) : ''}`;
   }
   function tabGoals(s) {
     const g = goalStats(s), total = SUBJ.reduce((n, [k]) => n + g[k].n, 0);
@@ -11835,6 +11835,125 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   };
   ACT.yrPick = d => { close(); S.year = d.v === yCur() ? '' : d.v; render(); window.scrollTo(0, 0); };
   ACT.yrNext = () => toast('Starting ' + (Number(yCur()) + 1) + ' (moving students up a class) comes in the next update. All ' + yCur() + ' data stays saved.');
+})();
+
+/* ==================== Academic years (stage 2): indicators saved per year + 3 assessments per year that update levels ==================== */
+(function () {
+  const yCur = () => DB.yearCur || '2026';
+  const on = () => typeof sbActive === 'function' && sbActive();
+  // ---------- indicator set for each year ----------
+  DB.iy = DB.iy || {};
+  const snap = () => ({ rb: JSON.parse(JSON.stringify(RB_DATA)), custom: JSON.parse(JSON.stringify(DB.custom || [])) });
+  let lastSent = '';
+  function pushInd() {
+    if (yPast()) return;
+    const y = yCur(), d = snap(), j = JSON.stringify(d);
+    DB.iy[y] = d;
+    if (j === lastSent || !on()) return;
+    lastSent = j; sbUpsert('gems_indicator_years', [{ year: y, data: d }], 'year').catch(() => { lastSent = ''; });
+  }
+  const save0 = save; let t = null;
+  save = function () { const r = save0.apply(this, arguments); clearTimeout(t); t = setTimeout(() => { try { pushInd(); } catch (e) { } }, 4000); return r; };
+  const pull2 = sbPullAll;
+  sbPullAll = async function () {
+    await pull2.apply(this, arguments);
+    if (!on()) return;
+    const rows = await sbReq('/rest/v1/gems_indicator_years?select=year,data,locked').catch(() => null);
+    if (Array.isArray(rows)) {
+      rows.forEach(r => { DB.iy[r.year] = r.data || {}; });
+      // share this year's own indicators between phones (add any missing ones)
+      const c = (DB.iy[yCur()] || {}).custom || []; DB.custom = DB.custom || [];
+      c.forEach(x => { if (x && x.id && !DB.custom.some(y => y.id === x.id)) DB.custom.push(x); });
+    }
+    const as = await sbReq('/rest/v1/gems_assessments?select=year,student_id,round,data').catch(() => null);
+    if (Array.isArray(as)) { const m = {}; as.forEach(r => { ((m[r.year] = m[r.year] || {})[r.student_id] = m[r.year][r.student_id] || {})[r.round] = r.data || {}; }); DB.asm = m; }
+    save0(); setTimeout(() => { try { pushInd(); } catch (e) { } }, 1500);
+  };
+  // past year: use that year's indicators while showing it
+  const render1 = render;
+  render = function () {
+    const y = yView(), d = yPast() && DB.iy[y];
+    if (!d || !d.rb) return render1.apply(this, arguments);
+    const rb = RB_DATA, cu = DB.custom;
+    RB_DATA = d.rb; DB.custom = d.custom || [];
+    try { return render1.apply(this, arguments); } finally { RB_DATA = rb; DB.custom = cu; }
+  };
+  const vInd0 = vIndicators;
+  vIndicators = function () {
+    const y = yView(), n = (DB.custom || []).length + IND.length;
+    const box = `<div class="as-card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:14px">Indicator set ${esc(y)}</b><div class="as-sub">${yPast() ? 'Read only · kept exactly as it was in ' + esc(y) : 'Current year · saved for ' + esc(y) + ' automatically'}</div></div><span class="as-pill ${yPast() ? 'g' : ''}">${yPast() ? '🔒 ' + esc(y) : 'Current'}</span></div>
+      <div class="as-sub" style="margin-top:8px">${n} ICP indicators · ${Object.values(RB_DATA.subjects || {}).reduce((a, x) => a + x.length, 0)} report book indicators. Changes here only affect ${esc(y)}; other years keep their own set.</div></div>`;
+    return box + vInd0.apply(this, arguments);
+  };
+
+  // ---------- assessments: start, mid-year, end of year ----------
+  DB.asm = DB.asm || {};
+  const RND = [['start', 'Start of year'], ['mid', 'Mid-year'], ['end', 'End of year']];
+  const SB = [['E', 'English'], ['D', 'Dhivehi'], ['M', 'Maths']];
+  const lvOf = (s, k) => { const m = String(s.acad || '').match(new RegExp(k + ':\\s*L(\\d)')); return m ? +m[1] : 0; };
+  const A = (y, sid) => ((DB.asm[y] = DB.asm[y] || {})[sid] = DB.asm[y][sid] || {});
+  const css = `.as-tp .sp-p{padding:8px 15px;border-radius:14px}.as-tp .sp-p b{font-size:12.5px}.as-card{background:#fff;border:1px solid #EBEEF3;border-radius:18px;padding:13px 14px;margin-bottom:10px}.as-sub{font-size:12px;color:#64748B;margin-top:2px;line-height:1.4}
+.as-pill{font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 9px;background:#1E3A8A;color:#fff;white-space:nowrap}.as-pill.g{background:#F1F5F9;color:#64748B}.as-pill.w{background:#FEF3C7;color:#92400E}.as-pill.ok{background:#ECFDF3;color:#067647}
+.as-seg{display:flex;background:#E9EDF3;border-radius:12px;padding:3px;margin-bottom:12px}.as-seg button{flex:1;border:0;background:none;font-family:inherit;padding:8px 2px;font-size:12.5px;font-weight:600;color:#64748B;border-radius:9px}.as-seg .on{background:#fff;color:#0F172A;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.as-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #F1F3F7}.as-row:first-child{border:0}.as-row .n{flex:1;min-width:0}.as-row b{font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.as-lv{display:flex;gap:4px}.as-lv span{font-size:11px;font-weight:700;border-radius:7px;padding:3px 6px;background:#EEF2FA;color:#1E3A8A}.as-lv span.x{background:#F1F5F9;color:#CBD5E1}
+.as-pick{display:flex;gap:6px;margin:6px 0 12px}.as-pick button{flex:1;height:42px;border-radius:12px;border:1px solid #E2E8F0;background:#fff;font:700 14px inherit;font-family:inherit;color:#334155}.as-pick button.on{background:#1E3A8A;border-color:#1E3A8A;color:#fff}
+.as-tbl{width:100%;border-collapse:collapse;font-size:12.5px}.as-tbl th{font-size:10.5px;color:#64748B;font-weight:700;text-align:center;padding:6px 4px}.as-tbl th:first-child,.as-tbl td:first-child{text-align:left}.as-tbl td{padding:8px 4px;border-top:1px solid #F1F3F7;text-align:center;font-weight:600}.as-tbl td.x{color:#CBD5E1;font-weight:500}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const lvl = (v, x) => v ? `<span>${x}L${v}</span>` : `<span class="x">${x}–</span>`;
+  // student page: levels by assessment (inside Profile tab)
+  window.asLevelsCard = function (s) {
+    const y = yView(), a = (DB.asm[y] || {})[s.id] || {};
+    const rows = SB.map(([k, l]) => `<tr><td>${l}</td>${RND.map(([r]) => { const v = (a[r] || {})[k]; return `<td class="${v ? '' : 'x'}">${v ? 'L' + v : '–'}</td>`; }).join('')}<td style="color:#1E3A8A">${lvOf(s, k) ? 'L' + lvOf(s, k) : '–'}</td></tr>`).join('');
+    return `<div class="sd-sec">Levels ${esc(y)} <button data-a="stack" data-v="asm:${esc(s.id)}">Assess</button></div><div class="sd-card" style="padding:4px 14px 8px"><table class="as-tbl"><tr><th>Subject</th><th>Start</th><th>Mid</th><th>End</th><th>Now</th></tr>${rows}</table></div>`;
+  };
+  function vAsm(sid) {
+    const s = DB.students.find(x => x.id === sid); if (!s) return '<div class="empty">Student not found.</div>';
+    const y = yView(), r = S.asR || 'start', a = A(y, sid), cur = a[r] || {};
+    const d = S.asDraft && S.asDraft.k === y + sid + r ? S.asDraft : (S.asDraft = { k: y + sid + r, E: cur.E || lvOf(s, 'E'), D: cur.D || lvOf(s, 'D'), M: cur.M || lvOf(s, 'M'), note: cur.note || '' });
+    return `<div class="as-card"><b style="font-size:16px">${esc(s.name)}</b><div class="as-sub">${esc(clsName(s.cls) || '')} · Academic year ${esc(y)}</div></div>
+      <div class="as-seg">${RND.map(([k, l]) => `<button class="${r === k ? 'on' : ''}" data-a="asR" data-v="${k}">${l}${a[k] ? ' ✓' : ''}</button>`).join('')}</div>
+      <div class="as-card">${SB.map(([k, l]) => `<div style="font-weight:700;font-size:13.5px">${l}</div><div class="as-pick">${[1, 2, 3, 4, 5].map(v => `<button class="${d[k] === v ? 'on' : ''}" data-a="asLv" data-v="${k}${v}">L${v}</button>`).join('')}</div>`).join('')}
+        <textarea id="as_note" placeholder="Note (optional): how the assessment went" style="width:100%;min-height:64px;border:1px solid #E2E8F0;border-radius:12px;padding:10px;font:inherit;font-size:13px">${esc(d.note)}</textarea>
+        ${cur.date ? `<div class="as-sub" style="margin-top:6px">Saved ${esc(fmtD(cur.date))}${cur.by ? ' by ' + esc(cur.by) : ''}</div>` : ''}</div>
+      <button class="sd-btn" data-a="asSave" data-v="${esc(sid)}">Save ${esc(RND.find(x => x[0] === r)[1].toLowerCase())} levels</button>
+      <div class="as-sub" style="margin:10px 4px">The latest assessment becomes the student’s level for ${esc(y)}. Earlier results stay saved.</div>`;
+  }
+  function vAsmList() {
+    const y = yView(), r = S.asR || 'start', T = DB.teachers;
+    const list = DB.students.filter(s => !S.asT || s.tch === S.asT).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const done = list.filter(s => ((DB.asm[y] || {})[s.id] || {})[r]).length;
+    return `<div class="as-seg">${RND.map(([k, l]) => `<button class="${r === k ? 'on' : ''}" data-a="asR" data-v="${k}">${l}</button>`).join('')}</div>
+      <div class="sp-tch sp-tp as-tp" style="margin-bottom:10px"><button class="sp-p ${!S.asT ? 'on' : ''}" data-a="asT" data-v=""><span><b>Everyone</b><small>${DB.students.length}</small></span></button>${T.map(t => `<button class="sp-p ${S.asT === t.id ? 'on' : ''}" data-a="asT" data-v="${t.id}"><span><b>${esc(t.name.split(' ')[0])}</b><small>${DB.students.filter(s => s.tch === t.id).length}</small></span></button>`).join('')}</div>
+      <div class="as-card" style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:14px">${done} of ${list.length} assessed</b><div class="as-sub">${esc(RND.find(x => x[0] === r)[1])} · ${esc(y)}</div></div><span class="as-pill ${done === list.length && list.length ? 'ok' : 'w'}">${done === list.length && list.length ? 'Complete' : (list.length - done) + ' to do'}</span></div>
+      <div class="as-card">${list.map(s => { const a = ((DB.asm[y] || {})[s.id] || {})[r]; return `<div class="as-row" data-a="stack" data-v="asm:${s.id}"><div class="n"><b>${esc(s.name)}</b><small style="font-size:11.5px;color:#64748B">${esc(clsName(s.cls) || '')}</small></div><div class="as-lv">${SB.map(([k]) => lvl(a ? a[k] : 0, k + ' ')).join('')}</div></div>`; }).join('') || '<div class="as-sub">No students.</div>'}</div>`;
+  }
+  ACT.asR = d => { S.asR = d.v; S.asDraft = null; render(); };
+  ACT.asT = d => { S.asT = d.v; render(); };
+  ACT.asLv = d => { const k = d.v[0], v = +d.v.slice(1); if (S.asDraft) S.asDraft[k] = v; const n = document.getElementById('as_note'); if (n && S.asDraft) S.asDraft.note = n.value; render(); };
+  ACT.asSave = d => {
+    if (yPast()) return toast(yView() + ' is read only.');
+    const s = DB.students.find(x => x.id === d.v); if (!s || !S.asDraft) return;
+    const n = document.getElementById('as_note'); if (n) S.asDraft.note = n.value;
+    if (!S.asDraft.E || !S.asDraft.D || !S.asDraft.M) return toast('Choose a level for English, Dhivehi and Maths.');
+    const y = yCur(), r = S.asR || 'start', me = tchOf(DB.me);
+    const rec = { E: S.asDraft.E, D: S.asDraft.D, M: S.asDraft.M, note: S.asDraft.note || '', date: today(), by: me ? me.name : '' };
+    A(y, s.id)[r] = rec;
+    // the latest assessment of the year sets the student's level
+    const a = A(y, s.id), last = ['end', 'mid', 'start'].find(k => a[k]);
+    if (last === r) s.acad = `E: L${rec.E} · D: L${rec.D} · M: L${rec.M}`;
+    save();
+    if (on()) { sbUpsert('gems_assessments', [{ id: y + '|' + s.id + '|' + r, year: y, student_id: s.id, round: r, data: rec }], 'id').catch(() => { }); sbUpsert('gems_students', [sbStudentRow(s)], 'id').catch(() => { }); }
+    S.asDraft = null; toast('Levels saved'); pop();
+  };
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const c = cur() || '';
+    if (c === 'assess') return vAsmList();
+    if (c.startsWith('asm:')) return vAsm(c.slice(4));
+    return prevRoute();
+  };
+  Object.assign(TOP_TITLE, { assess: 'Assessments', asm: 'Assessment' });
 })();
 
 function boot() {
