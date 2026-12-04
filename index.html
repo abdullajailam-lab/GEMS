@@ -9670,7 +9670,7 @@ function indIcpApply() {
     const f = S.spF || 'all';
     return `<div class="sp-top"><div><small>Milandhoo School · GEMS</small><h1>Students</h1></div><div class="sp-ib"><button data-a="spSearch" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="p" data-a="stack" data-v="studentNew" aria-label="Add student"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
     <input id="spQ" class="sp-search ${S.spSearch || S.spQ ? 'on' : ''}" placeholder="Search name, class or teacher" value="${esc(S.spQ || '')}">
-    <div class="sp-h3"><div class="sp-h3t">${(() => { const v = avg === null ? 0 : avg, r = 39, c = 2 * Math.PI * r; return `<svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="${r}" stroke="rgba(255,255,255,.15)" stroke-width="10" fill="none"/><circle cx="46" cy="46" r="${r}" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} 999" transform="rotate(-90 46 46)"/><text x="46" y="52" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">${avg === null ? '—' : avg + '%'}</text></svg>`; })()}
+    <div class="sp-h3"><div class="sp-h3t">${(() => { const v = avg === null ? 0 : avg, r = 39, c = 2 * Math.PI * r; return `<svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="${r}" stroke="rgba(255,255,255,.15)" stroke-width="10" fill="none"/>${v > 0 ? `<circle cx="46" cy="46" r="${r}" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} 999" transform="rotate(-90 46 46)"/>` : ''}<text x="46" y="52" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">${avg === null ? '—' : avg + '%'}</text></svg>`; })()}
       <div><div class="k">Average attendance</div><div class="m">${avg === null ? 'No attendance yet' : avg >= 85 ? 'Excellent' : avg >= 75 ? 'Good, on target' : avg >= 65 ? 'Good, close to target' : 'Needs attention'}</div>${delta !== null ? `<div class="d ${delta >= 0 ? '' : 'dn'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}% vs last month</div>` : ''}</div></div>
       <div class="sp-h3c"><button data-a="spF" data-v="all"><b>${all.length}</b> Students</button><button data-a="spT" data-v=""><b>${T.length}</b> Teachers</button><button data-a="stack" data-v="assignTch"><b class="r">${un}</b> Need a teacher</button></div></div>
     <div class="sp-lbl"><span>Teachers</span><button data-a="stack" data-v="assignTch">Assign</button></div>
@@ -11756,6 +11756,86 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
 
 /* Students: keep the chosen teacher pill in view */
 (function () { const prev = ACT.spT; ACT.spT = function () { const r = prev.apply(this, arguments); setTimeout(() => { const el = document.querySelector('.sp-p.on'), box = el && el.parentElement; if (el && box) box.scrollLeft = Math.max(0, el.offsetLeft - box.offsetLeft - 16); }, 60); setTimeout(() => { const el = document.querySelector('.sp-p.on'), box = el && el.parentElement; if (el && box && !box.scrollLeft) box.scrollLeft = Math.max(0, el.offsetLeft - box.offsetLeft - 16); }, 300); return r; }; })();
+
+/* ==================== Academic years (stage 1): yearly student records, year button, past years read only ==================== */
+(function () {
+  const YF = ['cls', 'tch', 'level', 'acad', 'need', 'program', 'goals', 'note'];
+  const yCur = () => DB.yearCur || (DB.yearCur = '2026');
+  const sy = () => (DB.sy = DB.sy || {});
+  window.yView = () => S.year || yCur();
+  window.yPast = () => yView() !== yCur();
+  // keep this year's record for every student (made from the live student data)
+  const rec = s => { const o = { name: s.name }; YF.forEach(k => o[k] = k === 'goals' ? (s.goals || []).slice() : (s[k] || '')); return o; };
+  function syncYear(list) {
+    const y = yCur(), m = sy()[y] = sy()[y] || {};
+    const rows = (list || DB.students).map(s => { m[s.id] = rec(s); return { id: y + '|' + s.id, year: y, student_id: s.id, data: m[s.id] }; });
+    if (rows.length && typeof sbActive === 'function' && sbActive()) sbUpsert('gems_student_years', rows, 'id').catch(() => { });
+  }
+  const up1 = sbUpsert;
+  sbUpsert = function (table, rows, key) {
+    const r = up1.apply(this, arguments);
+    if (table === 'gems_students' && !yPast()) { try { syncYear((rows || []).map(x => DB.students.find(s => s.id === x.id)).filter(Boolean)); } catch (e) { } }
+    return r;
+  };
+  const pull1 = sbPullAll;
+  sbPullAll = async function () {
+    await pull1.apply(this, arguments);
+    if (!(typeof sbActive === 'function' && sbActive())) return;
+    const rows = await sbReq('/rest/v1/gems_student_years?select=id,year,student_id,data,locked').catch(() => null);
+    if (Array.isArray(rows)) { const m = {}; rows.forEach(r => { (m[r.year] = m[r.year] || {})[r.student_id] = r.data || {}; }); DB.sy = m; DB.syLocked = {}; rows.forEach(r => { if (r.locked) DB.syLocked[r.year] = true; }); save(); }
+  };
+  if (!sy()[yCur()] && DB.students.length) { const m = sy()[yCur()] = {}; DB.students.forEach(s => m[s.id] = rec(s)); }
+
+  // past year: show that year's class, teacher, levels and goals (read only)
+  const render0 = render;
+  render = function () {
+    if (!yPast() || !sy()[yView()]) return render0.apply(this, arguments);
+    const live = DB.students, liveAtt = DB.att, m = sy()[yView()], y = yView();
+    DB.students = live.filter(s => m[s.id]).map(s => Object.assign({}, s, m[s.id], { name: s.name }));
+    const att = {}; for (const k in liveAtt) if (k.startsWith(y + '-')) att[k] = liveAtt[k]; DB.att = att;
+    try { return render0.apply(this, arguments); }
+    finally { DB.students = live; DB.att = liveAtt; const mn = document.getElementById('main'); if (mn && !mn.querySelector('.yr-ban')) mn.insertAdjacentHTML('afterbegin', `<div class="yr-ban">Viewing ${esc(yView())} · read only <button data-a="yrPick" data-v="${esc(yCur())}">Back to ${esc(yCur())}</button></div>`); }
+  };
+  document.addEventListener('click', e => {
+    if (!yPast()) return;
+    const t = e.target.closest('[data-a]'); if (!t) return;
+    const a = t.dataset.a;
+    if (/^yr/.test(a) || /pdf|Pdf|export|Export/.test(a)) return;
+    if (/(save|Save|del|Del|add|Add|rm|Rm|set|Set|tog|Tog|mark|Mark|rest|Rest|new|New|create|edit|Edit|assign|Assign|move|clear|Clear|tick|Tick|rate|Rate|upd|Upd|Remind|remind)/.test(a)) { e.stopImmediatePropagation(); e.preventDefault(); toast(yView() + ' is read only. Switch to ' + yCur() + ' to make changes.'); }
+  }, true);
+
+  // year button + chooser
+  const css = `.gt-yr{height:34px;border-radius:999px;border:0;background:#0B1B4D;color:#fff;font:700 12.5px/1 inherit;font-family:inherit;padding:0 12px;margin-right:8px;display:flex;align-items:center;gap:5px}
+.gt-yr.past{background:#B45309}.yr-ban{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:14px;padding:9px 12px;font-size:12.5px;font-weight:600;margin-bottom:12px}.yr-ban button{border:0;background:#92400E;color:#fff;border-radius:999px;padding:6px 10px;font:700 11.5px inherit;font-family:inherit}
+.yr-dim{position:fixed;inset:0;background:rgba(15,23,42,.4);z-index:80}.yr-sh{position:fixed;left:0;right:0;bottom:0;z-index:81;background:#fff;border-radius:24px 24px 0 0;padding:14px 16px calc(22px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;box-shadow:0 -10px 40px rgba(15,23,42,.25)}
+.yr-sh .gr{width:40px;height:5px;border-radius:3px;background:#E2E8F0;margin:0 auto 12px}.yr-sh h3{font-size:16px}.yr-sh p{font-size:12.5px;color:#64748B;margin:2px 0 10px}
+.yr-o{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;border-radius:14px;margin-bottom:6px;background:#fff;border:1px solid #E2E8F0;font-family:inherit;color:#0F172A}
+.yr-o.on{background:#EEF2FA;border:2px solid #1E3A8A}.yr-o.dis{background:#F8FAFC;border:1px dashed #CBD5E1;opacity:.85}
+.yr-o i{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;background:#E8EDF7;color:#1E3A8A;flex:none}.yr-o.on i{background:#1E3A8A;color:#fff}
+.yr-o b{font-size:14px;display:block}.yr-o small{font-size:11.5px;color:#64748B}.yr-o em{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 8px;background:#E8EDF7;color:#1E3A8A}.yr-o.on em{background:#1E3A8A;color:#fff}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const top0 = renderTop;
+  renderTop = function () {
+    top0.apply(this, arguments);
+    const me = document.querySelector('#top .gt-me'); if (!me || document.querySelector('#top .gt-yr')) return;
+    me.insertAdjacentHTML('beforebegin', `<button class="gt-yr ${yPast() ? 'past' : ''}" data-a="yrOpen" aria-label="Academic year">${esc(yView())} <svg width="10" height="10" viewBox="0 0 24 24" style="stroke:currentColor;fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round"><path d="M6 9l6 6 6-6"/></svg></button>`);
+    const row = me.parentElement; if (row && !row.querySelector('.gt-rt')) { const w = document.createElement('div'); w.className = 'gt-rt'; w.style.cssText = 'display:flex;align-items:center;margin-left:auto'; row.insertBefore(w, row.querySelector('.gt-yr')); w.appendChild(row.querySelector('.gt-yr')); w.appendChild(me); }
+  };
+  const close = () => document.querySelectorAll('.yr-dim,.yr-sh').forEach(x => x.remove());
+  ACT.yrClose = close;
+  ACT.yrOpen = () => {
+    close();
+    const ys = Object.keys(sy()).concat(yCur()).filter((v, i, a) => a.indexOf(v) === i).sort().reverse();
+    const next = String(Number(yCur()) + 1);
+    const cnt = y => Object.keys(sy()[y] || {}).length || (y === yCur() ? DB.students.length : 0);
+    const html = `<div class="yr-dim" data-a="yrClose"></div><div class="yr-sh"><div class="gr"></div><h3>Academic year</h3><p>Every page shows the year you choose. Past years are read only.</p>
+      <button class="yr-o dis" data-a="yrNext"><i>${next.slice(2)}</i><span><b>${next}</b><small>Not started yet</small></span><em>Next</em></button>
+      ${ys.map(y => `<button class="yr-o ${yView() === y ? 'on' : ''}" data-a="yrPick" data-v="${y}"><i>${y.slice(2)}</i><span><b>${y}</b><small>${y === yCur() ? 'Current' : 'Read only'} · ${cnt(y)} student${cnt(y) === 1 ? '' : 's'}</small></span><em>${y === yCur() ? 'Current' : '🔒 Read only'}</em></button>`).join('')}</div>`;
+    document.body.insertAdjacentHTML('beforeend', html);
+  };
+  ACT.yrPick = d => { close(); S.year = d.v === yCur() ? '' : d.v; render(); window.scrollTo(0, 0); };
+  ACT.yrNext = () => toast('Starting ' + (Number(yCur()) + 1) + ' (moving students up a class) comes in the next update. All ' + yCur() + ' data stays saved.');
+})();
 
 function boot() {
   DB.theme = 'blue';
