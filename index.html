@@ -11380,6 +11380,255 @@ dpPdf = async function (list, name) {
   };
 })();
 
+/* ==================== Daily lesson plan PDF: previous layout (bordered tables, navy bars, school header), drawn as fast text PDF ==================== */
+function dpVecPlan2(d, p) {
+  const M = 36, W = d.W - 2 * M, BD = '#D7DEEC', NV = '#1B3A7A', INK = '#14203B', MU = '#5C6B88';
+  const page = () => { d.ops = []; d.pages.push(d.ops); };
+  page();
+  let y = 30;
+  const logo = MEETING_PHOTO;
+  if (logo) { if (d.images.indexOf(logo) < 0) d.images.push(logo); const r = logo.w / logo.h, w = r >= 1 ? 40 : 40 * r, h = r >= 1 ? 40 / r : 40; d.photoAt(logo, M + (40 - w) / 2, y + (40 - h) / 2, w, h); } else d.logo(M, y, 40);
+  d.text(DB.school || 'Milandhoo School', M + 50, y + 6, { size: 14, bold: true, color: INK });
+  d.text('GEMS Department · Sh. Milandhoo, Maldives', M + 50, y + 24, { size: 8.5, color: MU });
+  d.text('DAILY LESSON PLAN', M + W, y + 6, { size: 10.5, bold: true, color: NV, align: 'right' });
+  d.text(dOf(p.ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), M + W, y + 22, { size: 8.5, color: MU, align: 'right' });
+  y += 48; d.rect(M, y, W, 2, NV); y += 10;
+  const t = tchOf(p.tid);
+  const cells = [['Teacher', t ? t.name : ''], ['Subject', p.subj === 'Mathematics' ? 'Maths' : p.subj], ['Time', p.time + ' (45 mins)'], ['Term / Week', p.term + ' · Week ' + p.week], ['Group', p.rows.length + ' student' + (p.rows.length === 1 ? '' : 's') + (p.home ? ' · Home school' : '')]];
+  const cw = W / 5;
+  cells.forEach((c, i) => { const x = M + i * cw; d.rect(x, y, cw, 32, null, BD, 0.7); d.text(c[0], x + 5, y + 5, { size: 8, bold: true, color: INK }); d.text(pdfFit(c[1], cw - 10, false, 8.5), x + 5, y + 17, { size: 8.5, color: INK }); });
+  y += 40;
+  const bar = l => { if (y > d.H - 90) { page(); y = 36; } d.rect(M, y, W, 15, NV); d.text(l, M + 6, y + 3.5, { size: 7.5, bold: true, color: '#FFFFFF', sp: 0.5 }); y += 15; };
+  bar('STUDENTS · LEVEL · GOAL · TASK');
+  const col = [W * 0.24, W * 0.08, W * 0.36, W * 0.32], cx = [M, M + col[0], M + col[0] + col[1], M + col[0] + col[1] + col[2]];
+  const fs = 8, lh = 10.5, pad = 4;
+  d.rect(M, y, W, 16, '#EEF2F9'); ['Student', 'Level', 'ICP goal (indicator)', 'Task for this student'].forEach((h, i) => { d.rect(cx[i], y, col[i], 16, null, BD, 0.7); d.text(h, i === 1 ? cx[i] + col[i] / 2 : cx[i] + pad, y + 4.5, { size: 8, bold: true, color: INK, align: i === 1 ? 'center' : undefined }); });
+  y += 16;
+  p.rows.forEach(r => {
+    const nm = pdfWrap(r.s.name, col[0] - 2 * pad, true, fs), cl = clsName(r.s.cls) || '';
+    const isDv = /[ހ-޿]/.test(r.goal), g = r.goal.length > 170 ? r.goal.slice(0, 167) + '…' : r.goal;
+    const img = isDv ? dpThaanaImg(g, col[2] - 2 * pad) : null;
+    const gl = isDv ? [] : pdfWrap(g, col[2] - 2 * pad, false, fs), tl = pdfWrap(r.task, col[3] - 2 * pad, false, fs);
+    const h = Math.max((nm.length + (cl ? 1 : 0)) * lh, img ? img.ptH : gl.length * lh, tl.length * lh, lh) + 2 * pad;
+    if (y + h > d.H - 50) { page(); y = 36; }
+    col.forEach((w, i) => d.rect(cx[i], y, w, h, null, BD, 0.7));
+    nm.forEach((ln, i) => d.text(ln, cx[0] + pad, y + pad + i * lh, { size: fs, bold: true, color: INK }));
+    if (cl) d.text(cl, cx[0] + pad, y + pad + nm.length * lh, { size: fs, color: MU });
+    d.text('L' + r.lv, cx[1] + col[1] / 2, y + pad, { size: fs, color: INK, align: 'center' });
+    if (img) d.photoAt(img, cx[2] + pad, y + pad, img.ptW, img.ptH); else gl.forEach((ln, i) => d.text(ln, cx[2] + pad, y + pad + i * lh, { size: fs, color: INK }));
+    tl.forEach((ln, i) => d.text(ln, cx[3] + pad, y + pad + i * lh, { size: fs, color: INK }));
+    y += h;
+  });
+  y += 8;
+  bar('LESSON');
+  const lw = W * 0.22, rw = W - lw, fs2 = 8.5, lh2 = 11.5;
+  const row2 = (label, sub, parts) => {
+    // parts: [{b, t}] -> bold prefix + normal text, each part starts a new paragraph
+    const lines = []; parts.forEach(pt => { const words = ((pt.b ? pt.b + ' ' : '') + pt.t); pdfWrap(words, rw - 2 * pad, false, fs2).forEach((ln, i) => lines.push({ ln, bold: i === 0 && pt.b ? pt.b : '' })); });
+    const h = Math.max(lines.length * lh2, 2 * lh2) + 2 * pad + (parts.length - 1) * 3;
+    if (y + h > d.H - 50) { page(); y = 36; }
+    d.rect(M, y, lw, h, null, BD, 0.7); d.rect(M + lw, y, rw, h, null, BD, 0.7);
+    d.text(label, M + pad, y + pad, { size: fs2, bold: true, color: INK }); if (sub) d.text(sub, M + pad, y + pad + lh2, { size: fs2, color: INK });
+    let yy = y + pad, pi = -1;
+    lines.forEach(o => {
+      if (o.bold) { pi++; if (pi) yy += 3; const bw = d.text(o.bold, M + lw + pad, yy, { size: fs2, bold: true, color: INK }); const rest = o.ln.slice(o.bold.length).trimStart(); d.text(rest, M + lw + pad + bw + 3, yy, { size: fs2, color: INK }); }
+      else d.text(o.ln, M + lw + pad, yy, { size: fs2, color: INK });
+      yy += lh2;
+    });
+    y += h;
+  };
+  row2('Introduction', '5 mins', [{ t: p.intro }]);
+  row2('Main activities', '30 mins', p.groups.map(g => ({ b: 'Level ' + g.lv + ' (' + g.names.join(', ') + '):', t: g.focus + '. ' + g.task })));
+  row2('Conclusion', '10 mins', [{ t: p.concl }]);
+  y += 8;
+  const half = W / 2, al = pdfWrap('Observation, oral questioning, work sample. Mark FA / MA / A for each student.', half - 2 * pad, false, fs2), rl = pdfWrap(p.res, half - 2 * pad, false, fs2);
+  const h3 = (Math.max(al.length, rl.length) + 1) * lh2 + 2 * pad;
+  if (y + h3 > d.H - 80) { page(); y = 36; }
+  d.rect(M, y, half, h3, null, BD, 0.7); d.rect(M + half, y, half, h3, null, BD, 0.7);
+  d.text('Assessment', M + pad, y + pad, { size: fs2, bold: true, color: INK }); al.forEach((ln, i) => d.text(ln, M + pad, y + pad + (i + 1) * lh2, { size: fs2, color: INK }));
+  d.text('Resources', M + half + pad, y + pad, { size: fs2, bold: true, color: INK }); rl.forEach((ln, i) => d.text(ln, M + half + pad, y + pad + (i + 1) * lh2, { size: fs2, color: INK }));
+  y += h3 + 30;
+  d.line(M, y, M + W / 2 - 15, y, '#9AA6BF', 0.8); d.line(M + W / 2 + 15, y, M + W, y, '#9AA6BF', 0.8);
+  d.text('Teacher', M, y + 4, { size: 8, color: MU }); d.text('Leading teacher', M + W / 2 + 15, y + 4, { size: 8, color: MU });
+  d.text('GEMS plan book · prepared ' + fmtD(DP_PREP) + ' from each student’s ICP goals and subject level.', M, y + 22, { size: 7, color: '#8A95AD' });
+}
+dpPdf = async function (list, name) {
+  if (!list.length) return toast('No lesson plans for this choice.');
+  toast('Creating PDF… ' + list.length + ' plan' + (list.length === 1 ? '' : 's'));
+  await new Promise(r => setTimeout(r, 60));
+  try {
+    try { await meetingLogo(); } catch (e) { }
+    const d = new PdfDoc({ title: 'Daily lesson plans' });
+    d.pages = [];
+    for (let i = 0; i < list.length; i++) { dpVecPlan2(d, list[i]); if (i % 150 === 149) await new Promise(r => setTimeout(r, 0)); }
+    d.build = PdfDoc.prototype.build.__base || d.build;
+    exportBlob(name, d.build(), 'pdf');
+  } catch (e) { console.warn(e); toast('Could not create the PDF on this device.'); }
+};
+
+/* ==================== Daily lesson plans: more detail (objective, success criteria, key words, modelling, guided practice, SEN support, home link, reflection) ==================== */
+const DP_X = {
+  English: {
+    1: { obj: 'recognise and name letters and match them to their sounds', ok: 'Names 3 letters and matches each to a picture with the same first sound', voc: 'letter, sound, a, b, c, picture' },
+    2: { obj: 'blend letter sounds to read simple CVC words', ok: 'Blends and reads 4 of 5 CVC words with little help', voc: 'sound, blend, word, cat, sun, pen' },
+    3: { obj: 'read short words and put words in order to make a simple sentence', ok: 'Reads 5 key words and builds one correct sentence', voc: 'word, sentence, capital letter, full stop' },
+    4: { obj: 'read a short text and answer simple questions about it', ok: 'Reads the text aloud and answers 2 of 3 questions correctly', voc: 'who, what, where, story, character' },
+    5: { obj: 'read a short paragraph and write clear sentences about it', ok: 'Answers questions in full sentences and writes 3 correct sentences', voc: 'paragraph, sentence, first, next, last' }
+  },
+  Mathematics: {
+    1: { obj: 'count objects to 10 and match a set to its numeral', ok: 'Counts 5 objects correctly and picks the right numeral card', voc: 'count, number, how many, one to ten' },
+    2: { obj: 'order numbers to 20 and compare groups as more or fewer', ok: 'Orders numbers 1–20 and says which group has more', voc: 'more, fewer, before, after, next' },
+    3: { obj: 'add and take away within 10 using objects', ok: 'Solves 3 of 4 sums within 10 with counters', voc: 'add, take away, plus, minus, equals' },
+    4: { obj: 'solve addition and subtraction within 20 and simple money problems', ok: 'Solves sums within 20 and pays the right amount in role-play', voc: 'total, change, rufiyaa, laari, difference' },
+    5: { obj: 'use place value and solve two-step problems', ok: 'Builds 2-digit numbers and shows the steps of a word problem', voc: 'tens, ones, place value, problem, answer' }
+  },
+  Dhivehi: {
+    1: { obj: 'recognise and name Thaana letters', ok: 'Names 3 Thaana letters and finds them from a set of cards', voc: 'Thaana letter (akuru), picture, name' },
+    2: { obj: 'join letters with fili and say the sounds', ok: 'Says the sound of 4 letter and fili joins', voc: 'akuru, fili, sound' },
+    3: { obj: 'read and write short Dhivehi words with correct fili', ok: 'Reads 5 short words and copies 3 with every fili in place', voc: 'word, akuru, fili, copy' },
+    4: { obj: 'read short Dhivehi sentences and answer questions', ok: 'Reads a sentence and answers 2 oral questions', voc: 'sentence, question, answer' },
+    5: { obj: 'read a short Dhivehi passage and write sentences', ok: 'Tells the main idea and writes 2 sentences with correct fili', voc: 'passage, main idea, sentence' }
+  }
+};
+const DP_MODEL = {
+  English: ['Teacher shows the letter or word card, says it clearly and points to the picture; students repeat.', 'Teacher reads the word or sentence slowly, pointing to each part; students echo-read.', 'Teacher models the task once on the whiteboard, thinking aloud about each step.'],
+  Mathematics: ['Teacher counts objects aloud, touching each one, and shows the matching numeral.', 'Teacher shows the sum with counters, then writes the number sentence on the board.', 'Teacher models the problem on a number line, explaining each jump.'],
+  Dhivehi: ['Teacher shows the Thaana letter card, says the letter and sound; students repeat.', 'Teacher reads the word or sentence slowly, pointing right to left; students echo-read.', 'Teacher writes the letters or words on the board, showing each fili, then students copy in the air.']
+};
+const DP_GUIDED = ['Students try 2 examples with the teacher; teacher prompts and praises each correct step.', 'Teacher and students complete the first items together, then students try one with a partner.', 'Each student has a turn with the teacher, using cards and objects; errors are corrected gently.'];
+const DP_SEN = ['Visual supports: picture cards and a visual timetable for the lesson steps', 'Short instructions, one step at a time, with demonstration', 'Extra time and repetition; praise and tokens for effort', 'Hand-over-hand or prompt support where needed, faded over the week', 'Movement break or calm corner if the student needs it', 'Seat near the teacher, with materials ready on the desk'];
+const DP_HOME = { English: 'Parents practise the letter sounds or words of the week at home with picture cards.', Mathematics: 'Parents count everyday objects with the child (spoons, cups, steps).', Dhivehi: 'Parents read the Thaana letters or words of the week with the child for 5 minutes.' };
+(function () {
+  const base = dpPlan;
+  dpPlan = function (ds, tid, k) {
+    const p = base(ds, tid, k); if (!p) return p;
+    const seed = dpDays().indexOf(ds);
+    p.objs = p.groups.map(g => ({ lv: g.lv, names: g.names, obj: DP_X[p.subj][g.lv].obj, ok: DP_X[p.subj][g.lv].ok }));
+    p.voc = [...new Set(p.groups.map(g => DP_X[p.subj][g.lv].voc).join(', ').split(', '))].join(', ');
+    p.model = DP_MODEL[p.subj][(seed + k) % 3];
+    p.guided = DP_GUIDED[(seed + 2 * k) % 3];
+    p.sen = [0, 1, 2].map(i => DP_SEN[(seed + k + i * 2) % DP_SEN.length]);
+    p.homeLink = DP_HOME[p.subj];
+    return p;
+  };
+  // phone view
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const c = cur() || '';
+    if (!c.startsWith('dpPlan:')) return prevRoute();
+    const v = c.slice(7), [ds, tid, k] = v.split('|'), p = dpPlan(ds, tid, +k);
+    if (!p) return '<div class="empty">Plan not found.</div>';
+    const t = tchOf(p.tid), sj = p.subj === 'Mathematics' ? 'Maths' : p.subj, dvx = x => /[ހ-޿]/.test(x);
+    const box = (l, body) => `<div class="dp-card"><div class="dp-t">${l}</div><div style="padding:11px 14px;font-size:13px;line-height:1.5;color:#334155">${body}</div></div>`;
+    const ul = a => a.map(x => `<div style="display:flex;gap:8px;margin-bottom:4px"><span style="color:#1E3A8A">•</span><span>${x}</span></div>`).join('');
+    return `<div class="sd-hero" style="margin-bottom:12px"><div style="font-size:11px;opacity:.7;font-weight:700;letter-spacing:.5px">DAILY LESSON PLAN</div><b style="font-size:18px;display:block;margin-top:4px">${esc(sj)} · ${esc(p.time)}</b><div style="font-size:12.5px;opacity:.8;margin-top:2px">${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(p.term)} Week ${p.week}</div><div class="sd-tags"><span>${esc(t ? t.name : '')}</span><span>${p.rows.length} student${p.rows.length === 1 ? '' : 's'}</span><span>45 mins</span>${p.home ? '<span>Home school</span>' : ''}</div></div>
+      <div class="dp-btns" style="grid-template-columns:1fr"><button class="p" data-a="dpOnePdf" data-v="${esc(v)}">Download PDF</button></div>
+      ${box('Learning objectives', ul(p.objs.map(o => `<b>Level ${o.lv}:</b> Students will be able to ${esc(o.obj)}.`)))}
+      ${box('Success criteria', ul(p.objs.map(o => `<b>Level ${o.lv}:</b> ${esc(o.ok)}.`)))}
+      ${box('Key words', esc(p.voc))}
+      <div class="sd-sec">Students · level · goal</div><div class="dp-card">${p.rows.map(r => `<div style="padding:11px 14px;border-top:1px solid #F1F3F7"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13.5px">${esc(r.s.name)}</b><span class="dp-lv">L${r.lv}</span></div><div style="font-size:12.5px;color:#334155;margin-top:4px;${dvx(r.goal) ? 'direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif;font-size:15px' : ''}">${esc(r.goal)}</div><div style="font-size:12px;color:#64748B;margin-top:4px"><b style="color:#1E3A8A;font-size:12px;display:inline">Task:</b> ${esc(r.task)}</div></div>`).join('')}</div>
+      <div class="sd-sec">Lesson · 45 mins</div>
+      ${box('Introduction · 5 mins', esc(p.intro))}
+      ${box('Teacher modelling · 8 mins', esc(p.model))}
+      ${box('Guided practice · 10 mins', esc(p.guided))}
+      ${box('Independent work by level · 15 mins', p.groups.map(g => `<div style="margin-bottom:6px"><b>Level ${g.lv} (${esc(g.names.join(', '))}):</b> ${esc(g.focus)}. ${esc(g.task)}</div>`).join(''))}
+      ${box('Conclusion · 7 mins', esc(p.concl))}
+      ${box('SEN support', ul(p.sen.map(esc)))}
+      ${box('Assessment', 'Observation, oral questioning, work sample. Mark FA / MA / A for each student.')}
+      ${box('Resources', esc(p.res))}
+      ${box('Home link', esc(p.homeLink))}
+      ${box('Teacher reflection', '<span style="color:#94A3B8">What went well, what to change next time (write on the printed plan).</span>')}
+      <div class="dp-note">Prepared ${esc(fmtD(DP_PREP))} from each student’s ICP goals and subject level.</div>`;
+  };
+  // PDF: same layout as before, with the extra sections
+  dpVecPlan2 = function (d, p) {
+    const M = 36, W = d.W - 2 * M, BD = '#D7DEEC', NV = '#1B3A7A', INK = '#14203B', MU = '#5C6B88', pad = 4;
+    const page = () => { d.ops = []; d.pages.push(d.ops); };
+    page();
+    let y = 26;
+    const logo = MEETING_PHOTO;
+    if (logo) { if (d.images.indexOf(logo) < 0) d.images.push(logo); const r = logo.w / logo.h, w = r >= 1 ? 36 : 36 * r, h = r >= 1 ? 36 / r : 36; d.photoAt(logo, M + (36 - w) / 2, y + (36 - h) / 2, w, h); } else d.logo(M, y, 36);
+    d.text(DB.school || 'Milandhoo School', M + 46, y + 5, { size: 13.5, bold: true, color: INK });
+    d.text('GEMS Department · Sh. Milandhoo, Maldives', M + 46, y + 22, { size: 8.5, color: MU });
+    d.text('DAILY LESSON PLAN', M + W, y + 5, { size: 10.5, bold: true, color: NV, align: 'right' });
+    d.text(dOf(p.ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), M + W, y + 21, { size: 8.5, color: MU, align: 'right' });
+    y += 42; d.rect(M, y, W, 2, NV); y += 8;
+    const t = tchOf(p.tid);
+    const cells = [['Teacher', t ? t.name : ''], ['Subject', p.subj === 'Mathematics' ? 'Maths' : p.subj], ['Time', p.time + ' (45 mins)'], ['Term / Week', p.term + ' · Week ' + p.week], ['Group', p.rows.length + ' student' + (p.rows.length === 1 ? '' : 's') + (p.home ? ' · Home school' : '')]];
+    const cw = W / 5;
+    cells.forEach((c, i) => { const x = M + i * cw; d.rect(x, y, cw, 30, null, BD, 0.7); d.text(c[0], x + 5, y + 4, { size: 8, bold: true, color: INK }); d.text(pdfFit(c[1], cw - 10, false, 8.5), x + 5, y + 16, { size: 8.5, color: INK }); });
+    y += 36;
+    const need = h => { if (y + h > d.H - 46) { page(); y = 34; } };
+    const bar = l => { need(40); d.rect(M, y, W, 15, NV); d.text(l, M + 6, y + 3.5, { size: 7.5, bold: true, color: '#FFFFFF', sp: 0.5 }); y += 15; };
+    const fs = 8, lh = 10.2;
+    // two-column rows: label | text (parts with optional bold prefix)
+    const lw = W * 0.22, rw = W - lw;
+    const row2 = (label, sub, parts) => {
+      const lines = []; parts.forEach(pt => { if (pt.b) { const bl = pdfWrap(pt.b + ' ' + pt.t, rw - 2 * pad, true, fs); if (pdfW(pt.b, true, fs) + pdfW(pt.t, false, fs) + 4 <= rw - 2 * pad) { lines.push({ ln: pt.b + ' ' + pt.t, bold: pt.b, first: true }); return; } lines.push({ ln: pt.b, bold: pt.b, first: true }); pdfWrap(pt.t, rw - 2 * pad, false, fs).forEach(ln => lines.push({ ln, bold: '', first: false })); } else pdfWrap(pt.t, rw - 2 * pad, false, fs).forEach((ln, i) => lines.push({ ln, bold: '', first: i === 0 })); });
+      const h = Math.max(lines.length * lh + (parts.length - 1) * 2, sub ? 2 * lh : lh) + 2 * pad;
+      need(h);
+      d.rect(M, y, lw, h, null, BD, 0.7); d.rect(M + lw, y, rw, h, null, BD, 0.7);
+      d.text(label, M + pad, y + pad, { size: fs, bold: true, color: INK }); if (sub) d.text(sub, M + pad, y + pad + lh, { size: fs, color: MU });
+      let yy = y + pad, n = 0;
+      lines.forEach(o => {
+        if (o.first && n++) yy += 2;
+        if (o.bold) { const bw = d.text(o.bold, M + lw + pad, yy, { size: fs, bold: true, color: INK }); d.text(o.ln.slice(o.bold.length).trimStart(), M + lw + pad + bw + 3, yy, { size: fs, color: INK }); }
+        else d.text(o.ln, M + lw + pad, yy, { size: fs, color: INK });
+        yy += lh;
+      });
+      y += h;
+    };
+    bar('LEARNING OBJECTIVES · SUCCESS CRITERIA');
+    row2('Objectives', 'Students will be able to', p.objs.map(o => ({ b: 'Level ' + o.lv + ':', t: o.obj + '.' })));
+    row2('Success criteria', '', p.objs.map(o => ({ b: 'Level ' + o.lv + ':', t: o.ok + '.' })));
+    row2('Key words', '', [{ t: p.voc }]);
+    y += 6;
+    bar('STUDENTS · LEVEL · GOAL · TASK');
+    const col = [W * 0.24, W * 0.08, W * 0.36, W * 0.32], cx = [M, M + col[0], M + col[0] + col[1], M + col[0] + col[1] + col[2]];
+    need(16);
+    d.rect(M, y, W, 15, '#EEF2F9'); ['Student', 'Level', 'ICP goal (indicator)', 'Task for this student'].forEach((h, i) => { d.rect(cx[i], y, col[i], 15, null, BD, 0.7); d.text(h, i === 1 ? cx[i] + col[i] / 2 : cx[i] + pad, y + 4, { size: 8, bold: true, color: INK, align: i === 1 ? 'center' : undefined }); });
+    y += 15;
+    p.rows.forEach(r => {
+      const nm = pdfWrap(r.s.name, col[0] - 2 * pad, true, fs), cl = clsName(r.s.cls) || '';
+      const isDv = /[ހ-޿]/.test(r.goal), g = r.goal.length > 170 ? r.goal.slice(0, 167) + '…' : r.goal;
+      const img = isDv ? dpThaanaImg(g, col[2] - 2 * pad) : null;
+      const gl = isDv ? [] : pdfWrap(g, col[2] - 2 * pad, false, fs), tl = pdfWrap(r.task, col[3] - 2 * pad, false, fs);
+      const h = Math.max((nm.length + (cl ? 1 : 0)) * lh, img ? img.ptH : gl.length * lh, tl.length * lh, lh) + 2 * pad;
+      need(h);
+      col.forEach((w, i) => d.rect(cx[i], y, w, h, null, BD, 0.7));
+      nm.forEach((ln, i) => d.text(ln, cx[0] + pad, y + pad + i * lh, { size: fs, bold: true, color: INK }));
+      if (cl) d.text(cl, cx[0] + pad, y + pad + nm.length * lh, { size: fs, color: MU });
+      d.text('L' + r.lv, cx[1] + col[1] / 2, y + pad, { size: fs, color: INK, align: 'center' });
+      if (img) d.photoAt(img, cx[2] + pad, y + pad, img.ptW, img.ptH); else gl.forEach((ln, i) => d.text(ln, cx[2] + pad, y + pad + i * lh, { size: fs, color: INK }));
+      tl.forEach((ln, i) => d.text(ln, cx[3] + pad, y + pad + i * lh, { size: fs, color: INK }));
+      y += h;
+    });
+    y += 6;
+    bar('LESSON · 45 MINS');
+    row2('Introduction', '5 mins', [{ t: p.intro }]);
+    row2('Teacher modelling', '8 mins', [{ t: p.model }]);
+    row2('Guided practice', '10 mins', [{ t: p.guided }]);
+    row2('Independent work', '15 mins · by level', p.groups.map(g => ({ b: 'Level ' + g.lv + ' (' + g.names.join(', ') + '):', t: g.focus + '. ' + g.task })));
+    row2('Conclusion', '7 mins', [{ t: p.concl }]);
+    y += 6;
+    bar('SUPPORT · ASSESSMENT · RESOURCES');
+    row2('SEN support', '', p.sen.map(x => ({ t: '• ' + x })));
+    { const c3 = W / 3, items = [['Assessment', 'Observation, oral questioning, work sample. Mark FA / MA / A against the success criteria.'], ['Resources', p.res], ['Home link', p.homeLink]];
+      const ls = items.map(it => pdfWrap(it[1], c3 - 2 * pad, false, fs)), h = (Math.max(...ls.map(l => l.length)) + 1) * lh + 2 * pad;
+      need(h);
+      items.forEach((it, i) => { const x = M + i * c3; d.rect(x, y, c3, h, null, BD, 0.7); d.text(it[0], x + pad, y + pad, { size: fs, bold: true, color: INK }); ls[i].forEach((ln, j) => d.text(ln, x + pad, y + pad + (j + 1) * lh, { size: fs, color: INK })); });
+      y += h; }
+    need(56);
+    d.rect(M, y, lw, 30, null, BD, 0.7); d.rect(M + lw, y, rw, 30, null, BD, 0.7);
+    d.text('Teacher reflection', M + pad, y + pad, { size: fs, bold: true, color: INK }); d.line(M + lw + 6, y + 14, M + W - 6, y + 14, '#E2E8F0', 0.6); d.line(M + lw + 6, y + 25, M + W - 6, y + 25, '#E2E8F0', 0.6);
+    y += 30;
+    d.rect(M, y, W / 2, 24, null, BD, 0.7); d.rect(M + W / 2, y, W / 2, 24, null, BD, 0.7);
+    d.text('Teacher sign:', M + pad, y + 8, { size: fs, bold: true, color: INK }); d.text('Leading teacher sign:', M + W / 2 + pad, y + 8, { size: fs, bold: true, color: INK });
+    y += 28;
+    if (y < d.H - 50) d.text('GEMS plan book · prepared ' + fmtD(DP_PREP) + ' from each student’s ICP goals and subject level.', M, y, { size: 7, color: '#8A95AD' });
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
