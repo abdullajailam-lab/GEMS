@@ -12558,15 +12558,48 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
 .kd-b{display:flex;gap:6px;margin-top:8px}.kd-b a{height:32px;padding:0 12px;border-radius:10px;font-size:12px;font-weight:700;display:inline-grid;place-items:center;text-decoration:none;border:1px solid #E2E8F0;color:#1E3A8A;background:#fff}.kd-b a.p{background:#1E3A8A;color:#fff;border-color:#1E3A8A}
 .kd-m{font-size:12.5px;color:#64748B;text-align:center;padding:18px}`;
   document.head.appendChild(st);
+  const IP = 'https://ied.gov.mv/storage/uploads/', IF = 'https://ied.gov.mv/en/documents/file/', ID = 'https://ied.gov.mv/en/documents';
+  // IED Key documents (ied.gov.mv/en/documents). Direct PDF where the link is known; otherwise the document's IED page.
   const SEED = [
-    { title: 'Inclusive Education Policy (2021)', url: 'https://ied.gov.mv/storage/uploads/7jqJbjq5/iziq8fk9.pdf', date: '2021' },
-    { title: 'Inclusive Education Policy (2013)', url: 'https://ied.gov.mv/storage/uploads/NAq7RdYe/6gwxnnnq.pdf', date: '2013' },
-    { title: 'Education Act (2020)', url: 'https://ied.gov.mv/storage/uploads/4EonBloM/njvvhqho.pdf', date: '2020' },
-    { title: 'National Curriculum Framework (2014)', url: 'https://ied.gov.mv/storage/uploads/79qgR3YD/rhf38rlj.pdf', date: '2014' },
-    { title: 'Department of Inclusive Education Annual Report (2022)', url: 'https://ied.gov.mv/storage/uploads/xRwXOkoW/wvabsjqt.pdf', date: '2022' }
+    { cat: 'Policy and law', title: 'Inclusive Education Policy 2021 (Translation in English)', url: IP + '9qgbROYD/0gt9wuqy.pdf', date: '2021' },
+    { cat: 'Policy and law', title: 'Education Act 2020 (Functional Translation in English)', url: IP + '4EonBloM/njvvhqho.pdf', date: '2020' },
+    { cat: 'Policy and law', title: 'Inclusive Education Policy 2013', url: IP + 'brY41kqB/yxjpcf2i.pdf', date: '2013' },
+    { cat: 'Policy and law', title: 'Inclusive Education Policy 2013 Guidelines (in Dhivehi)', url: IF + 'inclusive-education-policy-2013-guidelines', date: '2013' },
+    { cat: 'Policy and law', title: 'Convention on the Rights of the Child', url: ID, date: '' },
+    { cat: 'Curriculum', title: 'National Curriculum Framework 2014', url: IF + '5-1', date: '2014' },
+    { cat: 'Curriculum', title: 'Pedagogy and Assessment Guide 2014', url: ID, date: '2014' },
+    { cat: 'Curriculum', title: 'Inclusive Education Guidelines and Adaptations to Support the Implementation of the National Curriculum', url: IP + 'aVw5zNY1/wmtn5rqh.pdf', date: '2021' },
+    { cat: 'Curriculum', title: 'Curriculum Adaptations for Learning Disabilities and Giftedness (working document)', url: IP + 'brY4K6wB/hjav1tkg.pdf', date: '2016' },
+    { cat: 'Standards', title: 'Inclusive Education Standards 2018 (in Dhivehi)', url: ID, date: '2018' },
+    { cat: 'Standards', title: 'Monitoring Framework for Inclusive Education', url: ID, date: '2019' },
+    { cat: 'ICP and forms', title: 'ICP Guide (Individualized Curriculum Plan)', url: IP + 'Z3qlmLoX/qjd5mv98.pdf', date: '2022' },
+    { cat: 'ICP and forms', title: 'ICP Guideline', url: IF + 'icp-guideline', date: '2023' },
+    { cat: 'ICP and forms', title: 'ICP Template Editable Version 2025', url: ID, date: '2025' },
+    { cat: 'ICP and forms', title: 'Form Details', url: ID, date: '' },
+    { cat: 'ICP and forms', title: 'Form A – Anecdotal Record', url: ID, date: '' },
+    { cat: 'ICP and forms', title: 'Form B – Student Observation Form', url: ID, date: '' },
+    { cat: 'ICP and forms', title: 'Form C – IE Committee Recommendation', url: ID, date: '' },
+    { cat: 'ICP and forms', title: 'Form D – Daily Record', url: ID, date: '' },
+    { cat: 'ICP and forms', title: 'Form E – Student Profile for Transition', url: ID, date: '' },
+    { cat: 'Screening', title: 'Early Identification Screening Tool (EIST)', url: IP + '4EonKlwM/mmzvfixx.pdf', date: '' },
+    { cat: 'Screening', title: 'Guideline – Early Identification Screening Tool (EIST)', url: IF + 'guideline-early-identification-screening-tool-eist', date: '2024' },
+    { cat: 'Training', title: 'Teacher Training Standards for Inclusive Education', url: IP + 'NQoQaZov/5vga6r2b.pdf', date: '2022' },
+    { cat: 'Training', title: 'Teacher Training Sample Module', url: IP + 'KyYjXmoP/jdo1jlgc.pdf', date: '2022' },
+    { cat: 'Training', title: 'Assistive Technology Resources', url: IP + 'edYGvbwl/inanpof3.pdf', date: '2025' },
+    { cat: 'Training', title: 'Inclusive Education in Action', url: ID, date: '' },
+    { cat: 'Service', title: 'Service Chart 2025', url: IF + 'service-chart-2025', date: '2025' },
+    { cat: 'Archive', title: 'Inclusive Education Handbook (in Dhivehi)', url: IF + 'inclusive-education-handbook', date: '2021' },
+    { cat: 'Archive', title: 'Education Sector Plan 2019 – 2023', url: IP + '6eY33WY3/rmdxlpv6.pdf', date: '2019' },
+    { cat: 'Archive', title: 'Service Charter 2021 (in Dhivehi)', url: IF + 'service-charter-2021', date: '2021' },
+    { cat: 'Archive', title: 'Education Response Plan 2020', url: ID, date: '2020' },
+    { cat: 'Archive', title: 'SEN Kudhin Fenvaru Vazan Kurun 2016', url: ID, date: '2016' },
+    { cat: 'Archive', title: 'Department of Inclusive Education Annual Report 2022', url: IP + 'xRwXOkoW/wvabsjqt.pdf', date: '2022' }
   ];
-  const K = () => { DB.ied = DB.ied || {}; if (!DB.ied.list) DB.ied.list = SEED.map(d => ({ id: uid(), ...d })); return DB.ied; };
-  if (DB.docs) DB.docs = DB.docs.filter(d => d.custom || !/ied\.gov\.mv\/storage/.test(d.url));
+  const K = () => {
+    DB.ied = DB.ied || {};
+    if (DB.ied.v !== 2) { const mine = (DB.ied.list || []).filter(d => d.added); DB.ied.list = mine.concat(SEED.map(d => ({ id: uid(), ...d }))); DB.ied.v = 2; }
+    return DB.ied;
+  };
   ACT.iedForm = () => { S.iedForm = !S.iedForm; render(); };
   ACT.iedAdd = () => {
     const t = ($('#ied_t') || {}).value.trim(), u = ($('#ied_u') || {}).value.trim(), d = ($('#ied_d') || {}).value.trim();
@@ -12578,14 +12611,104 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   const prevDocs = vDocs;
   vDocs = function () {
     const k = K(), dv = /[ހ-޿]/, isNew = d => d.added && (Date.now() - dOf(d.added).getTime()) < 14 * 864e5;
-    const ied = `<div class="kd-h"><small>DEPARTMENT OF INCLUSIVE EDUCATION</small><b>IED key documents</b>
-      <p>${k.list.length} document${k.list.length === 1 ? '' : 's'}. When IED uploads a new document, add it here with its link.</p>
-      <div class="r"><button data-a="iedForm">${S.iedForm ? '✕ Close' : '＋ Add IED document'}</button><a href="https://ied.gov.mv/dv/documents/key-documents" target="_blank" rel="noopener">IED website ↗</a></div></div>
+    const ied = `<div class="kd-h"><small>DEPARTMENT OF INCLUSIVE EDUCATION</small><b>IED key documents · ${k.list.length}</b>
+      <p>PDF files kept in the school's cloud for every teacher, plus useful links. When IED uploads a new document, download it and upload it here.</p>
+      <div class="r"><button data-a="iedForm">${S.iedForm ? '✕ Close' : '＋ Add link'}</button><a href="https://ied.gov.mv/dv/documents/key-documents" target="_blank" rel="noopener">IED website ↗</a></div></div>
       ${S.iedForm ? `<div class="card"><label class="f">Title<input id="ied_t" placeholder="Document name (English or Dhivehi)"></label><label class="f">Link<input id="ied_u" type="url" placeholder="https://ied.gov.mv/storage/..."></label><label class="f">Date or year<input id="ied_d" placeholder="For example, 2026"></label><div style="margin-top:12px"><button class="btn sm" data-a="iedAdd">Add document</button></div></div>` : ''}
-      <div class="card" style="padding:0">${k.list.map(d => `<div class="kd-i"><div class="kd-ic">${ext(d.url)}</div><div class="kd-t"><b dir="${dv.test(d.title) ? 'rtl' : 'auto'}">${esc(d.title)}</b><small>${esc(d.date || 'IED')}${isNew(d) ? '<span class="kd-new">NEW</span>' : ''}</small>
-        <div class="kd-b"><a class="p" href="${esc(d.url)}" target="_blank" rel="noopener">Open</a><a href="#" data-a="iedDel" data-v="${d.id}" style="color:#B91C1C">Remove</a></div></div></div>`).join('') || '<div class="kd-m">No IED documents yet.</div>'}</div>
+      ${(() => { const cats = [...new Set(k.list.map(d => d.cat || 'Added by you'))]; return cats.map(c => `<div class="sw-l" style="margin:14px 4px 6px">${esc(c)} · ${k.list.filter(d => (d.cat || 'Added by you') === c).length}</div><div class="card" style="padding:0;margin-top:0">${k.list.filter(d => (d.cat || 'Added by you') === c).map(d => `<div class="kd-i"><div class="kd-ic">${/\.pdf$/i.test(d.url) ? 'PDF' : 'IED'}</div><div class="kd-t"><b dir="${dv.test(d.title) ? 'rtl' : 'auto'}">${esc(d.title)}</b><small>${esc(d.date || 'IED')}${isNew(d) ? '<span class="kd-new">NEW</span>' : ''}</small>
+        <div class="kd-b"><a class="p" href="${esc(d.url)}" target="_blank" rel="noopener">Open</a><a href="#" data-a="iedDel" data-v="${d.id}" style="color:#B91C1C">Remove</a></div>${/\.pdf$/i.test(d.url) ? '' : '<small style="display:block;margin-top:6px;font-size:11px;color:#94A3B8">Opens the IED page; tap Download there.</small>'}</div></div>`).join('')}</div>`).join(''); })()}
       <div class="sec"><h3>Other documents</h3></div>`;
     return prevDocs().replace(/(<div class="sub">Official policies[^<]*<\/div>)/, '$1' + ied);
+  };
+})();
+
+/* ==================== Key documents: IED PDF files uploaded to the school's cloud (shared with every teacher) ==================== */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.kf-up{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px dashed #C7D2EC;border-radius:16px;padding:14px;margin:0 0 10px;cursor:pointer}
+.kf-up b{display:block;font-size:14px;color:#1E3A8A}.kf-up small{font-size:12px;color:#64748B}.kf-up i{width:40px;height:40px;border-radius:12px;background:#EEF2FA;display:grid;place-items:center;font-style:normal;font-size:18px;color:#1E3A8A;flex:none}
+.kf-bar{height:6px;border-radius:9px;background:#EEF2F7;overflow:hidden;margin-top:8px}.kf-bar span{display:block;height:100%;background:#1E3A8A;transition:width .3s}
+.kf-sz{font-size:11px;color:#94A3B8;margin-left:6px}`;
+  document.head.appendChild(st);
+  const BK = 'gems-docs';
+  const F = () => (DB.iedFiles = DB.iedFiles || []);
+  const on = () => typeof sbActive === 'function' && sbActive();
+  const hdr = () => { const s = sbSession(); return sbHeaders(sbKey(), s && s.access); };
+  const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  let loaded = 0, up = null;
+  async function pull(force) {
+    if (!on() || (!force && Date.now() - loaded < 60e3)) return;
+    loaded = Date.now();
+    try { const rows = await sbReq('/rest/v1/gems_docs?select=*&order=created_at.desc'); DB.iedFiles = rows || []; save(); if (cur() === 'docs') render(); } catch (e) { console.warn(e); }
+  }
+  async function signed(path) {
+    const r = await sbReq('/storage/v1/object/sign/' + BK + '/' + path.split('/').map(encodeURIComponent).join('/'), { method: 'POST', body: { expiresIn: 3600 } });
+    const u = (r && (r.signedURL || r.signedUrl)) || ''; return u.startsWith('http') ? u : sbBase() + '/storage/v1' + u;
+  }
+  ACT.kfPick = () => { if (!on()) return toast('Sign in to upload documents.'); document.getElementById('kf_in').click(); };
+  ACT.kfUpload = async () => {
+    const inp = document.getElementById('kf_in'), files = [...(inp.files || [])]; inp.value = '';
+    if (!files.length) return;
+    up = { n: files.length, done: 0, name: '' }; render();
+    let ok = 0;
+    for (const f of files) {
+      up.name = f.name; render();
+      try {
+        if (f.size > 50 * 1048576) throw new Error('File is bigger than 50 MB');
+        const id = uid(), clean = f.name.replace(/[^\w.\-]+/g, '_').slice(-80), path = 'ied/' + id + '-' + clean;
+        const h = hdr(); h['Content-Type'] = f.type || 'application/pdf'; h['x-upsert'] = 'true';
+        let r = await fetch(sbBase() + '/storage/v1/object/' + BK + '/' + path, { method: 'POST', headers: h, body: f });
+        if (r.status === 401) { await sbRefresh(); const h2 = hdr(); h2['Content-Type'] = h['Content-Type']; h2['x-upsert'] = 'true'; r = await fetch(sbBase() + '/storage/v1/object/' + BK + '/' + path, { method: 'POST', headers: h2, body: f }); }
+        if (!r.ok) throw new Error('Upload failed (' + r.status + ')');
+        const row = { id, title: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim(), cat: 'IED', doc_date: '', path, size: f.size, uploaded_by: (sbSession() || {}).email || '' };
+        await sbReq('/rest/v1/gems_docs', { method: 'POST', body: [row], prefer: 'return=minimal' });
+        F().unshift({ ...row, created_at: new Date().toISOString() }); ok++;
+      } catch (e) { console.warn(e); toast(f.name + ': ' + (e.message || 'could not upload')); }
+      up.done++; render();
+    }
+    up = null; save(); render(); if (ok) toast(ok + ' document' + (ok === 1 ? '' : 's') + ' uploaded');
+  };
+  ACT.kfOpen = async d => {
+    const f = F().find(x => x.id === d.v); if (!f) return;
+    const w = window.open('', '_blank');
+    try { const u = await signed(f.path); if (w) w.location = u; else location.href = u; } catch (e) { if (w) w.close(); toast('Could not open: ' + (e.message || '')); }
+  };
+  ACT.kfAll = async () => {
+    const list = F(); if (!list.length) return;
+    if (!confirm('Download all ' + list.length + ' documents to this phone?')) return;
+    toast('Downloading ' + list.length + ' documents…');
+    for (const f of list) {
+      try { const u = await signed(f.path); const r = await fetch(u); const b = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (f.title || 'document') + '.' + (f.path.split('.').pop() || 'pdf'); document.body.appendChild(a); a.click(); a.remove(); await new Promise(z => setTimeout(z, 700)); } catch (e) { console.warn(e); }
+    }
+  };
+  ACT.kfRename = async d => {
+    const f = F().find(x => x.id === d.v); if (!f) return;
+    const t = prompt('Document title', f.title); if (t === null || !t.trim()) return;
+    const y = prompt('Date or year (optional)', f.doc_date || ''); f.title = t.trim(); f.doc_date = (y || '').trim(); save(); render();
+    try { await sbReq('/rest/v1/gems_docs?id=eq.' + encodeURIComponent(f.id), { method: 'PATCH', body: { title: f.title, doc_date: f.doc_date }, prefer: 'return=minimal' }); } catch (e) { toast('Saved on this phone; will sync later.'); }
+  };
+  ACT.kfDel = async d => {
+    const f = F().find(x => x.id === d.v); if (!f || !confirm('Delete "' + f.title + '" for all teachers?')) return;
+    try {
+      await sbReq('/storage/v1/object/' + BK, { method: 'DELETE', body: { prefixes: [f.path] } });
+      await sbReq('/rest/v1/gems_docs?id=eq.' + encodeURIComponent(f.id), { method: 'DELETE', prefer: 'return=minimal' });
+      DB.iedFiles = F().filter(x => x.id !== f.id); save(); render(); toast('Deleted');
+    } catch (e) { toast('Could not delete: ' + (e.message || '')); }
+  };
+  const prevDocs = vDocs;
+  vDocs = function () {
+    pull(false);
+    const fs = F(), dv = /[ހ-޿]/;
+    const html = `<input type="file" id="kf_in" accept="application/pdf,.pdf,.doc,.docx" multiple hidden onchange="ACT.kfUpload()">
+      <div class="kf-up" data-a="kfPick"><i>⤒</i><div style="flex:1"><b>${up ? 'Uploading ' + (up.done + 1) + ' of ' + up.n + '…' : 'Upload PDF files'}</b><small>${up ? esc(up.name) : 'Choose one or many PDFs downloaded from ied.gov.mv. Every teacher will see them.'}</small>${up ? `<div class="kf-bar"><span style="width:${Math.round(up.done / up.n * 100)}%"></span></div>` : ''}</div></div>
+      <div class="card" style="padding:0">${fs.length ? fs.map(f => `<div class="kd-i"><div class="kd-ic">${esc((f.path.split('.').pop() || 'pdf').toUpperCase().slice(0, 4))}</div><div class="kd-t"><b dir="${dv.test(f.title) ? 'rtl' : 'auto'}">${esc(f.title)}</b><small>${esc(f.doc_date || 'IED')}<span class="kf-sz">${kb(f.size || 0)}</span>${f.created_at && Date.now() - new Date(f.created_at).getTime() < 14 * 864e5 ? '<span class="kd-new">NEW</span>' : ''}</small>
+        <div class="kd-b"><a class="p" href="#" data-a="kfOpen" data-v="${f.id}">Open</a><a href="#" data-a="kfRename" data-v="${f.id}">Edit</a><a href="#" data-a="kfDel" data-v="${f.id}" style="color:#B91C1C">Delete</a></div></div></div>`).join('') : `<div class="kd-m">${on() ? 'No PDF files yet. Download the documents from ied.gov.mv, then upload them here.' : 'Sign in to see the uploaded documents.'}</div>`}</div>
+      ${fs.length > 1 ? `<button class="sd-btn" data-a="kfAll" style="margin-bottom:6px;background:#fff;color:#1E3A8A;border:1px solid #C7D2EC">⤓ Download all ${fs.length} files</button>` : ''}
+      <div class="sec"><h3>IED links</h3></div>`;
+    let h = prevDocs();
+    // put the files right under the IED header card
+    const m = h.match(/<div class="kd-h">[\s\S]*?<\/div><\/div>/);
+    return m ? h.replace(m[0], m[0] + html) : html + h;
   };
 })();
 
