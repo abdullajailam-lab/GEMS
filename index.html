@@ -10008,7 +10008,7 @@ function indIcpApply() {
   const row = (i, l, a, v, right) => `<div class="mo-r" data-a="${a}" data-v="${v}"><div class="mo-ic"><svg viewBox="0 0 24 24">${I[i]}</svg></div><b>${l}</b>${right || '<span class="mo-ch">›</span>'}</div>`;
   const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators']]],
     ['Students', [['up', 'Import students', 'stack', 'import'], ['bars', 'Import levels', 'stack', 'levelsFile'], ['users', 'Profile report', 'stack', 'profileReport']]],
-    ['School', [['cal', 'Academic calendar', 'stack', 'calendar'], ['meet', 'Meetings', 'tab', 'meetings'], ['doc', 'Key documents', 'stack', 'docs'], ['dl', 'Reports and export', 'stack', 'reports']]]];
+    ['School', [['bars', 'Charts', 'stack', 'charts'], ['cal', 'Academic calendar', 'stack', 'calendar'], ['meet', 'Meetings', 'tab', 'meetings'], ['doc', 'Key documents', 'stack', 'docs'], ['dl', 'Reports and export', 'stack', 'reports']]]];
   vMore = function () {
     const me = tchOf(DB.me), name = me ? String(me.name).trim().replace(/\s+/g, ' ') : 'GEMS';
     const ini = name.split(' ').slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
@@ -11649,6 +11649,101 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     y += 28;
     if (y < d.H - 50) d.text('GEMS plan book · prepared ' + fmtD(DP_PREP) + ' from each student’s ICP goals and subject level.', M, y, { size: 7, color: '#8A95AD' });
   };
+})();
+
+/* ==================== Charts page: attendance, goals achieved, reading level, budget (Week / Month / Term) + PDF ==================== */
+(function () {
+  const css = `.ch-seg{display:flex;background:#E9EDF3;border-radius:12px;padding:3px;margin:2px 0 12px}.ch-seg button{flex:1;border:0;background:none;font-family:inherit;padding:8px;font-size:13px;font-weight:600;color:#64748B;border-radius:9px}.ch-seg .on{background:#fff;color:#0F172A;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.ch-c{background:#fff;border:1px solid #EBEEF3;border-radius:18px;padding:14px;margin-bottom:10px}
+.ch-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.ch-h b{font-size:14px}.ch-h span{font-size:21px;font-weight:800;color:#1E3A8A;letter-spacing:-.4px}.ch-sub{font-size:11.5px;color:#94A3B8;margin:-6px 0 10px}
+.ch-cols{display:flex;align-items:flex-end;gap:8px;height:96px}.ch-cols div{flex:1;text-align:center;font-size:10.5px;color:#94A3B8;min-width:0}.ch-cols i{display:block;background:#1E3A8A;border-radius:6px 6px 2px 2px;margin-bottom:4px}.ch-cols em{display:block;font-style:normal;font-size:10px;font-weight:700;color:#475569;margin-bottom:2px}
+.ch-r{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:8px 0}.ch-r span{width:62px;color:#475569}.ch-r div{flex:1;height:9px;background:#EEF1F6;border-radius:5px;overflow:hidden}.ch-r i{display:block;height:100%;background:#1E3A8A;border-radius:5px}.ch-r b{width:62px;text-align:right;font-size:12.5px}
+.ch-empty{font-size:12.5px;color:#94A3B8;text-align:center;padding:14px 0}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const SUB = [['English', 'English'], ['Dhivehi', 'Dhivehi'], ['Mathematics', 'Maths']];
+  function range() {
+    const per = S.chP || 'month', t = today(), info = dayInfo(t);
+    let a, b, label;
+    if (per === 'week') { const d = dOf(t), s = new Date(d); s.setDate(d.getDate() - d.getDay()); const e = new Date(s); e.setDate(s.getDate() + 6); a = ld(s); b = ld(e); label = 'This week'; }
+    else if (per === 'term') { const days = (typeof dpDays === 'function' ? dpDays() : []).filter(x => (dayInfo(x).term || {}).n === (info.term || {}).n); a = days[0] || t.slice(0, 4) + '-01-01'; b = days[days.length - 1] || t; label = info.term ? 'Term ' + info.term.n : 'This term'; }
+    else { a = t.slice(0, 7) + '-01'; b = t.slice(0, 7) + '-31'; label = dOf(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); }
+    return { per, a, b, label };
+  }
+  function attData(R) {
+    const byDay = {};
+    for (const k in DB.att) { const d = k.split('|')[0]; if (d < R.a || d > R.b) continue; const o = DB.att[k]; for (const sid in o) { const v = o[sid]; if (!v) continue; const x = byDay[d] = byDay[d] || [0, 0]; x[1]++; if (v !== 'A') x[0]++; } }
+    let ok = 0, tot = 0; Object.values(byDay).forEach(x => { ok += x[0]; tot += x[1]; });
+    const bars = [];
+    if (R.per === 'week') Object.keys(byDay).sort().forEach(d => bars.push([dOf(d).toLocaleDateString('en-GB', { weekday: 'short' }), byDay[d]]));
+    else { const wk = {}; Object.keys(byDay).sort().forEach(d => { const i = dayInfo(d), key = R.per === 'term' ? 'Wk ' + (i.week || '?') : 'Wk ' + (i.week || '?'); const x = wk[key] = wk[key] || [0, 0]; x[0] += byDay[d][0]; x[1] += byDay[d][1]; }); Object.entries(wk).forEach(([k, v]) => bars.push([k, v])); }
+    return { rate: tot ? Math.round(ok / tot * 100) : null, bars: bars.map(([l, x]) => [l, x[1] ? Math.round(x[0] / x[1] * 100) : 0]).slice(-8) };
+  }
+  function goalData() {
+    const all = [...IND, ...(DB.custom || [])], out = {}; SUB.forEach(([k]) => out[k] = [0, 0]);
+    DB.students.forEach(s => {
+      const r = typeof rbOf === 'function' ? rbOf(s.id) : null, seen = new Set();
+      (s.goals || []).forEach(gid => { const g = all.find(x => x.id === gid); if (!g || !out[g.subj] || seen.has(g.text)) return; seen.add(g.text); out[g.subj][1]++; if (r) { const i = rbList(r, g.subj).indexOf(g.text); if (i >= 0 && ((r.ratings || {})[g.subj] || {})[i] === 'A') out[g.subj][0]++; } });
+    });
+    let a = 0, t = 0; SUB.forEach(([k]) => { a += out[k][0]; t += out[k][1]; });
+    return { pct: t ? Math.round(a / t * 100) : 0, rows: SUB.map(([k, l]) => [l, out[k][1] ? Math.round(out[k][0] / out[k][1] * 100) : 0, out[k][0], out[k][1]]) };
+  }
+  function readData() {
+    const c = [0, 0, 0, 0, 0]; let sum = 0, n = 0;
+    DB.students.forEach(s => { let e = 1, d = 1; try { e = rdLevel(s.id, 'en'); d = rdLevel(s.id, 'dv'); } catch (x) { } const lv = Math.max(1, Math.min(5, Math.round((e + d) / 2))); c[lv - 1]++; sum += (e + d) / 2; n++; });
+    return { avg: n ? (sum / n).toFixed(1) : '—', counts: c };
+  }
+  function budData(R) {
+    const items = bgDB().items.filter(i => !i.deleted);
+    const inP = items.filter(i => i.date >= R.a && i.date <= R.b);
+    const sum = (arr, k) => arr.filter(i => i.kind === k).reduce((a, i) => a + (Number(i.amount) || 0), 0);
+    const y = today().slice(0, 4), yr = items.filter(i => (i.date || '').slice(0, 4) === y);
+    const plan = Number((bgDB().plans || {})[y]) || 0;
+    return { inn: sum(inP, 'in'), out: sum(inP, 'out'), bal: plan + sum(yr, 'in') - sum(yr, 'out') };
+  }
+  function cols(items, hiMax, fmt) {
+    if (!items.length) return '<div class="ch-empty">No data for this time.</div>';
+    const mx = Math.max(...items.map(x => x[1]), 1), lo = hiMax ? Math.max(0, Math.min(...items.map(x => x[1])) - 15) : 0;
+    const best = items.reduce((b, x, i) => x[1] > items[b][1] ? i : b, 0), hi = hiMax ? best : items.length - 1;
+    return `<div class="ch-cols">${items.map((x, i) => `<div><em>${fmt ? fmt(x[1]) : x[1]}</em><i style="height:${Math.max(4, Math.round((x[1] - lo) / (mx - lo || 1) * 66))}px;opacity:${i === hi ? 1 : .45}"></i>${esc(x[0])}</div>`).join('')}</div>`;
+  }
+  function rows(items) { const mx = Math.max(...items.map(x => x[1]), 1); return items.map(x => `<div class="ch-r"><span>${esc(x[0])}</span><div><i style="width:${Math.round(x[1] / mx * 100)}%"></i></div><b>${x[2] != null ? x[2] : x[1]}</b></div>`).join(''); }
+  function vCharts() {
+    const R = range(), A = attData(R), G = goalData(), Rd = readData(), B = budData(R);
+    return `<div class="ch-seg">${[['week', 'Week'], ['month', 'Month'], ['term', 'Term']].map(([k, l]) => `<button class="${R.per === k ? 'on' : ''}" data-a="chP" data-v="${k}">${l}</button>`).join('')}</div>
+      <div class="ch-c"><div class="ch-h"><b>Attendance</b><span>${A.rate == null ? '—' : A.rate + '%'}</span></div><div class="ch-sub">${esc(R.label)}</div>${cols(A.bars, false, v => v + '%')}</div>
+      <div class="ch-c"><div class="ch-h"><b>Goals achieved</b><span>${G.pct}%</span></div><div class="ch-sub">ICP goals rated A in the report books</div>${rows(G.rows.map(r => [r[0], r[1], r[1] + '%']))}</div>
+      <div class="ch-c"><div class="ch-h"><b>Reading level</b><span>L${Rd.avg}</span></div><div class="ch-sub">Students at each level (English and Dhivehi average)</div>${cols(Rd.counts.map((v, i) => ['L' + (i + 1), v]), true)}</div>
+      <div class="ch-c"><div class="ch-h"><b>Budget</b><span>${esc(mvr(B.bal))}</span></div><div class="ch-sub">Balance now · money in and out ${esc(R.label.toLowerCase().startsWith('this') ? R.label.toLowerCase() : 'in ' + R.label)}</div>${rows([['In', B.inn, mvr(B.inn).replace('MVR ', '')], ['Out', B.out, mvr(B.out).replace('MVR ', '')]])}</div>
+      <button class="sd-btn" data-a="chPdf">Download PDF</button>`;
+  }
+  ACT.chP = d => { S.chP = d.v; render(); };
+  ACT.chPdf = async () => {
+    toast('Creating PDF…');
+    try {
+      try { await meetingLogo(); } catch (e) { }
+      const R = range(), A = attData(R), G = goalData(), Rd = readData(), B = budData(R);
+      const d = new PdfDoc({ title: 'Charts', sub: R.label });
+      const M = d.M, W = d.W - 2 * M, NV = '#1E3A8A', LT = '#A5B4D8', TR = '#EEF1F6';
+      d.meta([['Period', R.label], ['From', fmtD(R.a)], ['To', fmtD(R.b > today() ? today() : R.b)], ['Printed', fmtD(today())]]);
+      const head = (t, v) => { d.ensure(170); d.section(t); d.text(v, d.W - M, d.y - 22, { size: 14, bold: true, color: NV, align: 'right' }); };
+      const colChart = (items, hiMax, fmt) => {
+        if (!items.length) { d.text('No data for this time.', M, d.y, { size: 9.5, color: '#64748B' }); d.y += 20; return; }
+        const H = 90, gap = 10, bw = Math.min(60, (W - gap * (items.length - 1)) / items.length), mx = Math.max(...items.map(x => x[1]), 1);
+        const best = items.reduce((b, x, i) => x[1] > items[b][1] ? i : b, 0), hi = hiMax ? best : items.length - 1;
+        items.forEach((x, i) => { const h = Math.max(3, x[1] / mx * H), xx = M + i * (bw + gap); d.rect(xx, d.y + H - h + 12, bw, h, i === hi ? NV : LT); d.text(fmt ? fmt(x[1]) : String(x[1]), xx + bw / 2, d.y + H - h, { size: 8, bold: true, align: 'center', color: '#334155' }); d.text(x[0], xx + bw / 2, d.y + H + 16, { size: 8, align: 'center', color: '#64748B' }); });
+        d.y += H + 34;
+      };
+      const barRows = items => { const mx = Math.max(...items.map(x => x[1]), 1); items.forEach(x => { d.text(x[0], M, d.y, { size: 9.5, color: '#334155' }); d.rect(M + 80, d.y + 2, W - 160, 8, TR); d.rect(M + 80, d.y + 2, (W - 160) * x[1] / mx, 8, NV); d.text(String(x[2]), d.W - M, d.y, { size: 9.5, bold: true, align: 'right' }); d.y += 20; }); d.y += 6; };
+      head('Attendance', A.rate == null ? '—' : A.rate + '%'); colChart(A.bars, false, v => v + '%');
+      head('Goals achieved', G.pct + '%'); barRows(G.rows.map(r => [r[0], r[1], r[1] + '%  (' + r[2] + ' of ' + r[3] + ')']));
+      head('Reading level', 'L' + Rd.avg); colChart(Rd.counts.map((v, i) => ['L' + (i + 1), v]), true);
+      head('Budget', mvr(B.bal)); barRows([['Money in', B.inn, mvr(B.inn)], ['Money out', B.out, mvr(B.out)]]);
+      exportBlob('Charts - ' + R.label, d.build(), 'pdf');
+    } catch (e) { console.warn(e); toast('Could not create the PDF on this device.'); }
+  };
+  const prevRoute = routeMain;
+  routeMain = function () { return cur() === 'charts' ? vCharts() : prevRoute(); };
+  Object.assign(TOP_TITLE, { charts: 'Charts' });
 })();
 
 function boot() {
