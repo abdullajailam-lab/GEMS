@@ -9700,8 +9700,8 @@ function indIcpApply() {
     const f = S.spF || 'all';
     return `<div class="sp-top"><div><small>Milandhoo School · GEMS</small><h1>Students</h1></div><div class="sp-ib"><button data-a="spSearch" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="p" data-a="stack" data-v="studentNew" aria-label="Add student"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
     <input id="spQ" class="sp-search ${S.spSearch || S.spQ ? 'on' : ''}" placeholder="Search name, class or teacher" value="${esc(S.spQ || '')}">
-    <div class="sp-h3"><div class="sp-h3t">${(() => { const v = avg === null ? 0 : avg, r = 39, c = 2 * Math.PI * r; return `<svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="${r}" stroke="rgba(255,255,255,.15)" stroke-width="10" fill="none"/>${v > 0 ? `<circle cx="46" cy="46" r="${r}" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} 999" transform="rotate(-90 46 46)"/>` : ''}<text x="46" y="52" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">${avg === null ? '—' : avg + '%'}</text></svg>`; })()}
-      <div><div class="k">Average attendance</div><div class="m">${avg === null ? 'No attendance yet' : avg >= 85 ? 'Excellent' : avg >= 75 ? 'Good, on target' : avg >= 65 ? 'Good, close to target' : 'Needs attention'}</div>${delta !== null ? `<div class="d ${delta >= 0 ? '' : 'dn'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}% vs last month</div>` : ''}</div></div>
+    <div class="sp-h3"><div class="sp-h3t">${(() => { let n = 0, ac = 0, pr = 0; if (window.spGoalStats) all.forEach(s => { const g = window.spGoalStats(s); Object.values(g).forEach(x => { if (x && typeof x.n === 'number') { n += x.n; ac += x.a; pr += x.p; } }); }); const v = n ? Math.round(ac / n * 100) : 0, r = 39, c = 2 * Math.PI * r; return `<svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="${r}" stroke="rgba(255,255,255,.15)" stroke-width="10" fill="none"/>${v > 0 ? `<circle cx="46" cy="46" r="${r}" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} 999" transform="rotate(-90 46 46)"/>` : ''}<text x="46" y="52" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">${n ? v + '%' : '—'}</text></svg>
+      <div><div class="k">ICP goals achieved · ${esc(typeof yView === 'function' ? yView() : '2026')}</div><div class="m">${n ? ac + ' of ' + n + ' goals' : 'No ICP goals yet'}</div>${n ? `<div class="d" style="color:#FDE68A">${pr} in progress (MA / FA)</div>` : ''}</div>`; })()}</div>
       <div class="sp-h3c"><button data-a="spF" data-v="all"><b>${all.length}</b> Students</button><button data-a="spT" data-v=""><b>${T.length}</b> Teachers</button><button data-a="stack" data-v="assignTch"><b class="r">${un}</b> Need a teacher</button></div></div>
     <div class="sp-lbl"><span>Teachers</span><button data-a="stack" data-v="assignTch">Assign</button></div>
     <div class="sp-tch sp-tp">${spPill(!S.spT, 'All', 'Everyone', all.length + (avg === null ? '' : ' · ' + avg + '%'), avg || 0, false, '')}${tch}</div>
@@ -11004,6 +11004,7 @@ function delPurge() {
     const t = P + A + L + M;
     return { days, P, A, L, M, t, rate: t ? Math.round((t - A) / t * 100) : null };
   }
+  window.spGoalStats = s => goalStats(s);
   function goalStats(s) {
     const all = [...IND, ...(DB.custom || [])];
     const r = (typeof rbOf === 'function') ? rbOf(s.id) : null;
