@@ -12577,27 +12577,28 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     { cat: 'ICP and forms', title: 'ICP Template Editable Version 2025', url: ID, date: '2025' },
     { cat: 'ICP and forms', title: 'Form Details', url: ID, date: '' },
     { cat: 'ICP and forms', title: 'Form A – Anecdotal Record', url: ID, date: '' },
-    { cat: 'ICP and forms', title: 'Form B – Student Observation Form', url: ID, date: '' },
-    { cat: 'ICP and forms', title: 'Form C – IE Committee Recommendation', url: ID, date: '' },
-    { cat: 'ICP and forms', title: 'Form D – Daily Record', url: ID, date: '' },
-    { cat: 'ICP and forms', title: 'Form E – Student Profile for Transition', url: ID, date: '' },
+    { cat: 'ICP and forms', title: 'Form B – Student Observation Form', url: IP + 'eJYkLLqR/1zimefl7.pdf', date: '2025' },
+    { cat: 'ICP and forms', title: 'Form C – IE Committee Recommendation', url: IF + 'form-c-ie-committee-recommendation-1', date: '2025' },
+    { cat: 'ICP and forms', title: 'Form D – Daily Record', url: IF + 'form-d-daily-record-1', date: '2025' },
+    { cat: 'ICP and forms', title: 'Form E – Student Profile for Transition', url: IF + 'form-e-student-profile-for-transition', date: '2025' },
     { cat: 'Screening', title: 'Early Identification Screening Tool (EIST)', url: IP + '4EonKlwM/mmzvfixx.pdf', date: '' },
     { cat: 'Screening', title: 'Guideline – Early Identification Screening Tool (EIST)', url: IF + 'guideline-early-identification-screening-tool-eist', date: '2024' },
     { cat: 'Training', title: 'Teacher Training Standards for Inclusive Education', url: IP + 'NQoQaZov/5vga6r2b.pdf', date: '2022' },
     { cat: 'Training', title: 'Teacher Training Sample Module', url: IP + 'KyYjXmoP/jdo1jlgc.pdf', date: '2022' },
     { cat: 'Training', title: 'Assistive Technology Resources', url: IP + 'edYGvbwl/inanpof3.pdf', date: '2025' },
     { cat: 'Training', title: 'Inclusive Education in Action', url: ID, date: '' },
+    { cat: 'Training', title: 'Educator Professional Development Programme for Equity and Inclusion (EPDP-EI) – Program Outline', url: ID, date: '' },
     { cat: 'Service', title: 'Service Chart 2025', url: IF + 'service-chart-2025', date: '2025' },
     { cat: 'Archive', title: 'Inclusive Education Handbook (in Dhivehi)', url: IF + 'inclusive-education-handbook', date: '2021' },
     { cat: 'Archive', title: 'Education Sector Plan 2019 – 2023', url: IP + '6eY33WY3/rmdxlpv6.pdf', date: '2019' },
     { cat: 'Archive', title: 'Service Charter 2021 (in Dhivehi)', url: IF + 'service-charter-2021', date: '2021' },
-    { cat: 'Archive', title: 'Education Response Plan 2020', url: ID, date: '2020' },
+    { cat: 'Archive', title: 'Education Response Plan 2020', url: IF + '2020', date: '2020' },
     { cat: 'Archive', title: 'SEN Kudhin Fenvaru Vazan Kurun 2016', url: ID, date: '2016' },
     { cat: 'Archive', title: 'Department of Inclusive Education Annual Report 2022', url: IP + 'xRwXOkoW/wvabsjqt.pdf', date: '2022' }
   ];
   const K = () => {
     DB.ied = DB.ied || {};
-    if (DB.ied.v !== 2) { const mine = (DB.ied.list || []).filter(d => d.added); DB.ied.list = mine.concat(SEED.map(d => ({ id: uid(), ...d }))); DB.ied.v = 2; }
+    if (DB.ied.v !== 3) { const mine = (DB.ied.list || []).filter(d => d.added); DB.ied.list = mine.concat(SEED.map(d => ({ id: uid(), ...d }))); DB.ied.v = 3; }
     return DB.ied;
   };
   ACT.iedForm = () => { S.iedForm = !S.iedForm; render(); };
@@ -12615,8 +12616,8 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
       <p>PDF files kept in the school's cloud for every teacher, plus useful links. When IED uploads a new document, download it and upload it here.</p>
       <div class="r"><button data-a="iedForm">${S.iedForm ? '✕ Close' : '＋ Add link'}</button><a href="https://ied.gov.mv/dv/documents/key-documents" target="_blank" rel="noopener">IED website ↗</a></div></div>
       ${S.iedForm ? `<div class="card"><label class="f">Title<input id="ied_t" placeholder="Document name (English or Dhivehi)"></label><label class="f">Link<input id="ied_u" type="url" placeholder="https://ied.gov.mv/storage/..."></label><label class="f">Date or year<input id="ied_d" placeholder="For example, 2026"></label><div style="margin-top:12px"><button class="btn sm" data-a="iedAdd">Add document</button></div></div>` : ''}
-      ${(() => { const cats = [...new Set(k.list.map(d => d.cat || 'Added by you'))]; return cats.map(c => `<div class="sw-l" style="margin:14px 4px 6px">${esc(c)} · ${k.list.filter(d => (d.cat || 'Added by you') === c).length}</div><div class="card" style="padding:0;margin-top:0">${k.list.filter(d => (d.cat || 'Added by you') === c).map(d => `<div class="kd-i"><div class="kd-ic">${/\.pdf$/i.test(d.url) ? 'PDF' : 'IED'}</div><div class="kd-t"><b dir="${dv.test(d.title) ? 'rtl' : 'auto'}">${esc(d.title)}</b><small>${esc(d.date || 'IED')}${isNew(d) ? '<span class="kd-new">NEW</span>' : ''}</small>
-        <div class="kd-b"><a class="p" href="${esc(d.url)}" target="_blank" rel="noopener">Open</a><a href="#" data-a="iedDel" data-v="${d.id}" style="color:#B91C1C">Remove</a></div>${/\.pdf$/i.test(d.url) ? '' : '<small style="display:block;margin-top:6px;font-size:11px;color:#94A3B8">Opens the IED page; tap Download there.</small>'}</div></div>`).join('')}</div>`).join(''); })()}
+      ${(() => { const cats = [...new Set(k.list.map(d => d.cat || 'Added by you'))]; return cats.map(c => `<div class="sw-l" style="margin:14px 4px 6px">${esc(c)} · ${k.list.filter(d => (d.cat || 'Added by you') === c).length}</div><div class="card" style="padding:0;margin-top:0">${k.list.filter(d => (d.cat || 'Added by you') === c).map(d => `<div class="kd-i"><div class="kd-ic">${/\.pdf$/i.test(d.url) ? 'PDF' : d.url.includes('/documents/file/') ? 'PDF' : 'IED'}</div><div class="kd-t"><b dir="${dv.test(d.title) ? 'rtl' : 'auto'}">${esc(d.title)}</b><small>${esc(d.date || 'IED')}${isNew(d) ? '<span class="kd-new">NEW</span>' : ''}</small>
+        <div class="kd-b"><a class="p" href="${esc(d.url)}" target="_blank" rel="noopener">Open</a><a href="#" data-a="iedDel" data-v="${d.id}" style="color:#B91C1C">Remove</a></div>${/\.pdf$/i.test(d.url) ? '' : d.url.includes('/documents/file/') ? '<small style="display:block;margin-top:6px;font-size:11px;color:#94A3B8">Opens this document on IED; tap Download.</small>' : '<small style="display:block;margin-top:6px;font-size:11px;color:#B45309">Exact link not found yet; opens the IED documents list.</small>'}</div></div>`).join('')}</div>`).join(''); })()}
       <div class="sec"><h3>Other documents</h3></div>`;
     return prevDocs().replace(/(<div class="sub">Official policies[^<]*<\/div>)/, '$1' + ied);
   };
