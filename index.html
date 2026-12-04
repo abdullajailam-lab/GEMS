@@ -9600,6 +9600,8 @@ function indIcpApply() {
 .sp-stats b{font-size:17px;font-weight:700;display:block}.sp-stats span{font-size:11px;opacity:.8}
 .sp-lbl{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px;font-size:15px;font-weight:700}
 .sp-lbl button{border:0;background:none;color:#1E3A8A;font-weight:700;font-size:13px}
+.sp-tp{gap:8px}.sp-p{flex:none;display:flex;align-items:center;gap:8px;padding:6px 13px 6px 6px;border-radius:999px;background:#fff;border:1px solid #E2E8F0;font-family:inherit;color:#0F172A;text-align:left}
+.sp-p svg{flex:none}.sp-p b{font-size:12.5px;display:block;line-height:1.15}.sp-p small{font-size:10.5px;color:#64748B;white-space:nowrap}.sp-p.on{background:#0B1B4D;border-color:#0B1B4D;color:#fff}.sp-p.on small{color:rgba(255,255,255,.7)}
 .sp-tch{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.sp-tch::-webkit-scrollbar{display:none}
 .sp-t{flex:none;width:64px;text-align:center;border:0;background:none;padding:0}
 .sp-ring{width:58px;height:58px;border-radius:50%;padding:3px;margin:0 auto}
@@ -9648,6 +9650,8 @@ function indIcpApply() {
     }).join('');
   }
 
+  const spPill = (on, ab, name, sub, pct, low, v) => { const r = 13.5, c = 2 * Math.PI * r, fg = on ? '#fff' : low ? '#DC2626' : '#1E3A8A', tr = on ? 'rgba(255,255,255,.22)' : '#EEF1F6';
+    return `<button class="sp-p ${on ? 'on' : ''}" data-a="spT" data-v="${v}"><svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="${r}" stroke="${tr}" stroke-width="3.5" fill="none"/>${pct > 0 ? `<circle cx="16" cy="16" r="${r}" stroke="${fg}" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-dasharray="${(c * pct / 100).toFixed(1)} 999" transform="rotate(-90 16 16)"/>` : ''}<text x="16" y="19.5" text-anchor="middle" font-size="${ab.length > 2 ? 9 : 10}" font-weight="800" fill="${on ? '#fff' : '#1E3A8A'}">${esc(ab)}</text></svg><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>`; };
   vStudents = function () {
     const T = DB.teachers, all = DB.students;
     const rates = all.map(num).filter(v => v !== null);
@@ -9661,7 +9665,7 @@ function indIcpApply() {
     const tch = T.map(t => {
       const mine = all.filter(s => s.tch === t.id), rs = mine.map(num).filter(v => v !== null);
       const a = rs.length ? Math.round(rs.reduce((x, y) => x + y, 0) / rs.length) : 0;
-      return `<button class="sp-t ${S.spT === t.id ? 'on' : ''}" data-a="spT" data-v="${t.id}"><div class="sp-ring" style="background:conic-gradient(#1E3A8A 0 ${a}%,#E2E8F0 0)"><div>${esc(ini(t.name))}</div></div><small>${esc(tFirst(t))}</small><em>${mine.length}${rs.length ? ' · ' + a + '%' : ''}</em></button>`;
+      return spPill(S.spT === t.id, ini(t.name), tFirst(t), mine.length + (rs.length ? ' · ' + a + '%' : ''), rs.length ? a : 0, rs.length && a < 75, t.id);
     }).join('');
     const f = S.spF || 'all';
     return `<div class="sp-top"><div><small>Milandhoo School · GEMS</small><h1>Students</h1></div><div class="sp-ib"><button data-a="spSearch" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="p" data-a="stack" data-v="studentNew" aria-label="Add student"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
@@ -9670,7 +9674,7 @@ function indIcpApply() {
       <div><div class="k">Average attendance</div><div class="m">${avg === null ? 'No attendance yet' : avg >= 85 ? 'Excellent' : avg >= 75 ? 'Good, on target' : avg >= 65 ? 'Good, close to target' : 'Needs attention'}</div>${delta !== null ? `<div class="d ${delta >= 0 ? '' : 'dn'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}% vs last month</div>` : ''}</div></div>
       <div class="sp-h3c"><button data-a="spF" data-v="all"><b>${all.length}</b> Students</button><button data-a="spT" data-v=""><b>${T.length}</b> Teachers</button><button data-a="stack" data-v="assignTch"><b class="r">${un}</b> Need a teacher</button></div></div>
     <div class="sp-lbl"><span>Teachers</span><button data-a="stack" data-v="assignTch">Assign</button></div>
-    <div class="sp-tch"><button class="sp-t ${!S.spT ? 'on' : ''}" data-a="spT" data-v=""><div class="sp-ring" style="background:#1E3A8A"><div>All</div></div><small>Everyone</small><em>${all.length}</em></button>${tch}</div>
+    <div class="sp-tch sp-tp">${spPill(!S.spT, 'All', 'Everyone', all.length + (avg === null ? '' : ' · ' + avg + '%'), avg || 0, false, '')}${tch}</div>
     <div class="sp-chips"><button class="sp-chip ${f === 'all' ? 'on' : ''}" data-a="spF" data-v="all">All<b>${all.length}</b></button><button class="sp-chip ${f === 'att' ? 'on' : ''}" data-a="spF" data-v="att">Needs attention<b>${att}</b></button><button class="sp-chip ${f === 'un' ? 'on' : ''}" data-a="spF" data-v="un">Unassigned<b>${un}</b></button></div>
     <div id="spList">${spList()}</div>`;
   };
@@ -11749,6 +11753,9 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   routeMain = function () { return cur() === 'charts' ? vCharts() : prevRoute(); };
   Object.assign(TOP_TITLE, { charts: 'Charts' });
 })();
+
+/* Students: keep the chosen teacher pill in view */
+(function () { const prev = ACT.spT; ACT.spT = function () { const r = prev.apply(this, arguments); setTimeout(() => { const el = document.querySelector('.sp-p.on'), box = el && el.parentElement; if (el && box) box.scrollLeft = Math.max(0, el.offsetLeft - box.offsetLeft - 16); }, 60); setTimeout(() => { const el = document.querySelector('.sp-p.on'), box = el && el.parentElement; if (el && box && !box.scrollLeft) box.scrollLeft = Math.max(0, el.offsetLeft - box.offsetLeft - 16); }, 300); return r; }; })();
 
 function boot() {
   DB.theme = 'blue';
