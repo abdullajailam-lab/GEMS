@@ -11280,9 +11280,9 @@ async function dpPdf(list, name) {
     const ownRows = t => (own[t] || []).map(p => `<div class="dp-r" data-a="stack" data-v="plan:${esc(p.id)}"><div class="dp-s" style="background:#0B1B4D;color:#fff">${esc((p.subj || 'L').slice(0, 2))}</div><div class="t"><b>${esc(String(p.title || 'Lesson plan').split(' · ')[0])}</b><small>Added plan · ${p.kind === 'daily' ? 'Daily' : 'Weekly'} · ${esc(p.subj || '')}${p.minutes ? ' · ' + p.minutes + ' min' : ''}</small></div><span style="color:#CBD5E1;font-size:20px">›</span></div>`).join('');
     const chips = `<div class="dp-chips"><button class="${S.dpT ? '' : 'on'}" data-a="dpT" data-v="">All teachers</button>${DP_TT.map(([t]) => tchOf(t) ? `<button class="${S.dpT === t ? 'on' : ''}" data-a="dpT" data-v="${t}">${esc(tchOf(t).name)}</button>` : '').join('')}</div>`;
     return `<div class="dp-hd"><button data-a="dpStep" data-v="-1">‹</button><div class="d"><b>${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span>${esc(info.term ? 'Term ' + info.term.n + ' · Week ' + info.week : '')}</span></div><button data-a="dpStep" data-v="1">›</button></div>
-      <label class="dp-note" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">Go to date<input id="dp_date" type="date" min="2026-01-25" max="2026-12-17" value="${ds}" onchange="ACT.dpPick()" style="flex:1;border:0;font:inherit;color:#1E3A8A;background:none"></label>
+      <label class="dp-note" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">Go to date<input id="dp_date" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${ds}" onchange="ACT.dpPick()" style="flex:1;border:0;font:inherit;color:#1E3A8A;background:none"></label>
       ${chips}
-      <div class="dp-card" style="padding:12px 14px"><div style="font-weight:700;font-size:13.5px;margin-bottom:8px">PDF by date</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:11.5px;color:#64748B">From<input id="dp_from" type="date" min="2026-01-27" max="2026-12-17" value="${esc(S.dpFrom || ds)}" onchange="S.dpFrom=this.value" style="width:100%;margin-top:3px;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 8px;font:inherit;color:#0F172A;background:#fff"></label><label style="font-size:11.5px;color:#64748B">To<input id="dp_to" type="date" min="2026-01-27" max="2026-12-17" value="${esc(S.dpTo || ds)}" onchange="S.dpTo=this.value" style="width:100%;margin-top:3px;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 8px;font:inherit;color:#0F172A;background:#fff"></label></div>
+      <div class="dp-card" style="padding:12px 14px"><div style="font-weight:700;font-size:13.5px;margin-bottom:8px">PDF by date</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:11.5px;color:#64748B">From<input id="dp_from" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${esc(S.dpFrom || ds)}" onchange="S.dpFrom=this.value" style="width:100%;margin-top:3px;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 8px;font:inherit;color:#0F172A;background:#fff"></label><label style="font-size:11.5px;color:#64748B">To<input id="dp_to" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${esc(S.dpTo || ds)}" onchange="S.dpTo=this.value" style="width:100%;margin-top:3px;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 8px;font:inherit;color:#0F172A;background:#fff"></label></div>
       <button class="sd-btn" data-a="dpRangePdf" style="margin-top:10px">Download PDF${S.dpT ? ' · ' + esc((tchOf(S.dpT) || {}).name || '') : ' · all teachers'}</button></div>
       ${Object.keys(by).map(t => `<div class="dp-card"><div class="dp-t">${esc(t === '_' ? 'Other plans' : ((tchOf(t) || {}).name || 'Teacher'))}<span style="font-size:11.5px;color:#64748B;font-weight:600">${by[t].length + (own[t] || []).length} lessons</span></div>${ownRows(t)}${by[t].map(p => `<div class="dp-r" data-a="stack" data-v="dpPlan:${ds}|${t}|${p.k}"><div class="dp-s">${abbr[p.subj]}</div><div class="t"><b>${esc(p.time)} · ${esc(p.subj === 'Mathematics' ? 'Maths' : p.subj)}${p.home ? ' · Home school' : ''}</b><small>${p.groups.map(g => `<span class="dp-lv">L${g.lv}</span>${esc(g.names.join(', '))}`).join(' ')}</small></div><span style="color:#CBD5E1;font-size:20px">›</span></div>`).join('')}</div>`).join('') || '<div class="dp-note">No lessons for this choice.</div>'}
       <div class="dp-note">Each plan uses the timetable groups, the student’s English, Dhivehi or Maths level, and their own ICP goals (one goal is practised for a week). Prepared ${esc(fmtD(DP_PREP))}.</div>`;
@@ -11412,13 +11412,13 @@ dpPdf = async function (list, name) {
     let h = prevDay();
     const ds = S.dpDate || (h.match(/id="dp_date"[^>]*value="([\d-]+)"/) || [])[1] || dpDays()[0], info = dayInfo(ds);
     // new date header: tap the date to pick a day
-    h = h.replace(/<div class="dp-hd">[\s\S]*?<\/label>/, `<div class="dp-top"><button data-a="dpStep" data-v="-1">‹</button><div class="dp-dt"><b>${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span>${esc(info.term ? 'Term ' + info.term.n + ' · Week ' + info.week + ' · tap to change' : 'tap to change')}</span><input id="dp_date" type="date" min="2026-01-27" max="2026-12-17" value="${ds}" onchange="ACT.dpPick()"></div><button data-a="dpStep" data-v="1">›</button></div>`);
+    h = h.replace(/<div class="dp-hd">[\s\S]*?<\/label>/, `<div class="dp-top"><button data-a="dpStep" data-v="-1">‹</button><div class="dp-dt"><b>${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span>${esc(info.term ? 'Term ' + info.term.n + ' · Week ' + info.week + ' · tap to change' : 'tap to change')}</span><input id="dp_date" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${ds}" onchange="ACT.dpPick()"></div><button data-a="dpStep" data-v="1">›</button></div>`);
     // PDF: one button, opens the date range box
     const tn = S.dpT ? esc((tchOf(S.dpT) || {}).name || '') : 'all teachers';
     const range = S.dpPdfOpen ? `<div class="dp-range"><div style="font-weight:700;font-size:13.5px;margin-bottom:4px">PDF · ${tn}</div>
       <div class="dp-quick"><button data-a="dpQuick" data-v="day">This day</button><button data-a="dpQuick" data-v="week">This week</button><button data-a="dpQuick" data-v="month">This month</button><button data-a="dpQuick" data-v="term">This term</button><button data-a="dpQuick" data-v="year">Full year</button></div>
-      <div class="rw"><span>From</span><input id="dp_from" type="date" min="2026-01-27" max="2026-12-17" value="${esc(S.dpFrom || ds)}" onchange="S.dpFrom=this.value"></div>
-      <div class="rw"><span>To</span><input id="dp_to" type="date" min="2026-01-27" max="2026-12-17" value="${esc(S.dpTo || ds)}" onchange="S.dpTo=this.value"></div>
+      <div class="rw"><span>From</span><input id="dp_from" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${esc(S.dpFrom || ds)}" onchange="S.dpFrom=this.value"></div>
+      <div class="rw"><span>To</span><input id="dp_to" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${esc(S.dpTo || ds)}" onchange="S.dpTo=this.value"></div>
       <button class="sd-btn" data-a="dpRangePdf" style="margin-top:8px">Download PDF</button></div>` : '';
     h = h.replace(/<div class="dp-card" style="padding:12px 14px"><div style="font-weight:700;font-size:13.5px;margin-bottom:8px">PDF by date<\/div>[\s\S]*?data-a="dpRangePdf"[^>]*>[\s\S]*?<\/button><\/div>/, `<div class="dp-pdfbar"><button data-a="dpPdfOpen" style="${S.dpPdfOpen ? 'background:#1E3A8A;color:#fff;border-color:#1E3A8A' : ''}">${S.dpPdfOpen ? 'Close PDF' : 'Download PDF (choose dates)'}</button></div>${range}`);
     return h;
@@ -11638,6 +11638,12 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
       });
       y += h;
     };
+    if (p.ind) {
+      bar('CURRICULUM INDICATOR · ' + p.ind.no + ' OF ' + p.ind.total);
+      if (/[ހ-޿]/.test(p.ind.text)) { const img = dpThaanaImg(p.ind.text, rw - 2 * pad), h = img.ptH + 2 * pad; need(h); d.rect(M, y, lw, h, null, BD, 0.7); d.rect(M + lw, y, rw, h, null, BD, 0.7); d.text('Indicator', M + pad, y + pad, { size: fs, bold: true, color: INK }); d.photoAt(img, M + lw + pad, y + pad, img.ptW, img.ptH); y += h; }
+      else row2('Indicator', '', [{ t: p.ind.text }]);
+      y += 6;
+    }
     bar('LEARNING OBJECTIVES · SUCCESS CRITERIA');
     row2('Objectives', 'Students will be able to', p.objs.map(o => ({ b: 'Level ' + o.lv + ':', t: o.obj + '.' })));
     row2('Success criteria', '', p.objs.map(o => ({ b: 'Level ' + o.lv + ':', t: o.ok + '.' })));
@@ -12240,6 +12246,66 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const el = document.createElement('div'); el.id = 'splash'; el.className = 'sp1';
     el.innerHTML = `<div class="sp1-c"><div class="sp1-rg"><svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="80" stroke="#EEF2F7" stroke-width="4" fill="none"/><circle class="f" cx="85" cy="85" r="80" stroke="#1E3A8A" stroke-width="4" fill="none" stroke-linecap="round" transform="rotate(-90 85 85)"/></svg><img src="data:image/png;base64,${RB_LOGO_B64}" alt="School logo"></div><b>Milandhoo School</b><small>GEMS</small></div><div class="sp1-ft">Loading your classroom…</div><div id="splashLogo"></div><div id="splashWord"></div>`;
     document.body.appendChild(el);
+  };
+})();
+
+/* ==================== Lesson plans: every subject indicator spread over the whole academic year ==================== */
+(function () {
+  const yr = () => (typeof CAL_Y === 'function' ? CAL_Y() : '2026');
+  const DC = {};
+  dpDays = function () {
+    const y = yr(); if (DC[y]) return DC[y];
+    const t1 = TERMS.find(t => t.s.slice(0, 4) === y && t.n === 1);
+    const start = y === '2026' ? '2026-01-27' : (t1 ? t1.s : y + '-01-01');
+    const out = [], d = new Date(+y, 0, 1);
+    while (d.getFullYear() === +y) { const ds = ld(d); try { if (ds >= start && dayInfo(ds).state === 'school') out.push(ds); } catch (e) { } d.setDate(d.getDate() + 1); }
+    return (DC[y] = out);
+  };
+  const indList = subj => {
+    const a = [...((RB_DATA.subjects || {})[subj] || []), ...(DB.custom || []).filter(x => x.subj === subj).map(x => x.text)];
+    return [...new Set(a.map(x => String(x).trim()).filter(Boolean))];
+  };
+  const rng = key => { let h = 2166136261; for (const ch of key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return () => { h ^= h << 13; h >>>= 0; h ^= h >> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; }; };
+  const SC = {};
+  // For one teacher group and subject: the teaching days of that subject get indicators from a shuffled list.
+  // Every indicator is used before any comes back; sometimes one indicator runs over two lessons in a row.
+  window.dpIndSched = function (tid, k, subj) {
+    const list = indList(subj), key = yr() + '|' + tid + '|' + k + '|' + subj + '|' + list.length;
+    if (SC[key]) return SC[key];
+    const days = dpDays().filter(ds => dpSubjFor(tid, ds) === subj), n = list.length, map = {};
+    if (!n) return (SC[key] = { map, list, days });
+    const r = rng(key), dbl = Math.max(0, Math.min(0.35, (days.length - n) / n)), seq = [];
+    let prev = -1;
+    while (seq.length < days.length) {
+      const o = [...Array(n).keys()];
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+      if (n > 1 && o[0] === prev) [o[0], o[n - 1]] = [o[n - 1], o[0]];
+      o.forEach(i => { seq.push(i); if (r() < dbl) seq.push(i); });
+      prev = o[n - 1];
+    }
+    days.forEach((ds, i) => map[ds] = seq[i]);
+    return (SC[key] = { map, list, days });
+  };
+  const base = dpPlan;
+  dpPlan = function (ds, tid, k) {
+    const p = base(ds, tid, k); if (!p) return p;
+    const y = ds.slice(0, 4);
+    p.rows = p.rows.filter(r => !(r.s.leftIn && r.s.leftIn <= y));
+    if (!p.rows.length) return null;
+    const sc = window.dpIndSched(tid, k, p.subj), i = sc.map[ds];
+    if (i !== undefined) p.ind = { text: sc.list[i], no: i + 1, total: sc.list.length };
+    return p;
+  };
+  const prevRoute = routeMain;
+  routeMain = function () {
+    let h = prevRoute(); const c = cur() || '';
+    if (!c.startsWith('dpPlan:') || typeof h !== 'string') return h;
+    const [ds, tid, k] = c.slice(7).split('|'), p = dpPlan(ds, tid, +k);
+    if (!p || !p.ind) return h;
+    const dv = /[ހ-޿]/.test(p.ind.text);
+    const box = `<div class="dp-card"><div class="dp-t">Curriculum indicator · ${p.ind.no} of ${p.ind.total}</div><div style="padding:11px 14px;font-size:13px;line-height:1.6;color:#334155${dv ? ';direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif;font-size:15px' : ''}">${esc(p.ind.text)}</div></div>`;
+    const at = h.indexOf('<div class="dp-card"><div class="dp-t">Learning objectives');
+    return at < 0 ? h : h.slice(0, at) + box + h.slice(at);
   };
 })();
 
