@@ -5734,8 +5734,8 @@ async function sbAuth(kind, email, password) {
   return { ok: true };
 }
 /* row <-> app mapping */
-const sbStudentRow = s => ({ id: s.id, name: s.name, dv_name: s.dvName || '', cls: s.cls || '', tch: s.tch || '', level: s.level || '', acad: s.acad || '', need: s.need || '', guardian: s.guardian || '', phone: s.phone || '', index_no: s.indexNo || '', nid: s.nid || '', address: s.address || '', program: s.program || '', goals: s.goals || [], note: s.note || '' });
-const sbStudentFromRow = r => ({ id: r.id, name: r.name || '', dvName: r.dv_name || '', cls: r.cls || '', tch: r.tch || '', level: r.level || '', acad: r.acad || '', need: r.need || '', guardian: r.guardian || '', phone: r.phone || '', indexNo: r.index_no || '', nid: r.nid || '', address: r.address || '', program: r.program || '', goals: r.goals || [], note: r.note || '' });
+const sbStudentRow = s => ({ id: s.id, name: s.name, dv_name: s.dvName || '', cls: s.cls || '', tch: s.tch || '', level: s.level || '', acad: s.acad || '', need: s.need || '', guardian: s.guardian || '', phone: s.phone || '', index_no: s.indexNo || '', nid: s.nid || '', address: s.address || '', program: s.program || '', goals: s.goals || [], note: s.note || '', left_in: s.leftIn || '' });
+const sbStudentFromRow = r => ({ id: r.id, name: r.name || '', dvName: r.dv_name || '', cls: r.cls || '', tch: r.tch || '', level: r.level || '', acad: r.acad || '', need: r.need || '', guardian: r.guardian || '', phone: r.phone || '', indexNo: r.index_no || '', nid: r.nid || '', address: r.address || '', program: r.program || '', goals: r.goals || [], note: r.note || '', leftIn: r.left_in || '' });
 async function sbUpsert(table, rows, onConflict) {
   for (let i = 0; i < rows.length; i += 500) {
     await sbReq(`/rest/v1/${table}?on_conflict=${onConflict}`, { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: rows.slice(i, i + 500) });
@@ -11006,7 +11006,7 @@ function delPurge() {
     const tel = String(s.phone || '').replace(/[^\d+]/g, '');
     return `<div class="sd-sec">Parent</div><div class="sd-card">${row('Guardian', s.guardian)}<div class="sd-r"><span>Phone</span><b>${s.phone ? esc(s.phone) : '<span style="color:#CBD5E1">—</span>'}</b>${tel ? `<a class="sd-call" href="tel:${esc(tel)}">Call</a>` : ''}</div></div>
     <div class="sd-sec">School details</div><div class="sd-card">${row('Index number', s.indexNo)}${row('NID', s.nid)}${row('Address', s.address)}${row('Programme', s.program)}</div>
-    <div class="sd-sec">Learning profile</div><div class="sd-card">${cats.length ? `<div class="sd-chips">${cats.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}<div class="sd-txt">${s.need ? esc(s.need) : '<span style="color:#94A3B8">Not written yet. Tap Edit to add.</span>'}</div></div>${typeof asLevelsCard === 'function' ? asLevelsCard(s) : ''}`;
+    <div class="sd-sec">Learning profile</div><div class="sd-card">${cats.length ? `<div class="sd-chips">${cats.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}<div class="sd-txt">${s.need ? esc(s.need) : '<span style="color:#94A3B8">Not written yet. Tap Edit to add.</span>'}</div></div>${typeof asLevelsCard === 'function' ? asLevelsCard(s) : ''}${typeof asProgressCard === 'function' ? asProgressCard(s) : ''}`;
   }
   function tabGoals(s) {
     const g = goalStats(s), total = SUBJ.reduce((n, [k]) => n + g[k].n, 0);
@@ -11768,7 +11768,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   const rec = s => { const o = { name: s.name }; YF.forEach(k => o[k] = k === 'goals' ? (s.goals || []).slice() : (s[k] || '')); return o; };
   function syncYear(list) {
     const y = yCur(), m = sy()[y] = sy()[y] || {};
-    const rows = (list || DB.students).map(s => { m[s.id] = rec(s); return { id: y + '|' + s.id, year: y, student_id: s.id, data: m[s.id] }; });
+    const rows = (list || DB.students).filter(s => !(s.leftIn && s.leftIn <= y)).map(s => { m[s.id] = rec(s); return { id: y + '|' + s.id, year: y, student_id: s.id, data: m[s.id] }; });
     if (rows.length && typeof sbActive === 'function' && sbActive()) sbUpsert('gems_student_years', rows, 'id').catch(() => { });
   }
   const up1 = sbUpsert;
@@ -11829,7 +11829,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const next = String(Number(yCur()) + 1);
     const cnt = y => Object.keys(sy()[y] || {}).length || (y === yCur() ? DB.students.length : 0);
     const html = `<div class="yr-dim" data-a="yrClose"></div><div class="yr-sh"><div class="gr"></div><h3>Academic year</h3><p>Every page shows the year you choose. Past years are read only.</p>
-      <button class="yr-o dis" data-a="yrNext"><i>${next.slice(2)}</i><span><b>${next}</b><small>Not started yet</small></span><em>Next</em></button>
+      <button class="yr-o dis" data-a="yrNext"><i>${next.slice(2)}</i><span><b>${next}</b><small>Not started yet · tap to start</small></span><em>Next</em></button>
       ${ys.map(y => `<button class="yr-o ${yView() === y ? 'on' : ''}" data-a="yrPick" data-v="${y}"><i>${y.slice(2)}</i><span><b>${y}</b><small>${y === yCur() ? 'Current' : 'Read only'} · ${cnt(y)} student${cnt(y) === 1 ? '' : 's'}</small></span><em>${y === yCur() ? 'Current' : '🔒 Read only'}</em></button>`).join('')}</div>`;
     document.body.insertAdjacentHTML('beforeend', html);
   };
@@ -11954,6 +11954,162 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     return prevRoute();
   };
   Object.assign(TOP_TITLE, { assess: 'Assessments', asm: 'Assessment' });
+})();
+
+/* ==================== Academic years (stage 3): Start new year (move up classes, leavers, teachers, lock old year, undo) + progress by year ==================== */
+(function () {
+  const yCur = () => DB.yearCur || '2026';
+  const on = () => typeof sbActive === 'function' && sbActive();
+  const YF = ['cls', 'tch', 'level', 'acad', 'need', 'program', 'goals', 'note'];
+  const rec = s => { const o = { name: s.name }; YF.forEach(k => o[k] = k === 'goals' ? (s.goals || []).slice() : (s[k] || '')); return o; };
+  const left = s => s.leftIn && s.leftIn <= yCur();
+  // current year: hide students who left before this year (they stay in past years)
+  const render2 = render;
+  render = function () {
+    const hideLeft = !yPast() && DB.students.some(left), oneYear = !yPast() && DB.yearMove;
+    if (!hideLeft && !oneYear) return render2.apply(this, arguments);
+    const live = DB.students, liveAtt = DB.att;
+    if (hideLeft) DB.students = live.filter(s => !left(s));
+    // after a new year starts, attendance numbers count this year only
+    if (oneYear) { const a = {}, y = yCur() + '-'; for (const k in liveAtt) if (k.startsWith(y)) a[k] = liveAtt[k]; DB.att = a; }
+    try { return render2.apply(this, arguments); } finally { DB.students = live; DB.att = liveAtt; }
+  };
+  // which year is current: shared between phones
+  const pull3 = sbPullAll;
+  sbPullAll = async function () {
+    await pull3.apply(this, arguments);
+    if (!on()) return;
+    const r = await sbReq('/rest/v1/gems_indicator_years?year=eq._current&select=data').catch(() => null);
+    const y = Array.isArray(r) && r[0] && r[0].data && r[0].data.year;
+    if (y && y !== DB.yearCur) { DB.yearCur = y; DB.yearMove = r[0].data.move || null; save(); render(); }
+  };
+  const pushCur = () => on() && sbUpsert('gems_indicator_years', [{ year: '_current', data: { year: yCur(), move: DB.yearMove || null } }], 'year').catch(() => { });
+
+  // next class name: LKG A → UKG A, UKG C → 1C, 3B → 4B
+  function nextName(n) {
+    n = String(n || '').trim(); let m;
+    if ((m = n.match(/^LKG\s*([A-Z])$/i))) return 'UKG ' + m[1].toUpperCase();
+    if ((m = n.match(/^UKG\s*([A-Z])$/i))) return '1' + m[1].toUpperCase();
+    if ((m = n.match(/^(\d+)\s*([A-Z]?)$/i))) return (Number(m[1]) + 1) + (m[2] || '').toUpperCase();
+    return n;
+  }
+  const norm = n => String(n || '').replace(/\s+/g, '').toLowerCase();
+  const clsByName = n => DB.classes.find(c => norm(c.name) === norm(n));
+  function plan() {
+    S.ny = S.ny || { keepTch: true, to: {} };
+    DB.students.filter(s => !left(s)).forEach(s => { if (S.ny.to[s.id] === undefined) { const cn = clsName(s.cls) || ''; S.ny.to[s.id] = s.program === 'Home schooling' ? cn : nextName(cn); } });
+    return S.ny;
+  }
+  const css = `.ny-h{background:radial-gradient(circle at 100% 0,transparent 50px,rgba(255,255,255,.06) 51px,transparent 52px,transparent 80px,rgba(255,255,255,.06) 81px,transparent 82px),linear-gradient(135deg,#1E3A8A,#0B1B4D);color:#fff;border-radius:20px;padding:16px;margin-bottom:12px}
+.ny-h b{font-size:20px;display:block}.ny-h p{font-size:12.5px;opacity:.8;margin-top:4px;line-height:1.45}
+.ny-st{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #F1F3F7}.ny-st:first-child{border:0}.ny-st .n{flex:1;min-width:0}.ny-st b{font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ny-st small{font-size:11px;color:#64748B}
+.ny-st select{border:1px solid #C7D2EC;background:#EEF2FA;color:#1E3A8A;font:700 12px inherit;font-family:inherit;border-radius:9px;padding:6px 6px;max-width:116px}.ny-st select.lv{background:#FEF2F2;border-color:#FECACA;color:#B91C1C}
+.ny-ok{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:#334155;margin:6px 0}.ny-ok i{font-style:normal;color:#067647;font-weight:800}
+.ny-warn{background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:14px;padding:11px 12px;font-size:12.5px;line-height:1.45;margin-bottom:10px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  function vNewYear() {
+    const old = yCur(), nw = String(Number(old) + 1);
+    if (yPast()) return `<div class="ny-warn">Switch to ${esc(old)} to start a new year.</div>`;
+    const mv = DB.yearMove;
+    const undo = mv && mv.to === old ? `<div class="as-card"><b style="font-size:14px">${esc(old)} was started on ${esc(fmtD(mv.at.slice(0, 10)))}</b><div class="as-sub">Started by mistake? Undo puts every student back to their ${esc(mv.from)} class, teacher and levels, and opens ${esc(mv.from)} again.</div>
+      <button class="sd-btn" style="background:#fff;color:#B91C1C;border:1px solid #FECACA" data-a="nyUndo">Undo start of ${esc(old)}</button></div>` : '';
+    const p = plan(), list = DB.students.filter(s => !left(s)).slice().sort((a, b) => (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '') || a.name.localeCompare(b.name));
+    const names = [...new Set(DB.classes.map(c => c.name).concat(Object.values(p.to).filter(v => v && v !== '__leave')))].sort();
+    const leaving = list.filter(s => p.to[s.id] === '__leave').length, newCls = [...new Set(Object.values(p.to).filter(v => v && v !== '__leave' && !clsByName(v)))];
+    return undo + `<div class="ny-h"><b>Start ${esc(nw)}</b><p>${list.length} students move from ${esc(old)} to ${esc(nw)}. ${esc(old)} is kept and locked as read only. Nothing is deleted.</p></div>
+      <div class="as-card"><div class="ny-ok"><i>✓</i><span>Every student gets a new ${esc(nw)} record. Their ${esc(old)} record stays as it is.</span></div>
+        <div class="ny-ok"><i>✓</i><span>Levels carry over: the latest ${esc(old)} assessment becomes the starting level for ${esc(nw)}.</span></div>
+        <div class="ny-ok"><i>✓</i><span>The ${esc(old)} indicator set is copied to ${esc(nw)} so you can update it.</span></div>
+        <label class="ny-ok" style="cursor:pointer"><input type="checkbox" ${p.keepTch ? 'checked' : ''} onchange="S.ny.keepTch=this.checked" style="margin-top:2px"><span><b>Keep the same teachers</b> (untick to assign teachers again)</span></label></div>
+      <div class="sd-sec">Check classes for ${esc(nw)} <span style="text-transform:none;letter-spacing:0;font-weight:600">${leaving ? leaving + ' leaving' : ''}</span></div>
+      <div class="as-card">${list.map(s => { const v = p.to[s.id]; return `<div class="ny-st"><div class="n"><b>${esc(s.name)}</b><small>${esc(clsName(s.cls) || 'No class')} → </small></div><select class="${v === '__leave' ? 'lv' : ''}" onchange="S.ny.to['${s.id}']=this.value;render()">${names.map(n => `<option ${n === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__leave" ${v === '__leave' ? 'selected' : ''}>Leaving</option></select></div>`; }).join('')}</div>
+      ${newCls.length ? `<div class="ny-warn">New classes will be made: ${esc(newCls.join(', '))}.</div>` : ''}
+      <div class="ny-warn">Only do this when ${esc(old)} has finished. To confirm, type <b>${esc(nw)}</b> below.</div>
+      <input id="ny_conf" inputmode="numeric" placeholder="Type ${esc(nw)}" style="width:100%;height:46px;border:1px solid #E2E8F0;border-radius:14px;padding:0 14px;font:inherit;font-size:15px;margin-bottom:10px">
+      <button class="sd-btn" data-a="nyStart">Start ${esc(nw)}</button>`;
+  }
+  ACT.nyStart = async () => {
+    const old = yCur(), nw = String(Number(old) + 1), p = plan();
+    if (((document.getElementById('ny_conf') || {}).value || '').trim() !== nw) return toast('Type ' + nw + ' to confirm.');
+    const list = DB.students.filter(s => !left(s));
+    // 1. keep the finished year exactly as it is (and lock it)
+    const m = (DB.sy = DB.sy || {})[old] = DB.sy[old] || {};
+    list.forEach(s => m[s.id] = rec(s));
+    const oldRows = list.map(s => ({ id: old + '|' + s.id, year: old, student_id: s.id, data: m[s.id], locked: true }));
+    DB.iy = DB.iy || {}; const set = { rb: JSON.parse(JSON.stringify(RB_DATA)), custom: JSON.parse(JSON.stringify(DB.custom || [])) };
+    DB.iy[old] = set; DB.iy[nw] = JSON.parse(JSON.stringify(set));
+    // 2. move students into the new year
+    const made = [];
+    list.forEach(s => {
+      const v = p.to[s.id];
+      if (v === '__leave') { s.leftIn = nw; return; }
+      let c = clsByName(v); if (!c && v) { c = { id: uid(), name: v, tch: '' }; DB.classes.push(c); made.push(c); }
+      if (c) s.cls = c.id;
+      if (!p.keepTch) s.tch = '';
+    });
+    DB.yearMove = { from: old, to: nw, at: new Date().toISOString() };
+    DB.yearCur = nw; S.year = ''; S.ny = null; save();
+    if (on()) {
+      try {
+        await sbUpsert('gems_student_years', oldRows, 'id');
+        await sbUpsert('gems_indicator_years', [{ year: old, data: DB.iy[old], locked: true }, { year: nw, data: DB.iy[nw] }], 'year');
+        if (made.length) await sbUpsert('gems_groups', made.map(g => ({ id: g.id, name: g.name, teacher_id: '' })), 'id');
+        await sbUpsert('gems_students', DB.students.map(sbStudentRow), 'id');
+        await pushCur();
+      } catch (e) { console.warn(e); toast('Saved on this phone. It will sync when online.'); }
+    }
+    toast(nw + ' started. ' + old + ' is saved and locked.'); pop(); render();
+  };
+  ACT.nyUndo = async () => {
+    const mv = DB.yearMove; if (!mv || mv.to !== yCur()) return;
+    if (!confirm('Undo the start of ' + mv.to + '? Students go back to their ' + mv.from + ' class, teacher and levels.')) return;
+    const m = (DB.sy || {})[mv.from] || {};
+    DB.students.forEach(s => { const r = m[s.id]; if (s.leftIn === mv.to) s.leftIn = ''; if (r) YF.forEach(k => { if (r[k] !== undefined) s[k] = k === 'goals' ? (r.goals || []).slice() : r[k]; }); });
+    if (DB.sy) delete DB.sy[mv.to]; if (DB.iy) delete DB.iy[mv.to];
+    DB.yearCur = mv.from; DB.yearMove = null; S.year = ''; save();
+    if (on()) {
+      try {
+        await sbReq('/rest/v1/gems_student_years?year=eq.' + encodeURIComponent(mv.to), { method: 'DELETE' });
+        await sbReq('/rest/v1/gems_indicator_years?year=eq.' + encodeURIComponent(mv.to), { method: 'DELETE' });
+        await sbUpsert('gems_student_years', Object.keys(m).map(id => ({ id: mv.from + '|' + id, year: mv.from, student_id: id, data: m[id], locked: false })), 'id');
+        await sbUpsert('gems_students', DB.students.map(sbStudentRow), 'id');
+        await pushCur();
+      } catch (e) { console.warn(e); }
+    }
+    toast('Back to ' + mv.from + '.'); render();
+  };
+  ACT.yrNext = () => { document.querySelectorAll('.yr-dim,.yr-sh').forEach(x => x.remove()); if (cur() !== 'newYear') push('newYear'); };
+
+  // ---------- progress by year (student page) ----------
+  const lv = (a, k) => { const m = String(a || '').match(new RegExp(k + ':\\s*L(\\d)')); return m ? 'L' + m[1] : '–'; };
+  function yearsOf(s) {
+    const out = {};
+    Object.keys(DB.sy || {}).forEach(y => { const r = DB.sy[y][s.id]; if (r) out[y] = r; });
+    if (!s.leftIn || s.leftIn > yCur()) out[yCur()] = rec(s);
+    return Object.keys(out).sort().map(y => ({ y, r: out[y] }));
+  }
+  function attY(sid, y) { let ok = 0, t = 0; for (const k in DB.att) { if (!k.startsWith(y + '-')) continue; const v = DB.att[k][sid]; if (!v) continue; t++; if (v !== 'A') ok++; } return t ? Math.round(ok / t * 100) + '%' : '–'; }
+  window.asProgressCard = function (s) {
+    const ys = yearsOf(s); if (!ys.length) return '';
+    const rows = [['Class', x => esc(clsName(x.r.cls) || '–')], ['Teacher', x => esc(((tchOf(x.r.tch) || {}).name || '–').split(' ')[0])], ['English', x => lv(x.r.acad, 'E')], ['Dhivehi', x => lv(x.r.acad, 'D')], ['Maths', x => lv(x.r.acad, 'M')], ['Attendance', x => attY(s.id, x.y)], ['ICP goals', x => (x.r.goals || []).length]];
+    return `<div class="sd-sec">Progress by year <button data-a="pyPdf" data-v="${esc(s.id)}">PDF</button></div><div class="sd-card" style="padding:4px 14px 8px;overflow-x:auto"><table class="as-tbl"><tr><th></th>${ys.map(x => `<th style="${x.y === yView() ? 'color:#1E3A8A' : ''}">${esc(x.y)}</th>`).join('')}</tr>${rows.map(([l, f]) => `<tr><td>${l}</td>${ys.map(x => `<td>${f(x)}</td>`).join('')}</tr>`).join('')}</table>
+      ${ys.length === 1 ? `<div class="as-sub" style="padding:4px 0 6px">Next year’s results will appear here beside ${esc(ys[0].y)} so you can compare.</div>` : ''}</div>`;
+  };
+  ACT.pyPdf = d => {
+    const s = DB.students.find(x => x.id === d.v); if (!s) return;
+    try {
+      const ys = yearsOf(s);
+      const doc = new PdfDoc({ title: 'Progress by year', sub: s.name, brand: typeof PDF_BRAND === 'function' ? PDF_BRAND() : undefined });
+      doc.meta([['Student', s.name], ['Index', s.indexNo || '–'], ['Years', ys.map(x => x.y).join(', ')], ['Printed', fmtD(today())]]);
+      const rows = [['Class', x => clsName(x.r.cls) || '–'], ['Teacher', x => (tchOf(x.r.tch) || {}).name || '–'], ['Programme', x => x.r.program || '–'], ['English level', x => lv(x.r.acad, 'E')], ['Dhivehi level', x => lv(x.r.acad, 'D')], ['Maths level', x => lv(x.r.acad, 'M')], ['Attendance', x => attY(s.id, x.y)], ['ICP goals', x => String((x.r.goals || []).length)]];
+      const w = Math.floor(70 / Math.max(1, ys.length));
+      doc.table([{ h: '', w: 30 }].concat(ys.map(x => ({ h: x.y, w, align: 'center' }))), rows.map(([l, f]) => [{ t: l, b: true }].concat(ys.map(x => String(f(x))))));
+      exportBlob('Progress - ' + s.name, doc.build(), 'pdf');
+    } catch (e) { console.warn(e); toast('Could not create the PDF on this device.'); }
+  };
+  const prevRoute = routeMain;
+  routeMain = function () { return (cur() || '') === 'newYear' ? vNewYear() : prevRoute(); };
+  Object.assign(TOP_TITLE, { newYear: 'Start new year' });
 })();
 
 function boot() {
