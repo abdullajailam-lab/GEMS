@@ -11504,10 +11504,11 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const p = base(ds, tid, k); if (!p) return p;
     const seed = dpDays().indexOf(ds);
     // students marked absent that day: shown as (Absent), left out of the activities
-    const absent = sid => { for (const key in DB.att) if (key.startsWith(ds + '|') && DB.att[key][sid] === 'A') return true; return false; };
-    p.rows.forEach(r => { r.absent = absent(r.s.id); if (r.absent) r.task = 'Absent – no task today.'; });
-    p.absentN = p.rows.filter(r => r.absent).length;
-    if (p.absentN) {
+    const mark = sid => { let m = ''; for (const key in DB.att) if (key.startsWith(ds + '|')) { const v = DB.att[key][sid]; if (v === 'A') return 'A'; if (v === 'M') m = 'M'; } return m; };
+    p.rows.forEach(r => { const m = mark(r.s.id); r.absent = !!m; r.away = m === 'A' ? 'Absent' : m === 'M' ? 'Mainstream' : ''; if (m === 'A') r.task = 'Absent – no task today.'; if (m === 'M') r.task = 'In mainstream class – no task today.'; });
+    p.absentN = p.rows.filter(r => r.away === 'Absent').length; p.mainN = p.rows.filter(r => r.away === 'Mainstream').length;
+    p.awayTxt = [p.absentN ? p.absentN + ' absent' : '', p.mainN ? p.mainN + ' mainstream' : ''].filter(Boolean).join(' · ');
+    if (p.absentN || p.mainN) {
       const here = p.rows.filter(r => !r.absent);
       const lvs = [...new Set(here.map(r => r.lv))].sort();
       p.groups = lvs.map(lv => ({ lv, names: here.filter(r => r.lv === lv).map(r => r.s.name.split(' ')[0]), task: DP_LIB[p.subj][lv].tasks[seed % 3], focus: DP_LIB[p.subj][lv].focus }));
@@ -11532,12 +11533,12 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const t = tchOf(p.tid), sj = p.subj === 'Mathematics' ? 'Maths' : p.subj, dvx = x => /[ހ-޿]/.test(x);
     const box = (l, body) => `<div class="dp-card"><div class="dp-t">${l}</div><div style="padding:11px 14px;font-size:13px;line-height:1.5;color:#334155">${body}</div></div>`;
     const ul = a => a.map(x => `<div style="display:flex;gap:8px;margin-bottom:4px"><span style="color:#1E3A8A">•</span><span>${x}</span></div>`).join('');
-    return `<div class="sd-hero" style="margin-bottom:12px"><div style="font-size:11px;opacity:.7;font-weight:700;letter-spacing:.5px">DAILY LESSON PLAN</div><b style="font-size:18px;display:block;margin-top:4px">${esc(sj)} · ${esc(p.time)}</b><div style="font-size:12.5px;opacity:.8;margin-top:2px">${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(p.term)} Week ${p.week}</div><div class="sd-tags"><span>${esc(t ? t.name : '')}</span><span>${p.rows.length} student${p.rows.length === 1 ? '' : 's'}${p.absentN ? ' · ' + p.absentN + ' absent' : ''}</span>${p.home ? '<span>Home school</span>' : ''}</div></div>
+    return `<div class="sd-hero" style="margin-bottom:12px"><div style="font-size:11px;opacity:.7;font-weight:700;letter-spacing:.5px">DAILY LESSON PLAN</div><b style="font-size:18px;display:block;margin-top:4px">${esc(sj)} · ${esc(p.time)}</b><div style="font-size:12.5px;opacity:.8;margin-top:2px">${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(p.term)} Week ${p.week}</div><div class="sd-tags"><span>${esc(t ? t.name : '')}</span><span>${p.rows.length} student${p.rows.length === 1 ? '' : 's'}${p.awayTxt ? ' · ' + p.awayTxt : ''}</span>${p.home ? '<span>Home school</span>' : ''}</div></div>
       <div class="dp-btns" style="grid-template-columns:1fr"><button class="p" data-a="dpOnePdf" data-v="${esc(v)}">Download PDF</button></div>
       ${box('Learning objectives', ul(p.objs.map(o => `<b>Level ${o.lv}:</b> Students will be able to ${esc(o.obj)}.`)))}
       ${box('Success criteria', ul(p.objs.map(o => `<b>Level ${o.lv}:</b> ${esc(o.ok)}.`)))}
       ${box('Key words', esc(p.voc))}
-      <div class="sd-sec">Students · level · goal</div><div class="dp-card">${p.rows.map(r => `<div style="padding:11px 14px;border-top:1px solid #F1F3F7"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13.5px">${esc(r.s.name)}${r.absent ? ' <span style="color:#B91C1C">(Absent)</span>' : ''}</b><span class="dp-lv">L${r.lv}</span></div><div style="font-size:12.5px;color:#334155;margin-top:4px;${dvx(r.goal) ? 'direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif;font-size:15px' : ''}">${esc(r.goal)}</div><div style="font-size:12px;color:#64748B;margin-top:4px"><b style="color:#1E3A8A;font-size:12px;display:inline">Task:</b> ${esc(r.task)}</div></div>`).join('')}</div>
+      <div class="sd-sec">Students · level · goal</div><div class="dp-card">${p.rows.map(r => `<div style="padding:11px 14px;border-top:1px solid #F1F3F7"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13.5px">${esc(r.s.name)}${r.away ? ` <span style="color:${r.away === 'Absent' ? '#B91C1C' : '#1D4ED8'}">(${r.away})</span>` : ''}</b><span class="dp-lv">L${r.lv}</span></div><div style="font-size:12.5px;color:#334155;margin-top:4px;${dvx(r.goal) ? 'direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif;font-size:15px' : ''}">${esc(r.goal)}</div><div style="font-size:12px;color:#64748B;margin-top:4px"><b style="color:#1E3A8A;font-size:12px;display:inline">Task:</b> ${esc(r.task)}</div></div>`).join('')}</div>
       <div class="sd-sec">Lesson · 45 mins</div>
       ${box('Introduction · 5 mins', esc(p.intro))}
       ${box('Teacher modelling · 8 mins', esc(p.model))}
@@ -11565,7 +11566,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     d.text(dOf(p.ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), M + W, y + 21, { size: 8.5, color: MU, align: 'right' });
     y += 42; d.rect(M, y, W, 2, NV); y += 8;
     const t = tchOf(p.tid);
-    const cells = [['Teacher', t ? t.name : ''], ['Subject', p.subj === 'Mathematics' ? 'Maths' : p.subj], ['Time', p.time], ['Term / Week', p.term + ' · Week ' + p.week], ['Group', p.rows.length + ' student' + (p.rows.length === 1 ? '' : 's') + (p.absentN ? ' · ' + p.absentN + ' absent' : p.home ? ' · Home school' : '')]];
+    const cells = [['Teacher', t ? t.name : ''], ['Subject', p.subj === 'Mathematics' ? 'Maths' : p.subj], ['Time', p.time], ['Term / Week', p.term + ' · Week ' + p.week], ['Group', p.rows.length + ' student' + (p.rows.length === 1 ? '' : 's') + (p.awayTxt ? ' · ' + [p.absentN ? p.absentN + ' A' : '', p.mainN ? p.mainN + ' M' : ''].filter(Boolean).join(' · ') : p.home ? ' · Home school' : '')]];
     const cw = W / 5;
     cells.forEach((c, i) => { const x = M + i * cw; d.rect(x, y, cw, 30, null, BD, 0.7); d.text(c[0], x + 5, y + 4, { size: 8, bold: true, color: INK }); d.text(pdfFit(c[1], cw - 10, false, 8.5), x + 5, y + 16, { size: 8.5, color: INK }); });
     y += 36;
@@ -11600,16 +11601,16 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     d.rect(M, y, W, 15, '#EEF2F9'); ['Student', 'Level', 'ICP goal (indicator)', 'Task for this student'].forEach((h, i) => { d.rect(cx[i], y, col[i], 15, null, BD, 0.7); d.text(h, i === 1 ? cx[i] + col[i] / 2 : cx[i] + pad, y + 4, { size: 8, bold: true, color: INK, align: i === 1 ? 'center' : undefined }); });
     y += 15;
     p.rows.forEach(r => {
-      const nm = pdfWrap(r.s.name, col[0] - 2 * pad, true, fs), cl = (r.absent ? '(Absent)' : '') || clsName(r.s.cls) || '';
+      const nm = pdfWrap(r.s.name, col[0] - 2 * pad, true, fs), cl = (r.away ? '(' + r.away + ')' : '') || clsName(r.s.cls) || '';
       const isDv = !r.absent && /[ހ-޿]/.test(r.goal), g = r.absent ? '-' : (r.goal.length > 170 ? r.goal.slice(0, 167) + '…' : r.goal);
       const img = isDv ? dpThaanaImg(g, col[2] - 2 * pad) : null;
       const gl = isDv ? [] : pdfWrap(g, col[2] - 2 * pad, false, fs), tl = pdfWrap(r.task, col[3] - 2 * pad, false, fs);
       const h = Math.max((nm.length + (cl ? 1 : 0)) * lh, img ? img.ptH : gl.length * lh, tl.length * lh, lh) + 2 * pad;
       need(h);
-      if (r.absent) d.rect(M, y, W, h, '#FBF1F1');
+      if (r.absent) d.rect(M, y, W, h, r.away === 'Absent' ? '#FBF1F1' : '#EEF4FF');
       col.forEach((w, i) => d.rect(cx[i], y, w, h, null, BD, 0.7));
       nm.forEach((ln, i) => d.text(ln, cx[0] + pad, y + pad + i * lh, { size: fs, bold: true, color: INK }));
-      if (cl) d.text(cl, cx[0] + pad, y + pad + nm.length * lh, { size: fs, bold: !!r.absent, color: r.absent ? '#B91C1C' : MU });
+      if (cl) d.text(cl, cx[0] + pad, y + pad + nm.length * lh, { size: fs, bold: !!r.absent, color: r.away === 'Absent' ? '#B91C1C' : r.away ? '#1D4ED8' : MU });
       d.text('L' + r.lv, cx[1] + col[1] / 2, y + pad, { size: fs, color: INK, align: 'center' });
       if (img) d.photoAt(img, cx[2] + pad, y + pad, img.ptW, img.ptH); else gl.forEach((ln, i) => d.text(ln, cx[2] + pad, y + pad + i * lh, { size: fs, color: INK }));
       tl.forEach((ln, i) => d.text(ln, cx[3] + pad, y + pad + i * lh, { size: fs, color: INK }));
