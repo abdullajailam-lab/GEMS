@@ -11268,6 +11268,118 @@ async function dpPdf(list, name) {
   };
 })();
 
+/* ==================== Daily lesson plans: fast text PDF for any date range (Dhivehi goals drawn as pictures) + tidier page ==================== */
+const DP_TH_CACHE = {};
+function dpThaanaImg(txt, wPt) {
+  const key = wPt + '|' + txt; if (DP_TH_CACHE[key]) return DP_TH_CACHE[key];
+  const k = 3, size = 11 * k, lh = size * 1.55, W = Math.round(wPt * k);
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  const font = `${size}px Faruma, 'MV Boli', 'Noto Sans Thaana', 'Thaana Sangam MN', sans-serif`;
+  cx.font = font;
+  const words = String(txt).split(/\s+/), lines = []; let cur = '';
+  words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (cx.measureText(t).width > W - 4 && cur) { lines.push(cur); cur = w; } else cur = t; });
+  if (cur) lines.push(cur);
+  cv.width = W; cv.height = Math.max(1, Math.round(lines.length * lh + size * 0.4));
+  cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.font = font; cx.fillStyle = '#0F172A'; cx.direction = 'rtl'; cx.textAlign = 'right'; cx.textBaseline = 'top';
+  lines.forEach((ln, i) => cx.fillText(ln, W - 2, i * lh + size * 0.2));
+  const b64 = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
+  return (DP_TH_CACHE[key] = { bin: atob(b64), w: cv.width, h: cv.height, ptW: wPt, ptH: cv.height / k });
+}
+function dpVecPlan(d, p, first) {
+  if (!first) d.newPage(false);
+  const M = d.M, W = d.W - 2 * M, t = tchOf(p.tid), sj = p.subj === 'Mathematics' ? 'Maths' : p.subj;
+  d.text('DAILY LESSON PLAN', M, d.y, { size: 8, bold: true, color: PDFC.muted, sp: 0.8 });
+  d.text(dOf(p.ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), d.W - M, d.y, { size: 9, bold: true, color: PDFC.navy, align: 'right' });
+  d.y += 16;
+  d.meta([['Teacher', t ? t.name : ''], ['Subject', sj + (p.home ? ' · Home school' : '')], ['Time', p.time + ' (45 min)'], ['Term / Week', p.term + ' · Week ' + p.week]]);
+  d.section('Students · level · ICP goal · task');
+  p.rows.forEach(r => {
+    const isDv = /[ހ-޿]/.test(r.goal);
+    const img = isDv ? dpThaanaImg(r.goal, W - 14) : null;
+    const gLines = isDv ? null : pdfWrap(r.goal, W - 14, false, 9);
+    const tLines = pdfWrap('Task: ' + r.task, W - 14, false, 9);
+    const h = 16 + (img ? img.ptH + 3 : gLines.length * 13) + tLines.length * 13 + 8;
+    d.ensure(h);
+    d.text(r.s.name, M, d.y, { size: 10, bold: true });
+    d.text('Level ' + r.lv + (clsName(r.s.cls) ? '  ·  ' + clsName(r.s.cls) : ''), d.W - M, d.y, { size: 8.5, bold: true, color: PDFC.navy, align: 'right' });
+    d.y += 15;
+    if (img) { d.photoAt(img, M + 14, d.y, img.ptW, img.ptH); d.y += img.ptH + 3; }
+    else { gLines.forEach((ln, i) => d.text(ln, M + 14, d.y + i * 13, { size: 9, color: PDFC.ink })); d.y += gLines.length * 13; }
+    tLines.forEach((ln, i) => d.text(ln, M + 14, d.y + i * 13, { size: 9, color: PDFC.muted })); d.y += tLines.length * 13 + 4;
+    d.line(M, d.y, d.W - M, d.y, PDFC.line, 0.6); d.y += 5;
+  });
+  d.section('Lesson');
+  const block = (l, txt) => { const ls = pdfWrap(txt, W - 110, false, 9.5); d.ensure(ls.length * 13.5 + 8); d.text(l, M, d.y, { size: 9.5, bold: true, color: PDFC.ink }); ls.forEach((ln, i) => d.text(ln, M + 110, d.y + i * 13.5, { size: 9.5 })); d.y += ls.length * 13.5 + 7; };
+  block('Introduction (5 min)', p.intro);
+  p.groups.forEach((g, i) => block(i ? '' : 'Main (30 min)', 'Level ' + g.lv + ' (' + g.names.join(', ') + '): ' + g.focus + '. ' + g.task));
+  block('Conclusion (10 min)', p.concl);
+  block('Assessment', 'Observation, oral questioning, work sample. Mark FA / MA / A for each student.');
+  block('Resources', p.res);
+  d.sign(['Teacher', 'Leading teacher']);
+  d.text('GEMS plan book · prepared ' + fmtD(DP_PREP) + ' from each student’s ICP goals and subject level.', M, d.y, { size: 7.5, color: PDFC.muted });
+}
+dpPdf = async function (list, name) {
+  if (!list.length) return toast('No lesson plans for this choice.');
+  toast('Creating PDF… ' + list.length + ' plan' + (list.length === 1 ? '' : 's'));
+  await new Promise(r => setTimeout(r, 60));
+  try {
+    try { await meetingLogo(); } catch (e) { }
+    const d = new PdfDoc({ title: 'Daily lesson plans', brand: { school: DB.school || 'Milandhoo School' } });
+    for (let i = 0; i < list.length; i++) { dpVecPlan(d, list[i], i === 0); if (i % 150 === 149) await new Promise(r => setTimeout(r, 0)); }
+    const out = d.build();
+    exportBlob(name, out instanceof Blob ? out : new Blob([out], { type: 'application/pdf' }), 'pdf');
+  } catch (e) { console.warn(e); toast('Could not create the PDF on this device.'); }
+};
+(function () {
+  const css = `.dp-top{display:flex;align-items:stretch;gap:8px;margin:2px 0 10px}.dp-top>button{width:44px;border-radius:14px;border:1px solid #E2E8F0;background:#fff;color:#1E3A8A;font-size:22px;font-family:inherit;flex:none}
+.dp-dt{flex:1;position:relative;background:#0B1B4D;color:#fff;border-radius:16px;padding:10px 12px;text-align:center}.dp-dt b{display:block;font-size:16px}.dp-dt span{font-size:12px;opacity:.75}
+.dp-dt input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0}
+.dp-pdfbar{display:flex;gap:8px;margin-bottom:12px}.dp-pdfbar button{flex:1;height:44px;border-radius:13px;border:1px solid #E2E8F0;background:#fff;color:#1E3A8A;font-weight:700;font-size:13px;font-family:inherit}
+.dp-range{background:#fff;border:1px solid #EBEEF3;border-radius:18px;padding:12px 14px;margin-bottom:12px}.dp-range .rw{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #F1F3F7}.dp-range .rw:last-of-type{border:0}
+.dp-range .rw span{width:44px;font-size:12.5px;color:#64748B;font-weight:600}.dp-range input{flex:1;min-width:0;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 10px;font:inherit;color:#0F172A;background:#F8FAFC}
+.dp-quick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}.dp-quick button{border:1px solid #E2E8F0;background:#fff;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;color:#1E3A8A;font-family:inherit}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  ACT.dpPdfOpen = () => { S.dpPdfOpen = !S.dpPdfOpen; render(); };
+  ACT.dpQuick = d => {
+    const ds = S.dpDate || dpDays()[0], days = dpDays(), info = dayInfo(ds);
+    let a = ds, b = ds;
+    if (d.v === 'week') { const w = days.filter(x => { const i = dayInfo(x); return i.week === info.week && (i.term || {}).n === (info.term || {}).n; }); a = w[0]; b = w[w.length - 1]; }
+    if (d.v === 'month') { const m = days.filter(x => x.slice(0, 7) === ds.slice(0, 7)); a = m[0]; b = m[m.length - 1]; }
+    if (d.v === 'term') { const t = days.filter(x => (dayInfo(x).term || {}).n === (info.term || {}).n); a = t[0]; b = t[t.length - 1]; }
+    if (d.v === 'year') { a = days[0]; b = days[days.length - 1]; }
+    S.dpFrom = a; S.dpTo = b; render();
+  };
+  ACT.dpRangePdf = () => {
+    const f = (document.getElementById('dp_from') || {}).value || S.dpFrom, t = (document.getElementById('dp_to') || {}).value || S.dpTo;
+    if (!f || !t) return toast('Choose From and To dates.');
+    const a = f <= t ? f : t, b = f <= t ? t : f;
+    const days = dpDays().filter(x => x >= a && x <= b);
+    if (!days.length) return toast('No school days between these dates.');
+    const list = days.flatMap(x => dpPlansOn(x, S.dpT || ''));
+    dpPdf(list, 'Lesson plans ' + a + ' to ' + b + (S.dpT ? ' - ' + ((tchOf(S.dpT) || {}).name || '') : ' - all teachers'));
+  };
+  const prevDay = window.vDpDay;
+  window.vDpDay = function () {
+    let h = prevDay();
+    const ds = S.dpDate || (h.match(/id="dp_date"[^>]*value="([\d-]+)"/) || [])[1] || dpDays()[0], info = dayInfo(ds);
+    // new date header: tap the date to pick a day
+    h = h.replace(/<div class="dp-hd">[\s\S]*?<\/label>/, `<div class="dp-top"><button data-a="dpStep" data-v="-1">‹</button><div class="dp-dt"><b>${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span>${esc(info.term ? 'Term ' + info.term.n + ' · Week ' + info.week + ' · tap to change' : 'tap to change')}</span><input id="dp_date" type="date" min="2026-01-27" max="2026-12-17" value="${ds}" onchange="ACT.dpPick()"></div><button data-a="dpStep" data-v="1">›</button></div>`);
+    // PDF: one button, opens the date range box
+    const tn = S.dpT ? esc((tchOf(S.dpT) || {}).name || '') : 'all teachers';
+    const range = S.dpPdfOpen ? `<div class="dp-range"><div style="font-weight:700;font-size:13.5px;margin-bottom:4px">PDF · ${tn}</div>
+      <div class="dp-quick"><button data-a="dpQuick" data-v="day">This day</button><button data-a="dpQuick" data-v="week">This week</button><button data-a="dpQuick" data-v="month">This month</button><button data-a="dpQuick" data-v="term">This term</button><button data-a="dpQuick" data-v="year">Full year</button></div>
+      <div class="rw"><span>From</span><input id="dp_from" type="date" min="2026-01-27" max="2026-12-17" value="${esc(S.dpFrom || ds)}" onchange="S.dpFrom=this.value"></div>
+      <div class="rw"><span>To</span><input id="dp_to" type="date" min="2026-01-27" max="2026-12-17" value="${esc(S.dpTo || ds)}" onchange="S.dpTo=this.value"></div>
+      <button class="sd-btn" data-a="dpRangePdf" style="margin-top:8px">Download PDF</button></div>` : '';
+    h = h.replace(/<div class="dp-card" style="padding:12px 14px"><div style="font-weight:700;font-size:13.5px;margin-bottom:8px">PDF by date<\/div>[\s\S]*?data-a="dpRangePdf"[^>]*>[\s\S]*?<\/button><\/div>/, `<div class="dp-pdfbar"><button data-a="dpPdfOpen" style="${S.dpPdfOpen ? 'background:#1E3A8A;color:#fff;border-color:#1E3A8A' : ''}">${S.dpPdfOpen ? 'Close PDF' : 'Download PDF (choose dates)'}</button></div>${range}`);
+    return h;
+  };
+  vPlans = function () {
+    return `<div class="between"><h1>Lesson plans</h1><button class="btn sm" data-a="stack" data-v="planNew">${ico('plus', 18)}New plan</button></div>` + window.vDpDay();
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
