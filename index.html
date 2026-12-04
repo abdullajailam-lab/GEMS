@@ -1467,7 +1467,7 @@ function dayInfo(ds) {
 const OFF_STATES = { hol: 1, wknd: 1, brk: 1 };
 function offDay(ds) {
   if (!ds) return false;
-  try { const i = dayInfo(ds); return OFF_STATES[i.state] ? i.label : false; } catch (e) { return false; }
+  try { const i = dayInfo(ds); if (i.state === 'wknd' && dOf(ds).getDay() === 6) return false; /* Saturday open for extra classes */ return OFF_STATES[i.state] ? i.label : false; } catch (e) { return false; }
 }
 function offDayWhy(ds) { const w = offDay(ds); if (!w) return ''; const dow = dOf(ds).getDay(); return dow === 5 ? 'Friday' : dow === 6 ? 'Saturday' : w; }
 function nextEvent(ds) { return allEvents().filter(e => e.s > ds && e.k !== 'tr').sort((a, b) => a.s.localeCompare(b.s))[0] || null; }
@@ -9824,13 +9824,13 @@ function indIcpApply() {
       return `<button class="at-t ${t.id === tid ? 'on' : ''}" data-a="pickTch" data-v="${t.id}"><div class="c">${esc(ini(t.name))}${l.length ? (done ? `<em>${tick}</em>` : '<em class="no"></em>') : ''}</div><small>${esc(String(t.name).trim().split(/\s+/)[0])}</small><span>${m}/${l.length}</span></button>`;
     }).join('');
     const d0 = dOf(S.date), sun = new Date(d0); sun.setDate(d0.getDate() - d0.getDay());
-    const days = [0, 1, 2, 3, 4].map(i => { const x = new Date(sun); x.setDate(sun.getDate() + i); const ds = ld(x); const has = Object.keys(DB.att[ds + '|T:' + tid] || {}).length;
+    const days = [0, 1, 2, 3, 4, 6].map(i => { const x = new Date(sun); x.setDate(sun.getDate() + i); const ds = ld(x); const has = Object.keys(DB.att[ds + '|T:' + tid] || {}).length;
       return `<button class="at-d ${ds === S.date ? 'on' : ''} ${offDay(ds) ? 'off' : ''}" data-a="atDay" data-v="${ds}"><span>${x.toLocaleDateString('en', { weekday: 'short' })}</span><b>${x.getDate()}</b><i class="${has ? 'y' : ''}"></i></button>`; }).join('');
     const w = v => list.length ? (v / list.length * 100).toFixed(1) : 0;
     const rows = list.length ? list.map(s => `<div class="at-r"><div class="at-av">${esc(ini(s.name))}</div><div class="at-n"><b>${esc(s.name)}</b><span>${clsName(s.cls) ? esc(clsName(s.cls)) + ' · ' : ''}${rateOf(s.id)}</span></div><div class="at-sg">${['P', 'L', 'A', 'M'].map(v => `<button class="${rec[s.id] === v ? v : ''}" data-a="mark" data-id="${s.id}" data-v="${v}">${v}</button>`).join('')}</div></div>`).join('') : '<div class="at-empty">No students under this teacher yet.</div>';
     return `<div class="at-hd"><div><small>${esc(fmtD(S.date, { weekday: 'long', day: 'numeric', month: 'long' }))}</small><h1>Attendance</h1></div><button class="at-rep" data-a="attPdf"><svg class="at-ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg>Report</button></div>
     ${DB.teachers.length ? `<div class="at-tch">${tch}</div>` : '<div class="at-empty">Add teachers first.</div>'}
-    <div class="at-wk"><button class="at-ar" data-a="dayStep" data-v="-7" aria-label="Previous week">‹</button><div class="at-days">${days}</div><button class="at-ar" data-a="dayStep" data-v="7" aria-label="Next week">›</button></div>
+    <div class="at-wk"><button class="at-ar" data-a="dayStep" data-v="-7" aria-label="Previous week">‹</button><div class="at-days" style="grid-template-columns:repeat(6,1fr)">${days}</div><button class="at-ar" data-a="dayStep" data-v="7" aria-label="Next week">›</button></div>
     ${S.date !== today() ? '<div style="text-align:center;margin-top:8px"><button class="lnk" data-a="dayToday">Go to today</button></div>' : ''}
     <div class="at-sum"><div class="at-sr"><div><small>${esc(me ? String(me.name).trim() : '')} · ${list.length} student${list.length === 1 ? '' : 's'}</small><b>${marked} of ${list.length} marked</b></div><button class="at-all" data-a="markAll" ${list.length ? '' : 'disabled'}>All present</button></div>
       <div class="at-bar"><i style="width:${w(c.P)}%;background:#fff"></i><i style="width:${w(c.L)}%;background:#FBBF24"></i><i style="width:${w(c.A)}%;background:#F87171"></i><i style="width:${w(c.M)}%;background:#93C5FD"></i></div>
