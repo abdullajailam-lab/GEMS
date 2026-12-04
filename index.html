@@ -11284,7 +11284,7 @@ async function dpPdf(list, name) {
       ${chips}
       <div class="dp-card" style="padding:12px 14px"><div style="font-weight:700;font-size:13.5px;margin-bottom:8px">PDF by date</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:11.5px;color:#64748B">From<input id="dp_from" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${esc(S.dpFrom || ds)}" onchange="S.dpFrom=this.value" style="width:100%;margin-top:3px;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 8px;font:inherit;color:#0F172A;background:#fff"></label><label style="font-size:11.5px;color:#64748B">To<input id="dp_to" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${esc(S.dpTo || ds)}" onchange="S.dpTo=this.value" style="width:100%;margin-top:3px;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 8px;font:inherit;color:#0F172A;background:#fff"></label></div>
       <button class="sd-btn" data-a="dpRangePdf" style="margin-top:10px">Download PDF${S.dpT ? ' · ' + esc((tchOf(S.dpT) || {}).name || '') : ' · all teachers'}</button></div>
-      ${Object.keys(by).map(t => `<div class="dp-card"><div class="dp-t">${esc(t === '_' ? 'Other plans' : ((tchOf(t) || {}).name || 'Teacher'))}<span style="font-size:11.5px;color:#64748B;font-weight:600">${by[t].length + (own[t] || []).length} lessons</span></div>${ownRows(t)}${by[t].map(p => `<div class="dp-r" data-a="stack" data-v="dpPlan:${ds}|${t}|${p.k}"><div class="dp-s">${abbr[p.subj]}</div><div class="t"><b>${esc(p.time)} · ${esc(p.subj === 'Mathematics' ? 'Maths' : p.subj)}${p.home ? ' · Home school' : ''}</b>${p.ind ? `<small style="color:#1E3A8A;font-weight:700">Indicator ${p.ind.no} of ${p.ind.total}</small>` : ''}<small>${p.groups.map(g => `<span class="dp-lv">L${g.lv}</span>${esc(g.names.join(', '))}`).join(' ')}</small></div><span style="color:#CBD5E1;font-size:20px">›</span></div>`).join('')}</div>`).join('') || '<div class="dp-note">No lessons for this choice.</div>'}
+      ${Object.keys(by).map(t => `<div class="dp-card"><div class="dp-t">${esc(t === '_' ? 'Other plans' : ((tchOf(t) || {}).name || 'Teacher'))}<span style="font-size:11.5px;color:#64748B;font-weight:600">${by[t].length + (own[t] || []).length} lessons</span></div>${ownRows(t)}${by[t].map(p => `<div class="dp-r" data-a="stack" data-v="dpPlan:${ds}|${t}|${p.k}"><div class="dp-s">${abbr[p.subj]}</div><div class="t"><b>${esc(p.time)} · ${esc(p.subj === 'Mathematics' ? 'Maths' : p.subj)}${p.home ? ' · Home school' : ''}</b>${p.ind ? `<small style="color:#1E3A8A;font-weight:700">Indicator${p.ind.n > 1 ? 's' : ''} ${p.ind.no} of ${p.ind.total}</small>` : ''}<small>${p.groups.map(g => `<span class="dp-lv">L${g.lv}</span>${esc(g.names.join(', '))}`).join(' ')}</small></div><span style="color:#CBD5E1;font-size:20px">›</span></div>`).join('')}</div>`).join('') || '<div class="dp-note">No lessons for this choice.</div>'}
       <div class="dp-note">Each plan uses the timetable groups, the student’s English, Dhivehi or Maths level, and their own ICP goals. Every subject indicator is spread across the whole year, so all indicators are covered. Prepared ${esc(fmtD(DP_PREP))}.</div>`;
   }
   function vDpPlan(v) {
@@ -11386,10 +11386,20 @@ dpPdf = async function (list, name) {
 .dp-pdfbar{display:flex;gap:8px;margin-bottom:12px}.dp-pdfbar button{flex:1;height:44px;border-radius:13px;border:1px solid #E2E8F0;background:#fff;color:#1E3A8A;font-weight:700;font-size:13px;font-family:inherit}
 .dp-range{background:#fff;border:1px solid #EBEEF3;border-radius:18px;padding:12px 14px;margin-bottom:12px}.dp-range .rw{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #F1F3F7}.dp-range .rw:last-of-type{border:0}
 .dp-range .rw span{width:44px;font-size:12.5px;color:#64748B;font-weight:600}.dp-range input{flex:1;min-width:0;height:40px;border:1px solid #E2E8F0;border-radius:10px;padding:0 10px;font:inherit;color:#0F172A;background:#F8FAFC}
+.dpx{background:#fff;border:1px solid #E2E8F0;border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:0 10px 24px -18px rgba(15,23,42,.35)}
+.dpx-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}.dpx-h b{font-size:15px;color:#0F172A;display:block}.dpx-h small{font-size:12px;color:#64748B}
+.dpx-h button{width:32px;height:32px;border-radius:10px;border:0;background:#F1F5F9;color:#475569;font-size:13px;font-family:inherit}
+.dpx-l{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94A3B8;margin:12px 0 6px}
+.dpx-seg{display:grid;grid-template-columns:repeat(5,1fr);background:#F1F5F9;border-radius:12px;padding:3px;gap:2px}
+.dpx-seg button{border:0;background:none;border-radius:9px;height:34px;font-size:12.5px;font-weight:700;color:#475569;font-family:inherit}.dpx-seg button.on{background:#fff;color:#1E3A8A;box-shadow:0 1px 3px rgba(15,23,42,.15)}
+.dpx-dt{display:flex;align-items:center;gap:6px}.dpx-dt i{font-style:normal;color:#94A3B8}
+.dpx-dt label{flex:1;min-width:0;background:#F4F6FA;border-radius:12px;padding:6px 10px}.dpx-dt span{display:block;font-size:10.5px;font-weight:700;color:#64748B}
+.dpx-dt input{width:100%!important;border:0!important;background:none!important;box-shadow:none!important;height:auto!important;font-size:14px!important;font-weight:600;font-family:inherit;color:#0F172A;padding:2px 0!important;margin:0!important;min-width:0;border-radius:0!important}
+.dpx-sum{font-size:12.5px;color:#475569;background:#EEF2FA;border-radius:10px;padding:9px 11px;margin:12px 0 2px}.dpx-sum b{color:#1E3A8A}
 .dp-quick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}.dp-quick button{border:1px solid #E2E8F0;background:#fff;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;color:#1E3A8A;font-family:inherit}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   ACT.dpPdfOpen = () => { S.dpPdfOpen = !S.dpPdfOpen; render(); };
-  ACT.dpQuick = d => {
+  ACT.dpQuick = d => { S.dpQ = d.v;
     const ds = S.dpDate || dpDays()[0], days = dpDays(), info = dayInfo(ds);
     let a = ds, b = ds;
     if (d.v === 'week') { const w = days.filter(x => { const i = dayInfo(x); return i.week === info.week && (i.term || {}).n === (info.term || {}).n; }); a = w[0]; b = w[w.length - 1]; }
@@ -11415,12 +11425,19 @@ dpPdf = async function (list, name) {
     h = h.replace(/<div class="dp-hd">[\s\S]*?<\/label>/, `<div class="dp-top"><button data-a="dpStep" data-v="-1">‹</button><div class="dp-dt"><b>${esc(dOf(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</b><span>${esc(info.term ? 'Term ' + info.term.n + ' · Week ' + info.week + ' · tap to change' : 'tap to change')}</span><input id="dp_date" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${ds}" onchange="ACT.dpPick()"></div><button data-a="dpStep" data-v="1">›</button></div>`);
     // PDF: one button, opens the date range box
     const tn = S.dpT ? esc((tchOf(S.dpT) || {}).name || '') : 'all teachers';
-    const range = S.dpPdfOpen ? `<div class="dp-range"><div style="font-weight:700;font-size:13.5px;margin-bottom:4px">PDF · ${tn}</div>
-      <div class="dp-quick"><button data-a="dpQuick" data-v="day">This day</button><button data-a="dpQuick" data-v="week">This week</button><button data-a="dpQuick" data-v="month">This month</button><button data-a="dpQuick" data-v="term">This term</button><button data-a="dpQuick" data-v="year">Full year</button></div>
-      <div class="rw"><span>From</span><input id="dp_from" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${esc(S.dpFrom || ds)}" onchange="S.dpFrom=this.value"></div>
-      <div class="rw"><span>To</span><input id="dp_to" type="date" min="${dpDays()[0]}" max="${dpDays()[dpDays().length - 1]}" value="${esc(S.dpTo || ds)}" onchange="S.dpTo=this.value"></div>
-      <button class="sd-btn" data-a="dpRangePdf" style="margin-top:8px">Download PDF</button></div>` : '';
-    h = h.replace(/<div class="dp-card" style="padding:12px 14px"><div style="font-weight:700;font-size:13.5px;margin-bottom:8px">PDF by date<\/div>[\s\S]*?data-a="dpRangePdf"[^>]*>[\s\S]*?<\/button><\/div>/, `<div class="dp-pdfbar"><button data-a="dpPdfOpen" style="${S.dpPdfOpen ? 'background:#1E3A8A;color:#fff;border-color:#1E3A8A' : ''}">${S.dpPdfOpen ? 'Close PDF' : 'Download PDF (choose dates)'}</button></div>${range}`);
+    const dmin = dpDays()[0], dmax = dpDays()[dpDays().length - 1], rf = S.dpFrom || ds, rt = S.dpTo || ds;
+    const rn = dpDays().filter(x => x >= (rf <= rt ? rf : rt) && x <= (rf <= rt ? rt : rf)).length;
+    const sh = x => dOf(x).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const qs = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['term', 'Term'], ['year', 'Year']];
+    const range = S.dpPdfOpen ? `<div class="dpx">
+      <div class="dpx-h"><div><b>Download lesson plans</b><small>${tn === 'all teachers' ? 'All teachers' : tn}</small></div><button data-a="dpPdfOpen" aria-label="Close">✕</button></div>
+      <div class="dpx-l">Quick choice</div>
+      <div class="dpx-seg">${qs.map(([v, l]) => `<button data-a="dpQuick" data-v="${v}" class="${S.dpQ === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="dpx-l">Or choose dates</div>
+      <div class="dpx-dt"><label><span>From</span><input id="dp_from" type="date" min="${dmin}" max="${dmax}" value="${esc(rf)}" onchange="S.dpFrom=this.value;S.dpQ='';render()"></label><i>→</i><label><span>To</span><input id="dp_to" type="date" min="${dmin}" max="${dmax}" value="${esc(rt)}" onchange="S.dpTo=this.value;S.dpQ='';render()"></label></div>
+      <div class="dpx-sum"><b>${rn}</b> school day${rn === 1 ? '' : 's'} will be in the PDF · ${esc(sh(rf <= rt ? rf : rt))}${rf === rt ? '' : ' – ' + esc(sh(rf <= rt ? rt : rf))}</div>
+      <button class="sd-btn" data-a="dpRangePdf"${rn ? '' : ' disabled style="opacity:.5"'}>Download PDF</button></div>` : '';
+    h = h.replace(/<div class="dp-card" style="padding:12px 14px"><div style="font-weight:700;font-size:13.5px;margin-bottom:8px">PDF by date<\/div>[\s\S]*?data-a="dpRangePdf"[^>]*>[\s\S]*?<\/button><\/div>/, (S.dpPdfOpen ? '' : `<div class="dp-pdfbar"><button data-a="dpPdfOpen">⤓ Download PDF</button></div>`) + range);
     return h;
   };
   vPlans = function () {
@@ -11639,9 +11656,11 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
       y += h;
     };
     if (p.ind) {
-      bar('CURRICULUM INDICATOR · ' + p.ind.no + ' OF ' + p.ind.total);
-      if (/[ހ-޿]/.test(p.ind.text)) { const img = dpThaanaImg(p.ind.text, rw - 2 * pad), h = img.ptH + 2 * pad; need(h); d.rect(M, y, lw, h, null, BD, 0.7); d.rect(M + lw, y, rw, h, null, BD, 0.7); d.text('Indicator', M + pad, y + pad, { size: fs, bold: true, color: INK }); d.photoAt(img, M + lw + pad, y + pad, img.ptW, img.ptH); y += h; }
-      else row2('Indicator', '', [{ t: p.ind.text }]);
+      bar('CURRICULUM INDICATOR' + (p.inds.length > 1 ? 'S' : '') + ' · ' + p.ind.no + ' OF ' + p.ind.total);
+      p.inds.forEach(x => {
+        if (/[ހ-޿]/.test(x.text)) { const img = dpThaanaImg(x.text, rw - 2 * pad), h = img.ptH + 2 * pad; need(h); d.rect(M, y, lw, h, null, BD, 0.7); d.rect(M + lw, y, rw, h, null, BD, 0.7); d.text('Indicator ' + x.no, M + pad, y + pad, { size: fs, bold: true, color: INK }); d.photoAt(img, M + lw + pad, y + pad, img.ptW, img.ptH); y += h; }
+        else row2('Indicator ' + x.no, '', [{ t: x.text }]);
+      });
       y += 6;
     }
     bar('LEARNING OBJECTIVES · SUCCESS CRITERIA');
@@ -12274,16 +12293,19 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     if (SC[key]) return SC[key];
     const days = dpDays().filter(ds => dpSubjFor(tid, ds) === subj), n = list.length, map = {};
     if (!n) return (SC[key] = { map, list, days });
-    const r = rng(key), dbl = Math.max(0, Math.min(0.35, (days.length - n) / n)), seq = [];
+    const per = Math.max(1, Math.ceil(n / Math.max(1, days.length)));
+    const r = rng(key), seq = [];
     let prev = -1;
-    while (seq.length < days.length) {
+    while (seq.length < days.length * per) {
       const o = [...Array(n).keys()];
       for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
       if (n > 1 && o[0] === prev) [o[0], o[n - 1]] = [o[n - 1], o[0]];
-      o.forEach(i => { seq.push(i); if (r() < dbl) seq.push(i); });
+      const rem = days.length * per - seq.length, extra = per > 1 ? 0 : Math.max(0, Math.min(Math.floor(n * 0.35), rem - n)), dset = new Set();
+      while (dset.size < extra) dset.add(Math.floor(r() * n));
+      o.forEach((i, idx) => { seq.push(i); if (dset.has(idx)) seq.push(i); });
       prev = o[n - 1];
     }
-    days.forEach((ds, i) => map[ds] = seq[i]);
+    days.forEach((ds, i) => { const a = []; for (let j = 0; j < per; j++) { const v = seq[i * per + j]; if (!a.includes(v)) a.push(v); } map[ds] = a; });
     return (SC[key] = { map, list, days });
   };
   const base = dpPlan;
@@ -12293,7 +12315,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     p.rows = p.rows.filter(r => !(r.s.leftIn && r.s.leftIn <= y));
     if (!p.rows.length) return null;
     const sc = window.dpIndSched(tid, k, p.subj), i = sc.map[ds];
-    if (i !== undefined) p.ind = { text: sc.list[i], no: i + 1, total: sc.list.length };
+    if (i && i.length) { p.inds = i.map(x => ({ text: sc.list[x], no: x + 1 })).sort((a, b) => a.no - b.no); p.ind = { text: p.inds[0].text, no: p.inds.map(x => x.no).join(', '), total: sc.list.length, n: p.inds.length }; }
     return p;
   };
   const prevRoute = routeMain;
@@ -12302,8 +12324,8 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     if (!c.startsWith('dpPlan:') || typeof h !== 'string') return h;
     const [ds, tid, k] = c.slice(7).split('|'), p = dpPlan(ds, tid, +k);
     if (!p || !p.ind) return h;
-    const dv = /[ހ-޿]/.test(p.ind.text);
-    const box = `<div class="dp-card"><div class="dp-t">Curriculum indicator · ${p.ind.no} of ${p.ind.total}</div><div style="padding:11px 14px;font-size:13px;line-height:1.6;color:#334155${dv ? ';direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif;font-size:15px' : ''}">${esc(p.ind.text)}</div></div>`;
+    const it = x => { const dv = /[ހ-޿]/.test(x.text); return `<div style="padding:10px 14px;border-top:1px solid #F1F3F7;display:flex;gap:10px;align-items:flex-start"><span style="flex:none;background:#EEF2FA;color:#1E3A8A;font-weight:800;font-size:11.5px;border-radius:8px;padding:3px 7px">${x.no}</span><span style="flex:1;font-size:13px;line-height:1.6;color:#334155${dv ? ';direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif;font-size:15px' : ''}">${esc(x.text)}</span></div>`; };
+    const box = `<div class="dp-card"><div class="dp-t">Curriculum indicator${p.inds.length > 1 ? 's' : ''}<span style="font-size:11.5px;color:#64748B;font-weight:600">of ${p.ind.total}</span></div>${p.inds.map(it).join('')}</div>`;
     const at = h.indexOf('<div class="dp-card"><div class="dp-t">Learning objectives');
     return at < 0 ? h : h.slice(0, at) + box + h.slice(at);
   };
