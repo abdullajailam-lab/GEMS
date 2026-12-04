@@ -1409,8 +1409,14 @@ const S = { tab: 'home', stack: [], cls: null, day: null, date: today(), calY: n
 /* ---------- Term calendar: Ministry of Education, Maldives, Academic Calendar 2026 ---------- */
 const TERMS = [
   { n: 1, s: '2026-01-25', e: '2026-07-16', teach: 84.5, exam: 8, rep: 5, pd: 6, non: 3.5, total: 107 },
-  { n: 2, s: '2026-08-02', e: '2026-12-17', teach: 75.5, exam: 8, rep: 5, pd: 1, non: 2.5, total: 92 }
+  { n: 2, s: '2026-08-02', e: '2026-12-17', teach: 75.5, exam: 8, rep: 5, pd: 1, non: 2.5, total: 92 },
+  /* Academic Calendar 2027 (Ministry of Education, Higher Education and Skills Development; tentative, 1 Oct 2026) */
+  { n: 1, s: '2027-01-17', e: '2027-07-15', teach: 90.5, exam: 8, rep: 5, pd: 6, non: 4.5, total: 114 },
+  { n: 2, s: '2027-08-01', e: '2027-12-09', teach: 72.5, exam: 8, rep: 5, pd: 1, non: 0.5, total: 87 }
 ];
+const CAL_SRC = { '2026': 'Ministry of Education, Republic of Maldives, Academic Calendar 2026 (tentative, 10.08.2025)', '2027': 'Ministry of Education, Higher Education and Skills Development, Academic Calendar 2027 (tentative, 1 Oct 2026)' };
+const CAL_Y = () => { const y = typeof yView === 'function' ? yView() : today().slice(0, 4); return TERMS.some(t => t.s.slice(0, 4) === y) ? y : '2026'; };
+const TERMS_Y = () => TERMS.filter(t => t.s.slice(0, 4) === CAL_Y());
 const AC = [
   { s: '2026-01-01', t: 'New Year 2026', k: 'hol' }, { s: '2026-01-25', t: "Teachers' Reporting Day", k: 'sch' },
   { s: '2026-01-27', t: 'Beginning of Academic Year 2026', k: 'sch' }, { s: '2026-02-18', t: 'First of Ramadan', k: 'hol' },
@@ -1431,7 +1437,27 @@ const AC = [
   { s: '2026-11-11', t: 'Republic Day', k: 'hol' }, { s: '2026-11-12', t: 'Professional Development Day', k: 'pd' },
   { s: '2026-12-01', e: '2026-12-10', t: 'Second Term Exam', k: 'exam' }, { s: '2026-12-17', t: 'End of Second Term 2026', k: 'sch' },
   { s: '2026-12-18', e: '2027-01-12', t: 'Second Term Holidays', k: 'brk' }, { s: '2027-01-01', t: 'New Year 2027', k: 'hol' },
-  { s: '2027-01-13', t: "Teachers' Reporting Day 2027", k: 'sch' }, { s: '2027-01-17', t: 'Beginning of Academic Year 2027', k: 'sch' }
+  { s: '2027-01-13', t: "Teachers' Reporting Day 2027", k: 'sch' }, { s: '2027-01-17', t: 'Beginning of Academic Year 2027', k: 'sch' },
+  { s: '2027-01-31', t: 'Beginning of AL Batch 2027 (B-27)', k: 'sch' }, { s: '2027-02-08', t: 'First of Ramadan', k: 'hol' },
+  { s: '2027-02-21', e: '2027-02-25', t: 'Professional Development Days', k: 'pd' }, { s: '2027-02-26', e: '2027-03-07', t: 'Last 10 days of Ramadan', k: 'hol' },
+  { s: '2027-03-08', t: 'Holiday (Eid-al-Fitr)', k: 'hol' }, { s: '2027-03-09', t: 'Eid-al-Fitr', k: 'hol' }, { s: '2027-03-10', e: '2027-03-11', t: 'On the occasion of Eid-al-Fitr', k: 'hol' },
+  { s: '2027-04-01', e: '2027-04-15', t: 'Gr. 11 Mock and Gr. 12 Term Exam', k: 'sch' }, { s: '2027-04-22', t: 'Professional Development Day', k: 'pd' },
+  { s: '2027-05-01', t: 'Labour Day', k: 'hol' }, { s: '2027-05-09', e: '2027-06-10', t: 'School Transfer Period 1', k: 'tr' },
+  { s: '2027-05-10', t: "Children's Day (half day)", k: 'sch' }, { s: '2027-05-16', e: '2027-05-22', t: 'First Term Mid-Break', k: 'brk' },
+  { s: '2027-05-16', t: 'Hajj Day', k: 'hol' }, { s: '2027-05-17', t: 'Eid-al-Adha', k: 'hol' }, { s: '2027-05-18', e: '2027-05-20', t: 'On the occasion of Eid-al-Adha', k: 'hol' },
+  { s: '2027-06-06', t: 'Islamic New Year 1449', k: 'hol' }, { s: '2027-06-12', e: '2027-06-14', t: 'Camps and Activities (KS1-KS4)', k: 'sch' },
+  { s: '2027-06-29', e: '2027-07-10', t: 'First Term Exam', k: 'exam' }, { s: '2027-07-04', e: '2027-08-31', t: 'New Admission: LKG and Grade 1', k: 'tr' },
+  { s: '2027-07-15', t: 'End of First Term 2027', k: 'sch' }, { s: '2027-07-16', e: '2027-07-31', t: 'First Term Holidays', k: 'brk' },
+  { s: '2027-07-26', t: 'Independence Day', k: 'hol' }, { s: '2027-07-27', t: 'On the occasion of Independence Day', k: 'hol' },
+  { s: '2027-08-01', t: 'Beginning of Second Term 2027', k: 'sch' }, { s: '2027-08-03', t: 'National Day', k: 'hol' },
+  { s: '2027-08-14', t: "Prophet Muhammad's Birthday", k: 'hol' }, { s: '2027-08-26', e: '2027-09-09', t: 'Gr. 10, 11 and 12 Mock Exams', k: 'sch' },
+  { s: '2027-09-03', t: 'The Day Maldives Embraced Islam', k: 'hol' }, { s: '2027-09-19', e: '2027-09-25', t: 'Second Term Mid-Break', k: 'brk' },
+  { s: '2027-10-05', t: "Teachers' Day (half day)", k: 'sch' }, { s: '2027-10-10', e: '2027-11-09', t: 'School Transfer Period 2', k: 'tr' },
+  { s: '2027-10-31', e: '2027-11-10', t: 'National Curriculum Assessment', k: 'sch' }, { s: '2027-11-03', t: 'Victory Day', k: 'hol' },
+  { s: '2027-11-04', t: 'Professional Development Day', k: 'pd' }, { s: '2027-11-11', t: 'Republic Day', k: 'hol' },
+  { s: '2027-11-23', e: '2027-12-04', t: 'Second Term Exam', k: 'exam' }, { s: '2027-12-09', t: 'End of Second Term 2027', k: 'sch' },
+  { s: '2027-12-10', e: '2028-01-04', t: 'Second Term Holidays', k: 'brk' }, { s: '2028-01-01', t: 'New Year 2028', k: 'hol' },
+  { s: '2028-01-05', t: "Teachers' Reporting Day 2028", k: 'sch' }, { s: '2028-01-09', t: 'Beginning of Academic Year 2028', k: 'sch' }
 ];
 const KIND = { aw: ['Awareness day', '#6A3FA0', '#F1EAFB'], hol: ['Public holiday', '#A52E2E', '#FCE9E9'], brk: ['Break', '#17754F', '#E3F6EE'], exam: ['Exams', '#5B3FC4', '#EEE9FC'], pd: ['Teacher PD', '#8A5B07', '#FDF3DF'], sch: ['School event', '#1F5BC4', '#E6EEFB'], tr: ['Transfer or admission', '#5B6B88', '#EEF1F6'], my: ['My event', '#0F7F9E', '#E1F5FA'] };
 /* Disability awareness days (international observance dates; not official public holidays in the Maldives calendar). */
@@ -1443,7 +1469,11 @@ const AWARE = [
   { s: '2026-10-10', t: 'World Mental Health Day', k: 'aw' }, { s: '2026-10-15', t: 'International White Cane Safety Day', k: 'aw' },
   { s: '2026-12-03', t: 'International Day of Persons with Disabilities', k: 'aw' },
   { s: '2027-03-21', t: 'World Down Syndrome Day', k: 'aw' }, { s: '2027-04-02', t: 'World Autism Awareness Day', k: 'aw' },
-  { s: '2027-10-01', e: '2027-10-31', t: 'Dyslexia Awareness Month', k: 'aw' }, { s: '2027-12-03', t: 'International Day of Persons with Disabilities', k: 'aw' }
+  { s: '2027-10-01', e: '2027-10-31', t: 'Dyslexia Awareness Month', k: 'aw' }, { s: '2027-12-03', t: 'International Day of Persons with Disabilities', k: 'aw' },
+  { s: '2027-03-03', t: 'World Hearing Day', k: 'aw' }, { s: '2027-05-20', t: 'Global Accessibility Awareness Day', k: 'aw' },
+  { s: '2027-09-23', t: 'International Day of Sign Languages', k: 'aw' }, { s: '2027-09-26', t: 'World Deaf Day', k: 'aw' },
+  { s: '2027-10-06', t: 'World Cerebral Palsy Day', k: 'aw' }, { s: '2027-10-10', t: 'World Mental Health Day', k: 'aw' },
+  { s: '2027-10-15', t: 'International White Cane Safety Day', k: 'aw' }
 ];
 AC.push(...AWARE);
 const allEvents = () => [...AC, ...DB.events.map(e => ({ ...e, k: 'my', mine: true }))];
@@ -2118,7 +2148,7 @@ function vCalendar() {
   const mStart = S.calY + '-' + pad2(S.calM + 1) + '-01', mEnd = S.calY + '-' + pad2(S.calM + 1) + '-' + pad2(nDays);
   const fl = [['all', 'All'], ['hol', 'Holidays'], ['brk', 'Breaks'], ['exam', 'Exams'], ['pd', 'PD'], ['aw', 'Awareness'], ['my', 'My events']];
   const list = allEvents().filter(e => e.s <= mEnd && (e.e || e.s) >= mStart && (S.calF === 'all' || e.k === S.calF)).sort((a, b) => a.s.localeCompare(b.s));
-  const tm = TERMS.map(x => { const tot = dayDiff(x.s, x.e) + 1, el = Math.max(0, Math.min(tot, dayDiff(x.s, t) + 1)); return `<div style="padding:12px 0;border-bottom:1px solid var(--line)">
+  const tm = TERMS_Y().map(x => { const tot = dayDiff(x.s, x.e) + 1, el = Math.max(0, Math.min(tot, dayDiff(x.s, t) + 1)); return `<div style="padding:12px 0;border-bottom:1px solid var(--line)">
     <div class="between"><b>Term ${x.n}</b><span class="sub">${fmtShort(x.s)} – ${fmtShort(x.e)}</span></div>
     <div style="height:8px;background:var(--raise);border-radius:6px;overflow:hidden;margin:10px 0"><i style="display:block;height:100%;width:${Math.round(el / tot * 100)}%;background:linear-gradient(90deg,var(--blue),var(--cyan));animation:sweepbar 1.2s ease both"></i></div>
     <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin:0;gap:8px">
@@ -2140,7 +2170,7 @@ function vCalendar() {
   <div class="card">${list.length ? list.map(evRow).join('') : '<div class="empty">No events this month.</div>'}</div>
   <div class="sec"><h3>Terms 2026</h3></div><div class="card">${tm}</div>
   <div class="row"><button class="btn" data-a="calPdf">${ico('pdf', 18)}Calendar PDF</button></div>
-  <div class="sub" style="margin-top:12px">Source: Ministry of Education, Republic of Maldives, Academic Calendar 2026 (tentative, 10.08.2025). Dates can change, so check official notices.</div>`;
+  <div class="sub" style="margin-top:12px">Source: ${CAL_SRC[CAL_Y()]}. Dates can change, so check official notices.</div>`;
 }
 function evRow(e) {
   return `<div class="li" style="cursor:default"><span class="tag" style="background:${KIND[e.k][2]};color:${KIND[e.k][1]}">${esc(KIND[e.k][0])}</span><div class="grow"><b>${esc(e.t)}</b><div class="sub">${esc(evRange(e))}</div></div>${e.mine ? `<button class="lnk" style="color:var(--bad)" data-a="evDel" data-v="${e.id}">Remove</button>` : ''}</div>`;
@@ -2246,7 +2276,7 @@ function vPlan(id) {
 
 /* ---------- Reports and export ---------- */
 function vReports() {
-  const items = [['attend', 'Attendance report', 'Group attendance for the selected group, with each student’s rate', 'attPdf'], ['tt', 'Timetable', 'Weekly timetable for the selected group, as a printable table', 'ttPdf'], ['cal', 'Academic calendar 2026', 'Every holiday, break, exam and event, plus term totals', 'calPdf'], ['marks', 'Marking report', 'Every marked piece of work with verdicts and right answers', 'marksPdf'], ['backup', 'Backup of all data', 'A file you can keep safe and restore on another device', 'backup']];
+  const items = [['attend', 'Attendance report', 'Group attendance for the selected group, with each student’s rate', 'attPdf'], ['tt', 'Timetable', 'Weekly timetable for the selected group, as a printable table', 'ttPdf'], ['cal', 'Academic calendar ' + CAL_Y(), 'Every holiday, break, exam and event, plus term totals', 'calPdf'], ['marks', 'Marking report', 'Every marked piece of work with verdicts and right answers', 'marksPdf'], ['backup', 'Backup of all data', 'A file you can keep safe and restore on another device', 'backup']];
   return `<div class="between"><h1>Reports and export</h1></div><div class="sub" style="margin-bottom:12px">Every report is a formatted PDF, ready to print or share.</div>
   ${items.map(([k, t, d, a]) => `<div class="card li" style="cursor:pointer;border:0" data-a="${a}"><div class="ico">${ico('pdf', 20)}</div><div class="grow"><b>${t}</b><div class="sub">${d}</div></div>${ico('chev', 18)}</div>`).join('')}
   <div class="card"><h2>Restore from backup</h2><div class="sub">Choose a backup file to replace the data on this device.</div><label class="btn ghost sm" style="cursor:pointer;margin-top:10px">${ico('up', 18)}Choose file<input type="file" accept="application/json" data-a="restore" hidden></label></div>`;
@@ -2412,7 +2442,7 @@ function vReports() {
   const items = [['attend', 'Attendance report', 'Group attendance for the selected group, with each student’s rate', 'attPdf'],
     ['distrib', 'Teacher distribution', 'Which students each of the teachers is teaching, by level', 'distPdf'],
     ['tt', 'Timetable', 'Weekly timetable for the selected group, as a printable table', 'ttPdf'],
-    ['cal', 'Academic calendar 2026', 'Every holiday, break, exam and event, plus term totals', 'calPdf'],
+    ['cal', 'Academic calendar ' + CAL_Y(), 'Every holiday, break, exam and event, plus term totals', 'calPdf'],
     ['marks', 'Marking report', 'Every marked piece of work with verdicts and right answers', 'marksPdf'],
     ['backup', 'Backup of all data', 'A file you can keep safe and restore on another device', 'backup']];
   return `<div class="between"><h1>Reports and export</h1></div><div class="sub" style="margin-bottom:12px">Every report is a formatted PDF, ready to print or share.</div>
@@ -2480,8 +2510,8 @@ function pdfTimetable(cls) {
   return d;
 }
 function pdfCalendar() {
-  const d = new PdfDoc({ title: 'Academic calendar 2026', sub: 'Ministry of Education, Republic of Maldives. Tentative, 10.08.2025.', brand: PDF_BRAND() });
-  d.stat(TERMS.map(t => [String(t.teach), 'Term ' + t.n + ' teaching days', '#1F5BC4']).concat([[String(TERMS.reduce((a, t) => a + t.total, 0)), 'School days in year', '#1E9E6A']]));
+  const d = new PdfDoc({ title: 'Academic calendar ' + CAL_Y(), sub: CAL_SRC[CAL_Y()] + '.', brand: PDF_BRAND() });
+  d.stat(TERMS_Y().map(t => [String(t.teach), 'Term ' + t.n + ' teaching days', '#1F5BC4']).concat([[String(TERMS_Y().reduce((a, t) => a + t.total, 0)), 'School days in year', '#1E9E6A']]));
   d.section('Months at a glance');
   const colorFn = ds => { const ev = eventsOn(ds); const k = ev.find(e => e.k === 'hol') ? 'hol' : ev.find(e => e.k === 'exam') ? 'exam' : ev.find(e => e.k === 'brk') ? 'brk' : ev.find(e => e.k === 'pd') ? 'pd' : null; if (!k) return null; const col = { hol: ['#FCE9E9', '#A52E2E'], brk: ['#E3F6EE', '#17754F'], exam: ['#EEE9FC', '#5B3FC4'], pd: ['#FDF3DF', '#8A5B07'] }[k]; return { bg: col[0], fg: col[1] }; };
   const w = (d.W - 2 * d.M - 12) / 2;
@@ -2489,17 +2519,17 @@ function pdfCalendar() {
     d.ensure(124);
     for (let c = 0; c < 2; c++) {
       const m = r * 2 + c; if (m > 11) break;
-      d.miniMonth(d.M + c * (w + 12), d.y, w, 2026 + (m > 11 ? 1 : 0), m, colorFn);
+      d.miniMonth(d.M + c * (w + 12), d.y, w, Number(CAL_Y()) + (m > 11 ? 1 : 0), m, colorFn);
     }
     d.y += 120;
   }
   d.section('Holidays, breaks and exams');
-  const list = AC.filter(e => e.k !== 'tr').sort((a, b) => a.s.localeCompare(b.s));
+  const list = AC.filter(e => e.k !== 'tr' && (e.s.slice(0, 4) === CAL_Y() || (e.e || '').slice(0, 4) === CAL_Y())).sort((a, b) => a.s.localeCompare(b.s));
   d.table([{ h: 'Date', w: 30 }, { h: 'Event', w: 50 }, { h: 'Type', w: 20 }],
     list.map(e => [evRange(e), { t: e.t, b: e.k === 'hol' }, { pill: KIND[e.k][0], bg: KIND[e.k][2], c: KIND[e.k][1] }]));
   d.section('Terms');
   d.table([{ h: 'Term', w: 14 }, { h: 'Dates', w: 30 }, { h: 'Teaching', w: 14, align: 'center' }, { h: 'Exam', w: 12, align: 'center' }, { h: 'Report', w: 12, align: 'center' }, { h: 'PD', w: 10, align: 'center' }, { h: 'School days', w: 16, align: 'center' }],
-    TERMS.map(t => [{ t: 'Term ' + t.n, b: true }, fmtShort(t.s) + ' – ' + fmtShort(t.e), String(t.teach), String(t.exam), String(t.rep), String(t.pd), { t: String(t.total), b: true }]));
+    TERMS_Y().map(t => [{ t: 'Term ' + t.n, b: true }, fmtShort(t.s) + ' – ' + fmtShort(t.e), String(t.teach), String(t.exam), String(t.rep), String(t.pd), { t: String(t.total), b: true }]));
   if (DB.events.length) {
     d.section('My events');
     d.table([{ h: 'Date', w: 30 }, { h: 'Event', w: 70 }], DB.events.slice().sort((a, b) => a.s.localeCompare(b.s)).map(e => [evRange(e), e.t]));
@@ -2793,7 +2823,7 @@ const ACT = {
     S.stack.pop(); toast('Event added'); render();
   },
   evDel: d => { DB.events = DB.events.filter(e => e.id !== d.v); save(); render(); },
-  calPdf: () => exportFile('Academic calendar 2026', pdfCalendar().build()),
+  calPdf: () => exportFile('Academic calendar ' + CAL_Y(), pdfCalendar().build()),
 
   /* Marking */
   markNow: async () => {
@@ -4403,7 +4433,7 @@ const RB_COMP_LEVELS = ['C', 'M', 'O'];
 const RB_COMP_LABEL = { C: 'Consistently', M: 'Mostly', O: 'Occasionally' };
 function rbOf(id) {
   DB.rb = DB.rb || {};
-  if (!DB.rb[id]) DB.rb[id] = { term: 'First Term - 2026', atoll: '', start: '', end: '', general: '', comments: {}, ratings: {}, comp: {}, inc: {}, skip: {}, skipc: {}, incc: {} };
+  if (!DB.rb[id]) DB.rb[id] = { term: 'First Term - ' + (DB.yearCur || '2026'), atoll: '', start: '', end: '', general: '', comments: {}, ratings: {}, comp: {}, inc: {}, skip: {}, skipc: {}, incc: {} };
   const r = DB.rb[id];
   ['skip', 'skipc', 'incc'].forEach(k => { if (!r[k]) r[k] = {}; });
   return r;
@@ -4915,7 +4945,7 @@ function rbList(r, sb) { return (r.list && r.list[sb]) || []; }
 function rbClist(r, item) { return (r.clist && r.clist[item]) || []; }
 function rbOf(id) {
   DB.rb = DB.rb || {};
-  if (!DB.rb[id]) DB.rb[id] = { term: 'First Term - 2026', atoll: '', start: '', end: '', general: '', comments: {}, ratings: {}, comp: {}, list: {}, clist: {}, citems: [] };
+  if (!DB.rb[id]) DB.rb[id] = { term: 'First Term - ' + (DB.yearCur || '2026'), atoll: '', start: '', end: '', general: '', comments: {}, ratings: {}, comp: {}, list: {}, clist: {}, citems: [] };
   const r = DB.rb[id];
   if (r.list === undefined) { // older records: keep everything they already had
     r.list = JSON.parse(JSON.stringify(RB_DATA.subjects));
