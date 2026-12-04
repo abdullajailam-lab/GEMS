@@ -12189,6 +12189,60 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   ACT.nyUndoAsk = () => { close(); ACT.nyUndo(); };
 })();
 
+/* ==================== Sign-in (clean white): logo row, greeting, soft fields, motto ==================== */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `html:has(body.locked),html body.locked.locked,body.locked,body.locked #app,body.locked main,body.locked #main,body.locked .main{background:#fff!important}body.locked #main{transform:none!important;animation:none!important}
+.si2{max-width:400px;margin:0 auto;padding:44px 24px 90px;position:relative;min-height:calc(100vh - 20px)}
+.si2-bar{position:fixed;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#1E3A8A,#0EA5E9 60%,#22C55E);z-index:5}
+.si2-row{display:flex;align-items:center;gap:12px}.si2-row img{width:56px;height:56px;object-fit:contain;flex:none}
+.si2-row b{font-size:17px;color:#0F172A;display:block}.si2-row small{font-size:12px;color:#64748B}
+.si2 h1{font-size:30px;line-height:1.15;margin:44px 0 8px;color:#0B1B4D;letter-spacing:-.02em;font-weight:800}
+.si2-s{color:#64748B;font-size:14px;margin-bottom:26px;line-height:1.45}
+.si2 input{width:100%!important;height:52px!important;border:1.5px solid transparent!important;border-radius:14px!important;padding:0 16px!important;font-size:16px!important;font-family:inherit;background:#F4F6FA!important;color:#0F172A;outline:none;margin:0 0 12px!important;display:block;box-shadow:none!important}
+.si2 input:focus{border-color:#1E3A8A!important;background:#fff!important}
+.si2-btn{width:100%;height:54px;border:0;border-radius:16px;background:#1E3A8A;color:#fff;font-weight:700!important;font-size:16px;font-family:inherit;margin-top:10px;box-shadow:0 12px 24px -10px rgba(30,58,138,.6)}
+.si2-lk{width:100%;margin-top:14px;padding:10px;border:0;background:none;color:#1E3A8A;font-weight:700!important;font-size:14px;font-family:inherit}
+.si2-lk span{color:#64748B;font-weight:500}
+.si2-ft{position:absolute;bottom:24px;left:0;right:0;text-align:center;font-size:11px;color:#94A3B8;letter-spacing:.06em}`;
+  document.head.appendChild(st);
+  vSignInPage = function () {
+    const h = new Date().getHours(), g = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    return `<div class="si2-bar"></div><div class="si2">
+      <div class="si2-row"><img src="data:image/png;base64,${RB_LOGO_B64}" alt="School logo"><div><b>Milandhoo School</b><small>GEMS · SEN Portal</small></div></div>
+      <h1>${g},<br>teacher 👋</h1><div class="si2-s">Sign in to mark attendance, plans and progress.</div>
+      <input id="sb_email" type="email" placeholder="Email" autocomplete="email">
+      <input id="sb_pass" type="password" placeholder="Password" autocomplete="current-password">
+      <button class="si2-btn" data-a="sbSignIn">Sign in</button>
+      <button class="si2-lk" data-a="sbSignUp"><span>New teacher?</span> Create account</button>
+      <div id="sbStatus" class="signin-msg"></div>
+      <div class="si2-ft">ENTER TO LEARN · LEAVE TO SERVE</div></div>`;
+  };
+})();
+
+/* ==================== Opening screen: school seal inside a navy ring that fills while loading ==================== */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `#splash.sp1{background:#fff!important;display:grid;place-items:center}
+#splash.sp1 .sp1-c{display:flex;flex-direction:column;align-items:center;animation:sp1In .6s ease both}
+#splash.sp1 .sp1-rg{position:relative;width:170px;height:170px;display:grid;place-items:center}
+#splash.sp1 .sp1-rg svg{position:absolute;inset:0}
+#splash.sp1 .sp1-rg .f{stroke-dasharray:503;stroke-dashoffset:503;animation:sp1Fill 3s .2s cubic-bezier(.4,.1,.2,1) forwards}
+#splash.sp1 .sp1-rg img{width:118px;height:118px;object-fit:contain}
+#splash.sp1 b{font-size:20px;color:#0B1B4D;margin-top:26px;font-weight:800}
+#splash.sp1 small{font-size:12px;color:#94A3B8;margin-top:4px;letter-spacing:.12em;font-weight:600}
+#splash.sp1 .sp1-ft{position:absolute;bottom:34px;left:0;right:0;text-align:center;font-size:11px;color:#CBD5E1}
+#splash.sp1 #splashLogo,#splash.sp1 #splashWord,#splash.sp1 .drift{display:none!important}
+@keyframes sp1Fill{to{stroke-dashoffset:0}}@keyframes sp1In{from{opacity:0;transform:scale(.96)}}`;
+  document.head.appendChild(st);
+  buildOpening = function () {
+    const old = document.getElementById('splash'); if (old) old.remove();
+    const el = document.createElement('div'); el.id = 'splash'; el.className = 'sp1';
+    el.innerHTML = `<div class="sp1-c"><div class="sp1-rg"><svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="80" stroke="#EEF2F7" stroke-width="4" fill="none"/><circle class="f" cx="85" cy="85" r="80" stroke="#1E3A8A" stroke-width="4" fill="none" stroke-linecap="round" transform="rotate(-90 85 85)"/></svg><img src="data:image/png;base64,${RB_LOGO_B64}" alt="School logo"></div><b>Milandhoo School</b><small>GEMS</small></div><div class="sp1-ft">Loading your classroom…</div><div id="splashLogo"></div><div id="splashWord"></div>`;
+    document.body.appendChild(el);
+  };
+})();
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
