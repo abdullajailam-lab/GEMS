@@ -4488,7 +4488,7 @@ function vReportBook(id) {
   <div class="card">
     <div class="f" style="margin-top:0">Term</div><input data-in="rbField" data-f="term" value="${esc(r.term)}">
     <div class="grid2" style="margin-top:6px">
-      <label class="f">Grade<input data-in="rbField" data-f="grade" value="${esc(r.grade || gradeOf(s))}"></label>
+      <label class="f">Grade<input data-in="rbField" data-f="grade" value="${esc(rbGradeOf(r, s))}"></label>
       <label class="f">Atoll / Island<input data-in="rbField" data-f="atoll" value="${esc(r.atoll)}"></label>
       <label class="f">Term started<input data-in="rbField" data-f="start" value="${esc(r.start)}" placeholder="e.g. 27 Jan 2026"></label>
       <label class="f">Term ended<input data-in="rbField" data-f="end" value="${esc(r.end)}" placeholder="e.g. 16 Jul 2026"></label>
@@ -4542,7 +4542,7 @@ table{width:100%;border-collapse:collapse}
 .note{font-size:10px;color:#5B7BA8;margin-top:10px}
 `;
 function rbStudentHtml(s) {
-  const r = rbOf(s.id), g = groupOf(s.cls), grade = r.grade || gradeOf(s);
+  const r = rbOf(s.id), g = groupOf(s.cls), grade = rbGradeOf(r, s);
   const head = `<div class="hd"><div class="sch">${esc(DB.school || '')}</div><div class="ttl">STUDENT PERFORMANCE REPORT</div><div class="sub">GEMS [Inclusive Department]</div><div class="term">${esc(r.term)}</div></div>`;
   const cover = `<section class="pg">${head}
     <div class="sec-t">Student Particulars <span class="dv">ދަރިވަރުގެ މަޢުލޫމާތު</span></div>
@@ -5110,6 +5110,10 @@ function rbIslandSync(r, s) {
   const v = RB_ISLAND[rbNameKey(s.name)];
   if (v) { r.atoll = v; save(); }
 }
+/* Grade follows the student's class unless it was typed by hand */
+function rbGradeOf(r, s) {
+  return r.gradeEdit && r.grade ? r.grade : gradeOf(s);
+}
 function rbCalSync(r) {
   if (!r.termEdit) {
     const c = rbCurTerm();
@@ -5158,7 +5162,7 @@ function vReportBook(id) {
   <div class="card">
     <div class="f" style="margin-top:0">Term</div><select data-in="rbField" data-f="term">${rbTermOpts(r.term)}</select>
     <div class="grid2" style="margin-top:6px">
-      <label class="f">Grade<input data-in="rbField" data-f="grade" value="${esc(r.grade || gradeOf(s))}"></label>
+      <label class="f">Grade<input data-in="rbField" data-f="grade" value="${esc(rbGradeOf(r, s))}"></label>
       <label class="f">Atoll / Island<input data-in="rbField" data-f="atoll" value="${esc(r.atoll)}"></label>
       <label class="f">Term started<input data-in="rbField" data-f="start" value="${esc(r.start)}" placeholder="e.g. 25 Jan 2026"></label>
       <label class="f">Term ended<input data-in="rbField" data-f="end" value="${esc(r.end)}" placeholder="e.g. 16 Jul 2026"></label>
@@ -5214,7 +5218,7 @@ function rbPages(ids) {
       ['Student’s Name:', s.name || '', 'ދަރިވަރުގެ ނަން:'],
       ['Permanent Address:', s.address || '', ': ދާއިމީ އެޑުރެސް'],
       ['Atoll / Island', r.atoll || '', ':އަތޮޅު/ރަށް'],
-      ['Grade:', String(r.grade || gradeOf(s) || ''), 'ގްރޭޑް:'],
+      ['Grade:', String(rbGradeOf(r, s) || ''), 'ގްރޭޑް:'],
       ['Class:', cls, 'ކުލާސް:'],
       ['Term Started Date:', r.start || '', 'ޓާމުގެ ކިޔެވުން ފެށުނު ތާރީޚް:'],
       ['Term Ended Date:', r.end || '', 'ޓާމުގެ ކިޔެވުން ނިމުނު ތާރީޚް:'],
@@ -12765,6 +12769,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   const prevField = CHANGE_VAL.rbField;
   CHANGE_VAL.rbField = el => {
     const f = el.dataset.f;
+    if (f === 'grade') { const r = rbOf(S.rbId); prevField(el); r.gradeEdit = true; save(); return; }
     if (f === 'term') {
       const r = rbOf(S.rbId);
       prevField(el); r.termEdit = true; r.dateEdit = false; rbCalSync(r); save(); render(); return;
