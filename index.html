@@ -1283,7 +1283,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const uid = () => Math.random().toString(36).slice(2, 10);
 const pad = n => String(n).padStart(2, '0');
 const ld = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const today = () => ld(new Date());
+/* the school's own clock: a laptop set to another time zone still uses the Maldives day and time (UTC+5) */
+const mvNow = () => { const d = new Date(); return new Date(d.getTime() + (300 + d.getTimezoneOffset()) * 60000); };
+const today = () => ld(mvNow());
 const dOf = s => new Date(s + 'T12:00:00');
 const dayDiff = (a, b) => Math.round((dOf(b) - dOf(a)) / 864e5);
 const fmtD = (s, o) => dOf(s).toLocaleDateString(undefined, o || { weekday: 'long', month: 'long', day: 'numeric' });
@@ -1877,7 +1879,7 @@ class PdfDoc {
     }
   }
   build() {
-    const N = this.pages.length, today = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    const N = this.pages.length, today = mvNow().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
     const foot = (this.brand.school ? this.brand.school + '  ·  ' : '') + 'GEMS Classroom Management';
     this.pages.forEach((ops, i) => {
       this.ops = ops;
@@ -1941,7 +1943,7 @@ function vHome() {
   }).join('') : `<div class="empty">${esc(info.label)}. No lessons today.</div>`;
   const recent = DB.marks.slice(-3).reverse();
   const qa = [['attend', 'check', 'Attendance', 'tab:attend'], ['tt', 'grid', 'Timetable', 'tab:tt'], ['mark', 'camera', 'Mark work', 'stack:mark'], ['plans', 'book', 'Plans', 'stack:plans'], ['cal', 'cal', 'Calendar', 'stack:calendar'], ['rep', 'doc', 'Reports', 'stack:reports']];
-  const hr = new Date().getHours();
+  const hr = mvNow().getHours();
   const nx = nextEvent(t), tl = info.term ? 'Term ' + info.term.n : 'Between terms';
   return `
   <div class="termcard">
@@ -2399,7 +2401,7 @@ function distPlanPdf() {
   const plan = computeDistribution(S.distMode) || [];
   const mode = S.distMode === 'levels' ? 'Whole levels' : 'Mixed levels';
   const d = new PdfDoc({ title: 'Teacher distribution', sub: DB.students.length + ' students across ' + DB.teachers.length + ' teachers', brand: PDF_BRAND() });
-  d.meta([['Students', String(DB.students.length)], ['Teachers', String(DB.teachers.length)], ['Method', mode], ['Date', new Date().toLocaleDateString()]]);
+  d.meta([['Students', String(DB.students.length)], ['Teachers', String(DB.teachers.length)], ['Method', mode], ['Date', mvNow().toLocaleDateString()]]);
   d.section('Summary');
   const cols = [{ h: 'Teacher', w: 28 }, { h: 'Total', w: 10, align: 'center' }, ...DB.levels.map(l => ({ h: l, w: 62 / Math.max(1, DB.levels.length), align: 'center' }))];
   d.table(cols, plan.map(p => [{ t: p.t.name, b: true }, { t: String(p.list.length), b: true, align: 'center' },
@@ -2541,7 +2543,7 @@ function pdfCalendar() {
 function pdfMarks() {
   const d = new PdfDoc({ title: 'Marking report', sub: 'Work marked by the free AI, with verdicts and right answers', brand: PDF_BRAND() });
   const ok = DB.marks.filter(m => m.verdict === 'Correct').length;
-  d.meta([['Marked', String(DB.marks.length)], ['Correct', String(ok)], ['Needs practice', String(DB.marks.length - ok)], ['Date', new Date().toLocaleDateString()]]);
+  d.meta([['Marked', String(DB.marks.length)], ['Correct', String(ok)], ['Needs practice', String(DB.marks.length - ok)], ['Date', mvNow().toLocaleDateString()]]);
   d.section('Results');
   d.table([{ h: 'Student', w: 26 }, { h: 'Indicator', w: 38 }, { h: 'Verdict', w: 18, align: 'center' }, { h: 'Score', w: 8, align: 'right' }, { h: 'Steps', w: 10, align: 'center' }],
     DB.marks.slice().reverse().map(m => [{ t: (DB.students.find(s => s.id === m.sid) || {}).name || 'Not matched', b: true }, { t: m.indText || '', sub: m.date || '' },
@@ -3108,7 +3110,7 @@ function distPlanPdf() {
   const N = S.distN || DB.teachers.length;
   const plan = computeGroupPlan(S.distMode, N) || [];
   const d = new PdfDoc({ title: 'Student groups', sub: DB.students.length + ' students in ' + plan.length + ' groups', brand: PDF_BRAND() });
-  d.meta([['Students', String(DB.students.length)], ['Groups', String(plan.length)], ['Method', S.distMode === 'levels' ? 'Whole levels' : 'Mixed levels'], ['Date', new Date().toLocaleDateString()]]);
+  d.meta([['Students', String(DB.students.length)], ['Groups', String(plan.length)], ['Method', S.distMode === 'levels' ? 'Whole levels' : 'Mixed levels'], ['Date', mvNow().toLocaleDateString()]]);
   d.section('Summary');
   const cols = [{ h: 'Group', w: 22 }, { h: 'Teacher', w: 26 }, { h: 'Total', w: 10, align: 'center' }, ...DB.levels.map(l => ({ h: l, w: 42 / Math.max(1, DB.levels.length), align: 'center' }))];
   d.table(cols, plan.map(p => [{ t: p.name, b: true }, p.t.name, { t: String(p.list.length), b: true, align: 'center' },
@@ -3390,7 +3392,7 @@ function keepRd() {
 }
 function pdfReading(r) {
   const d = new PdfDoc({ title: r.title, sub: 'English reading · ' + r.level, brand: PDF_BRAND() });
-  d.meta([['Language', 'English'], ['Level', r.level], ['Questions', String((r.questions || []).length)], ['Date', new Date().toLocaleDateString()]]);
+  d.meta([['Language', 'English'], ['Level', r.level], ['Questions', String((r.questions || []).length)], ['Date', mvNow().toLocaleDateString()]]);
   d.section('Passage');
   d.box(r.text, { size: 12 });
   if ((r.questions || []).length) { d.section('Questions'); d.bullets(r.questions, { size: 11 }); }
@@ -3721,7 +3723,7 @@ function vProfileReport() {
 function buildProfileReport(list) {
   const cols = PR_FIELDS.filter(([k]) => S.pr.fields.includes(k));
   const d = new PdfDoc({ title: 'Student profile report', sub: list.length + ' student' + (list.length === 1 ? '' : 's') + ' · ' + cols.length + ' details', brand: PDF_BRAND() });
-  d.meta([['Students', String(list.length)], ['Grades', S.pr.grade.length ? S.pr.grade.join(', ') : 'All'], ['Programmes', S.pr.prog.length ? S.pr.prog.map(p => p === 'none' ? 'None' : p).join(', ') : 'All'], ['Date', new Date().toLocaleDateString()]]);
+  d.meta([['Students', String(list.length)], ['Grades', S.pr.grade.length ? S.pr.grade.join(', ') : 'All'], ['Programmes', S.pr.prog.length ? S.pr.prog.map(p => p === 'none' ? 'None' : p).join(', ') : 'All'], ['Date', mvNow().toLocaleDateString()]]);
   list.forEach((s, i) => {
     d.section((i + 1) + '. ' + s.name);
     d.table([{ h: 'Detail', w: 34 }, { h: 'Information', w: 66 }],
@@ -7059,7 +7061,7 @@ function xlsxBlob(rows, sheetName) {
 function teacherPdf() {
   const plan = computeDistribution(S.distMode) || [];
   const d = new PdfDoc({ title: 'Teacher distribution', sub: DB.students.length + ' students across ' + DB.teachers.length + ' teachers', brand: PDF_BRAND() });
-  d.meta([['Students', String(DB.students.length)], ['Teachers', String(DB.teachers.length)], ['Date', new Date().toLocaleDateString()]]);
+  d.meta([['Students', String(DB.students.length)], ['Teachers', String(DB.teachers.length)], ['Date', mvNow().toLocaleDateString()]]);
   d.section('Summary');
   d.table([{ h: 'Teacher', w: 60 }, { h: 'Students', w: 40, align: 'center' }], plan.map(p => [{ t: p.t.name, b: true }, { t: String(p.list.length), b: true, align: 'center' }]));
   plan.forEach(p => {
@@ -7200,7 +7202,7 @@ function teacherPdf() {
   const { plan, unassigned } = actualDistributionPlan();
   const assigned = DB.students.length - unassigned.length;
   const d = new PdfDoc({ title: 'Teacher distribution', sub: assigned + ' of ' + DB.students.length + ' students assigned', brand: PDF_BRAND() });
-  d.meta([['Students', String(DB.students.length)], ['Teachers', String(DB.teachers.length)], ['Not assigned', String(unassigned.length)], ['Date', new Date().toLocaleDateString()]]);
+  d.meta([['Students', String(DB.students.length)], ['Teachers', String(DB.teachers.length)], ['Not assigned', String(unassigned.length)], ['Date', mvNow().toLocaleDateString()]]);
   d.section('Summary');
   const rows = plan.map(p => [{ t: p.t.name, b: true }, { t: String(p.list.length), b: true, align: 'center' }]);
   if (unassigned.length) rows.push([{ t: 'Not assigned', b: true }, { t: String(unassigned.length), b: true, align: 'center' }]);
@@ -8167,7 +8169,7 @@ function renderTop() {
   const c = cur();
   const me = tchOf(DB.me), who = me ? me.name : 'GEMS';
   const dateLine = dOf(today()).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  const title = c ? (TOP_TITLE[c.split(':')[0]] || TOP_TITLE2[c.split(':')[0]] || '') : (S.tab === 'home' ? greet(new Date().getHours()) : TAB_TITLE[S.tab]);
+  const title = c ? (TOP_TITLE[c.split(':')[0]] || TOP_TITLE2[c.split(':')[0]] || '') : (S.tab === 'home' ? greet(mvNow().getHours()) : TAB_TITLE[S.tab]);
   const back = `<button class="hb" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC.back}</svg></button>`;
   $('#top').innerHTML = `<div class="tr">
       ${c ? back : `<div class="mk">${logoSVG(30, false, 'top')}</div>`}
@@ -8956,7 +8958,7 @@ Object.assign(TAB_TITLE, { budget: 'Budget', meetings: 'Meetings' });
 function ttMin(t) { const p = String(t || '').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); }
 function vTTDayNew() {
   const cls = S.cls, ps = DB.periods || [];
-  const now = new Date(), wd = now.getDay();
+  const now = mvNow(), wd = now.getDay();
   const sun = dOf(today()); sun.setDate(sun.getDate() - wd + (wd > 4 ? 7 : 0));   // Friday and Saturday show the coming week
   const isToday = wd <= 4 && S.day === wd;
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -9990,7 +9992,7 @@ function indIcpApply() {
     const evHtml = ev.length ? ev.map(e => { const d = dOf(e.s); return `<div class="hm-it"><div class="hm-dt"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${d.toLocaleDateString('en', { month: 'short' }).toUpperCase()}</span></div><div class="t"><b>${esc(e.t)}</b><span>${esc(when(e))} · ${esc((KIND[e.k] || ['Event'])[0])}</span></div></div>`; }).join('') : '<div class="hm-none">No upcoming events.</div>';
     const dateLine = dOf(t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     return `<div class="hm-hd"><div class="hm-br">${logoSVG(36, false, 'hm')}<div><b>GEMS</b><small>Milandhoo School</small></div></div><button class="hm-me" data-a="tab" data-v="more" aria-label="Account">${esc(ini(me ? me.name : 'GEMS'))}</button></div>
-    <div class="hm-gr"><small>${esc(dateLine)}</small><h1>${esc(greet(new Date().getHours()))}${me ? ', ' + esc(String(me.name).split(/\s+/)[0]) : ''}</h1></div>
+    <div class="hm-gr"><small>${esc(dateLine)}</small><h1>${esc(greet(mvNow().getHours()))}${me ? ', ' + esc(String(me.name).split(/\s+/)[0]) : ''}</h1></div>
     <div class="hm-hero"><div class="hm-ht"><div class="hm-ring">${ring}<span><div><b>${p === null ? '—' : p + '%'}</b><em>${p === null ? 'NOT MARKED' : 'PRESENT'}</em></div></span></div>
       <div class="hm-st"><div><span><i></i>Present</span><b>${vals.length ? present : '—'}</b></div><div><span><i class="o"></i>Absent</span><b>${vals.length ? absent : '—'}</b></div><div><span><i class="e"></i>Students</span><b>${DB.students.length}</b></div></div></div>
       <div class="hm-hr"></div><div class="hm-tm"><span>${termL}</span><span>Today: <b>${esc(info.label)}</b></span></div><div class="hm-pg"><i style="width:${prog}%"></i></div></div>
@@ -10711,7 +10713,7 @@ function rdWords(sid, L) { const k = (rdx().know || {})[sid]; return (k && k[L +
   };
   const prevBuild = P.build;
   P.build = function () {
-    const N = this.pages.length, today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    const N = this.pages.length, today = mvNow().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     const line0 = this.line, text0 = this.text, self = this;
     this.pages.forEach((ops, i) => {
       this.ops = ops;
@@ -12452,7 +12454,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
 .si2-ft{position:absolute;bottom:24px;left:0;right:0;text-align:center;font-size:11px;color:#94A3B8;letter-spacing:.06em}`;
   document.head.appendChild(st);
   vSignInPage = function () {
-    const h = new Date().getHours(), g = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    const h = mvNow().getHours(), g = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     return `<div class="si2-bar"></div><div class="si2">
       <div class="si2-row"><img src="data:image/png;base64,${RB_LOGO_B64}" alt="School logo"><div><b>Milandhoo School</b><small>GEMS · SEN Portal</small></div></div>
       <h1>${g},<br>teacher 👋</h1><div class="si2-s">Sign in to mark attendance, plans and progress.</div>
@@ -13099,6 +13101,56 @@ setTimeout(() => replaceFromCloud(0), 1000);
   const pull0 = sbPullAll, push0 = sbPushAll;
   sbPullAll = async function () { if (sbActive()) await rbSend().catch(() => { }); await pull0.apply(this, arguments); if (sbActive()) await sh(); };
   sbPushAll = async function () { const r = await push0.apply(this, arguments); if (sbActive()) await sh(); return r; };
+})();
+
+/* ==================== Laptop layout (1024px and wider): side menu, wide pages, lists in two columns. Phones are not changed. ==================== */
+(function () {
+  const css = `.sb-br,.sb-x{display:none}
+@media screen and (min-width:1024px){
+.app{max-width:none!important;margin:0!important;padding:0 32px 40px 264px!important}
+.app>#main,.app>#top.top{width:100%;max-width:1160px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
+.app>#main{padding-left:0;padding-right:0}
+#top.top,body.hm #top.top{display:block;padding:12px 0!important}
+#top .gt-br{display:none}#top .gt-row{justify-content:flex-end}#top .gt-t{text-align:left}
+#nav{left:0!important;right:auto!important;top:0;bottom:0;width:232px!important;max-width:none!important;margin:0!important;display:flex!important;flex-direction:column;gap:2px;padding:18px 12px!important;background:#fff!important;border:0!important;border-right:1px solid #E7EAF0!important;border-radius:0!important;box-shadow:none!important;overflow-y:auto;transform:none!important;animation:none!important}
+#nav button{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start!important;gap:12px;width:100%;min-height:42px;flex:none;padding:0 12px!important;border-radius:12px;font-size:14px!important;font-weight:600;letter-spacing:0;color:#475569;text-align:left;transform:none!important}
+#nav button span{font-size:14px!important}#nav button svg{width:20px;height:20px;flex:none;margin:0!important;transform:none!important}
+#nav button:hover{background:#F3F5F9}#nav button.on{background:#E8EDF7!important;color:#1E3A8A!important}#nav button::after,#nav button::before{display:none!important}
+#nav .sb-br{display:flex;align-items:center;gap:10px;padding:2px 10px 16px;flex:none}.sb-br .logo{width:38px!important;height:38px!important}.sb-br b{display:block;font-size:16px;color:#0F172A}.sb-br small{display:block;font-size:12px;color:#64748B}
+#nav .sb-x{display:block;flex:none}.sb-x>div{font-size:12px;font-weight:600;color:#64748B;padding:14px 12px 4px}#nav .sb-x button{min-height:38px}
+.hm-hd{display:none!important}.hm-gr{padding-top:0}
+#main[data-p="home"]{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);column-gap:20px;align-items:start}
+#main[data-p="home"]>*{grid-column:1/-1}
+#main[data-p="home"]>.hm-hero{grid-column:1;grid-row:2;align-self:stretch}
+#main[data-p="home"]>.hm-qa{grid-column:2;grid-row:2;align-self:stretch;margin-top:16px;grid-template-columns:1fr 1fr;align-content:space-evenly;row-gap:12px}
+#main[data-p="home"]>.hm-sec:nth-last-child(4),#main[data-p="home"]>.hm-card:not(.hm-qa):nth-last-child(3){grid-column:1}
+#main[data-p="home"]>.hm-sec:nth-last-child(2),#main[data-p="home"]>.hm-card:not(.hm-qa):last-child{grid-column:2}
+#main[data-p="home"]>.hm-sec:nth-last-child(4),#main[data-p="home"]>.hm-sec:nth-last-child(2){grid-row:3}
+#main[data-p="home"]>.hm-card:not(.hm-qa):nth-last-child(3),#main[data-p="home"]>.hm-card:not(.hm-qa):last-child{grid-row:4}
+.hm-it .t b{white-space:normal}.hm-q{padding:8px 0;border-radius:14px}.hm-q:hover{background:#F8FAFC}
+#spList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}#spList>*{margin:0}#spList>:not(.sp-card){grid-column:1/-1}
+#main[data-p="attend"]>.at-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#main[data-p="attend"] .at-r:nth-child(2){border-top:0}#main[data-p="attend"] .at-r:nth-child(even){border-left:1px solid #F1F3F7}#main[data-p="attend"]>.at-card>:not(.at-r){grid-column:1/-1}
+#main[data-p="more"]{columns:2;column-gap:20px}#main[data-p="more"]>.at-hd,#main[data-p="more"]>.mo-pr,#main[data-p="more"]>.mo-out{column-span:all}#main[data-p="more"]>.mo-sec{break-after:avoid;margin-top:0;padding-top:16px}#main[data-p="more"]>.mo-card{break-inside:avoid}
+#main[data-p="charts"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}#main[data-p="charts"]>*{margin:0;grid-column:1/-1}#main[data-p="charts"]>.ch-c{grid-column:auto;height:100%;box-sizing:border-box}
+.mo-r:hover,.sp-card:hover{background:#F8FAFC}
+.pw-nav,.rb-savebar{bottom:16px!important}.toast{bottom:32px!important}
+.yr-sh{bottom:auto;top:14vh;border-radius:24px;padding-bottom:22px}.yr-sh .gr{display:none}
+.app:has(>#main .si2){padding:0!important}.app:has(>#main .si2)>#nav,.app:has(>#main .si2)>#top.top{display:none!important}
+}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const nav0 = renderNav;
+  const X = [['plans', 'Lesson plans', '<path d="M4 5h7v15H4zM13 5h7v15h-7z"/>'], ['reportbooks', 'Report books', '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>'], ['reading', 'Reading', '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>'], ['charts', 'Charts', '<path d="M5 20V10M12 20V4M19 20v-7"/>']];
+  renderNav = function () {
+    nav0.apply(this, arguments);
+    const n = $('#nav'), c = cur() ? cur().split(':')[0] : '', hit = X.some(x => x[0] === c);
+    if (n.children.length) {
+      n.insertAdjacentHTML('afterbegin', `<div class="sb-br">${logoSVG(38, false, 'sb')}<div><b>GEMS</b><small>Milandhoo School</small></div></div>`);
+      n.insertAdjacentHTML('beforeend', `<div class="sb-x"><div>Teaching</div>${X.map(([k, l, i]) => `<button class="${c === k ? 'on' : ''}" data-a="sbGo" data-v="${k}"><svg viewBox="0 0 24 24">${i}</svg><span>${l}</span></button>`).join('')}</div>`);
+      if (hit && matchMedia('(min-width:1024px)').matches) n.querySelectorAll(':scope>button.on').forEach(b => b.classList.remove('on'));
+    }
+    $('#main').dataset.p = c || S.tab;
+  };
+  ACT.sbGo = d => { S.tab = 'more'; S.stack = [d.v]; S.draft = null; render(); window.scrollTo(0, 0); };
 })();
 
 function boot() {
