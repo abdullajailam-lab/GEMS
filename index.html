@@ -10043,7 +10043,15 @@ function indIcpApply() {
     const not = T.filter(x => !Object.keys(DB.att[t + '|T:' + x.id] || {}).length);
     if (!not.length) { toast('All teachers have marked'); return; }
     const day = dOf(t).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' });
-    const msg = `Attendance not marked yet (${day}):\n` + not.map(x => '• ' + x.name).join('\n') + '\n\nPlease mark today\'s attendance in GEMS. Thank you.';
+    const names = not.map(x => '• ' + x.name).join('\n'), dt = '📅 ' + day;
+    // one for each school day, the same as the Telegram bot (gems_tg_remind in the database)
+    const msg = [
+      `🚨 BREAKING NEWS 🚨\n${dt}\n\nAttendance has gone missing! Last seen near these teachers:\n\n${names}\n\n🐟 Reward for finding it: one imaginary mas huni breakfast.\n👉 Open GEMS and solve the case!`,
+      `🏥 GEMS CLINIC 🏥\n${dt}\n\nThese teachers have a case of "I will mark it later":\n\n${names}\n\n💊 Treatment: open GEMS, tap 1 time per student.\n😂 Side effects: happiness, and no more messages from me.`,
+      `🎤 Hello, it's me... your attendance.\n${dt}\n\nI have been waiting since morning. I even wore perfume. 🌹\nBut these teachers did not come to see me:\n\n${names}\n\n💔 Open GEMS before I start crying on the keyboard!`,
+      `✈️ FINAL CALL ✈️\n${dt}\n\nPassengers of GEMS Airlines, flight ATT-11:\n\n${names}\n\nThe plane is ready. The pilot is hungry. The hedhikaa is getting cold. 🥟\n👉 Please mark attendance so we can take off!`,
+      `🏝️ WEEKEND ALERT 🏝️\n${dt}\n\nThe weekend is at the gate, but the guard says these teachers must mark attendance first:\n\n${names}\n\n😎 Open GEMS, tap tap tap... then run to the beach!\n(After school, please. The principal is in this joke too.)`
+    ][Math.min(dOf(t).getDay(), 4)];
     const url = location.protocol.startsWith('http') ? location.origin : 'https://gems.vercel.app';
     window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(msg), '_blank');
   };
