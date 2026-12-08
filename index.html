@@ -12812,18 +12812,20 @@ setTimeout(() => {
   if (DB.clsFix2 || !sbActive()) return;
   sbPullAll().then(() => { DB.clsFix2 = 1; save(); render(); }).catch(() => { });
 }, 2500);
-/* One-time: replace this device's teachers, classes and students with the cloud copy, so duplicates removed in the cloud are removed here too */
-setTimeout(async () => {
-  if (DB.clsFix3 || !sbActive()) return;
-  try {
-    const [t, g, st] = await Promise.all([sbReq('/rest/v1/gems_teachers?select=*'), sbReq('/rest/v1/gems_groups?select=*'), sbReq('/rest/v1/gems_students?select=*')]);
-    if (!Array.isArray(t) || !Array.isArray(g) || !Array.isArray(st) || !st.length) return;
+/* One-time: replace this device's teachers, classes and students with the cloud copy, so duplicates removed in the cloud are removed here too. Retries until the cloud session is ready. */
+function replaceFromCloud(n) {
+  if (DB.clsFix4) return;
+  const again = () => { if (n < 40) setTimeout(() => replaceFromCloud(n + 1), 3000); };
+  if (!sbActive()) return again();
+  Promise.all([sbReq('/rest/v1/gems_teachers?select=*'), sbReq('/rest/v1/gems_groups?select=*'), sbReq('/rest/v1/gems_students?select=*')]).then(([t, g, st]) => {
+    if (!Array.isArray(t) || !Array.isArray(g) || !Array.isArray(st) || !st.length) return again();
     DB.teachers = t.map(r => ({ id: r.id, name: r.name, role: r.role || '' }));
     DB.classes = g.map(r => ({ id: r.id, name: r.name, tch: r.teacher_id || '' }));
     DB.students = st.map(sbStudentFromRow);
-    DB.clsFix3 = 1; save(); render();
-  } catch (e) { }
-}, 3000);
+    DB.clsFix4 = 1; save(); render();
+  }).catch(again);
+}
+setTimeout(() => replaceFromCloud(0), 1000);
 
 function boot() {
   DB.theme = 'blue';
