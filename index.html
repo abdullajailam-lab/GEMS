@@ -4679,6 +4679,7 @@ function rbLoadLib() {
   if (DB.rbLib && DB.rbLib.subjects) RB_DATA = DB.rbLib;
   RB_SUBJ = Object.keys(RB_DATA.subjects);
   RB_COMP = Object.keys(RB_DATA.competency);
+  if (!RB_COMP.includes('Key Competencies')) RB_COMP.push('Key Competencies');   // the school's own list, kept in each student's report book
 }
 function rbPersistLib(render_) {
   DB.rbLib = RB_DATA; save(); rbLoadLib();
@@ -4718,7 +4719,7 @@ function ixParseLines(lines, defaultTarget) {
     if (!t) return;
     const low = t.toLowerCase().replace(/[:：]$/, '').trim();
     const si = RB_SUBJ.findIndex(s => s.toLowerCase() === low);
-    const ci = RB_COMP.findIndex(c => c.toLowerCase() === low);
+    const ci = RB_COMP.findIndex(c => RB_DATA.competency[c] && c.toLowerCase() === low);
     if (si >= 0) { cur = 's:' + RB_SUBJ[si]; return; }
     if (ci >= 0) { cur = 'c:' + RB_COMP[ci]; return; }
     if (/^(fully achieved|mostly achieved|achieving|consistently evident|mostly evident|occasionally evident|comments?|grade|class|page|\d+)$/i.test(t)) return;
@@ -4729,7 +4730,7 @@ function ixParseLines(lines, defaultTarget) {
   return items;
 }
 function ixTargets() {
-  return [...RB_SUBJ.map(n => ['s:' + n, 'Subject: ' + n]), ...RB_COMP.map(n => ['c:' + n, 'Key competency: ' + n])];
+  return [...RB_SUBJ.map(n => ['s:' + n, 'Subject: ' + n]), ...RB_COMP.filter(n => RB_DATA.competency[n]).map(n => ['c:' + n, 'Key competency: ' + n])];
 }
 function ixDefaultTarget() {
   return S.ixTarget || (RB_SUBJ[0] ? 's:' + RB_SUBJ[0] : (RB_COMP[0] ? 'c:' + RB_COMP[0] : ''));
@@ -4772,7 +4773,7 @@ async function ixReadPhoto(file) {
   if (!o || !Array.isArray(o.items)) throw coded('parse');
   return o.items.map(it => {
     const sec = String(it.section || '').trim().toLowerCase();
-    const si = RB_SUBJ.findIndex(s => s.toLowerCase() === sec), ci = RB_COMP.findIndex(c => c.toLowerCase() === sec);
+    const si = RB_SUBJ.findIndex(s => s.toLowerCase() === sec), ci = RB_COMP.findIndex(c => RB_DATA.competency[c] && c.toLowerCase() === sec);
     const target = si >= 0 ? 's:' + RB_SUBJ[si] : ci >= 0 ? 'c:' + RB_COMP[ci] : ixDefaultTarget();
     return { text: String(it.text || '').trim(), target, on: true };
   }).filter(it => it.text.length >= 3);
@@ -4800,7 +4801,7 @@ function vIndicators() {
       <div class="ix-add"><input id="ix_crit_sub_${si}" placeholder="New indicator"><button class="btn sm" data-a="ixAddCrit" data-k="sub" data-s="${si}">Add</button></div>
       <div class="ix-sub-h"><input data-in="ixRenGroup" data-k="sub" data-s="${si}" value="${esc(sb)}" style="font-weight:800"><button class="ix-del" data-a="ixDelGroup" data-k="sub" data-s="${si}">Delete subject</button></div>
     </details>`).join('');
-  const comps = RB_COMP.map((item, ci) => `<details class="rb-sub" data-s="c${ci}">
+  const comps = RB_COMP.map((item, ci) => !RB_DATA.competency[item] ? '' : `<details class="rb-sub" data-s="c${ci}">
       <summary><span class="rb-sn">${esc(item)}</span><span class="rb-cnt">${RB_DATA.competency[item].length} criteria</span></summary>
       ${RB_DATA.competency[item].map((t, i) => `<div class="ix-row"><input data-in="ixEdit" data-k="comp" data-s="${ci}" data-i="${i}" value="${esc(t)}"><button class="ix-del" data-a="ixDelCrit" data-k="comp" data-s="${ci}" data-i="${i}">×</button></div>`).join('')}
       <div class="ix-add"><input id="ix_crit_comp_${ci}" placeholder="New criterion"><button class="btn sm" data-a="ixAddCrit" data-k="comp" data-s="${ci}">Add</button></div>
@@ -5258,8 +5259,8 @@ function rbPages(ids) {
       if (!r.citems.includes(item) || !list.length) return;
       any = true;
       const rows = list.map((t, i) => ({ text: t, mark: RB_MARK_COMP[(r.comp[item] || {})[i]] }));
-      out.push(Object.assign({ kind: 'comp', who, info: [['Key competency:', item, false]],
-        cols: ['Criteria', ['Consistently Evident', ''], ['Mostly Evident', ''], ['Occasionally Evident', '']],
+      out.push(Object.assign({ kind: 'comp', who, info: item === 'Key Competencies' ? [["Achievement of Key Competencies", '', false], ["މައިގަނޑު ޤާބިލިއްޔަތުތައް", '', true]] : [['Key competency:', item, false]],
+        cols: ["ފެންވަރުބަލައި ވަޒަންކުރެވުނު މައިގަނޑު ޤާބިލިއްޔަތުތަކުގެ ބައިތައް", ["Consistently Evident", "އަބަދުވެސް ފެނޭ"], ["Mostly Evident", "ގިނަ ފަހަރު ފެނޭ"], ["Occasionally Evident", "ބައެއްފަހަރު ފެނޭ"]],
         rows, feedback: '' }, head));
       out[out.length - 1].fit = rbFit(out[out.length - 1].rows);
     });
@@ -13098,6 +13099,7 @@ setTimeout(() => replaceFromCloud(0), 1000);
   }
   // report books: every edit is sent, not only after "Save report book"
   let rbT = null;
+  window.rbSendPending = () => rbSend();
   async function rbSend() { for (const id of Object.keys(DB.rbPending || {})) { const r = (DB.rb || {})[id]; if (r) await sbUpsert('gems_report_books', [{ student_id: id, data: r, saved_at: r.savedAt }], 'student_id'); delete DB.rbPending[id]; } }
   ['click', 'change', 'input'].forEach(ev => document.addEventListener(ev, () => {
     const id = S.rbId; if (!id || !(DB.rb || {})[id] || !/^(reportbook|rbPick):/.test(cur() || '')) return;
@@ -13117,6 +13119,32 @@ setTimeout(() => replaceFromCloud(0), 1000);
 (function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
 
 CHANGE_VAL.rbStaff = el => { DB.rbStaff = Object.assign({}, DB.rbStaff, { [el.dataset.k]: el.value.trim() }); save(); };
+
+/* ==================== Key competencies from the school's report books: added once to these report books (by record id); ratings stay with the teachers ==================== */
+(function () {
+  const T = ["Communicate appropriately in a variety of situations", "To control emotion when playing other children during class (when you are experiencing different feelings like, happiness, satisfaction, anger, sadness, talking to someone else,)", "Pay attention and listen to what others are saying", "Make eye contact with the person being spoken to", "Say Assalamalikum when entering the classroom", "Greet / say Assalamalikum classmates and teachers when meeting", "Share and play with the children during class", "Talk nicely to classmates during class", "Not hurt classmates even when his / her unhappy.", "Not damage classroom items", "Set a goal with the teachers. and with the help of teachers to achieve it (e.g.: storing and cleaning up after playing, putting pencils, crayons, erasers and books in the designated place after class assignments and cleaning the table).", "ތަފާތު ހާލަތްތަކުގައި އެކަށީގެންވާ ގޮތުގައި މުއާމަލާތްކުރުން", "ކުލާހުގައި ހިންގޭ ހަރަކާތްތަކުގައި ބައިވެރިވެ ޙިޔާލާއި މަޢުލޫމާތު ހުށަހެޅުން.", "އެހެން ދަރިވަރަކު އެހީއަކަސް ބޭނުންވެގެން އެދޭ އެދުމަށް އިޖާބަ ދިނުމާއި ތިމާ ބޭނުންވާ އެހީއެއް ހޯދުމަށް ކޮންމެވެސް ވަރަކަށް ވާހަކަދެއްކުން.", "އެހެންމީހުންގެ ބޭނުންތަކާއި، އިޙްސާސްތަކާއި އަދި ރައްދު ޚަރަކާތްތަކަށް އިޖާބަދިނުމުގެ ގޮތުން އަނގަބަހުނަނާއި ދޭހައިގެ ހަރަކާތް ބޭނުންކޮށްގެން ދެއްކުން.", "އެހެން މީހުން ދައްކާ ވާހަކަތަކަށް ސަމާލުކަން ދިނުން އަދި އަޑުއެހުން", "ވާހަކަދެކެވޭ މީހާއާއި ހަތަރުކަޅި ހަމަކުރުން", "ކުލާހަށް ވަންނައިރު ސަލާމް ގޮވުން", "ކުލާހުގެ ކުދިންނާއި އަދި ތީޗަރުންނާއި ދިމާވާއިރު ސަލާމް ގޮވުން / ސަލާމް ކުރުން", "ކުރުމުއްދަތެއްގައި ޙާސިލުކުރެވޭނެހެން ގޯލް ކަނޑައެޅުމާ އެކު ގޯލަށް ވާސިލު ވުމަށްޓަކައި ޓީޗަރުގެ އެހީތެރިކަމާއެކު މަސައްކަތްކުރުން (މިސާލް: ކުޅެނިމިގެންކުޅެން ބޭނުންކުރި ތަކެތި ރައްކާކޮއް ތަން ސާފުކުރުން ، ކުލާހުގައި ދޭމަސައްކަތްތައް ނިމުނީމައި، ފަންސޫރާއި، ކުލަތާކާއި، ފުހޭރަބަރު އަދި ފޮތްތައް ބަހައްޓަން ކަނޑައެޅިފައިވާ ތަނުގައި ބެހެއްޓުން އަދި މޭޒުމަތި ސާފުކޮއްލުން)", "ކުލާސް ގަޑީގައި އެހެން ކުދިންނާއެކު އުޅޭއިރު ތަފާތު އިޙްސާސްތައް (އުފާ، ހިއްހަމަޖެހުން، ރުޅި،ހިތާމަ،) ކުރެވޭވަގުތު ނަފުސު ކޮންޓްރޯލް ކުރުމަށް ތަފާތު އުސޫލްތައް ބޭނުން ކުރުން (މިސާލް: ކުރެވޭ އިޙުސާސްތައް އެހެންމީހަކާއި ޙިއްސާކުރުން، ފުންކޮއް ނޭވާލުން، ވުޟޫކުރުން، އެހާލަތެއްގައި ކިޔަން އޮންނަ ދުޢާ ކިޔުން)", "ވާހަކަދެކެވޭ މީހާއާ ހަތަރުކަޅި ހަމަކުރުން", "ކުލާސް ގަޑީގައި ކުދިންނާއި ގުޅިގެން ޝެއާރ ކޮއްގެން ކުޅުން", "ކުލާސް ގަޑީގައި ކުލާސް ކުދިންނާއި ރީތިކޮން ވާހަކަދެއްކުން", "ހިއްހަމަނުޖެހޭ ވަގުތު ތަކުގައިވެސް ކުލާސް ކުދިންނަށް އަނިޔާ ނުކުރުން", "ކުލާހުގައި ހުންނަ އެއްޗެއްސަށް ގެއްލުން ނުދިނުން", "ތަފާތު ހާލަތްތަކުގައި އެކަށީގެންވާ ގޮތުގައި މުއާމަލާތްކުރުން.", "ކުލާސް ގަޑީގައި އެހެން ކުދިންނާއެކު އުޅޭއިރު ތަފާތު އިޙްސާސްތައް (އުފާ، ހިއްހަމަޖެހުން، ރުޅި، ހިތާމަ) ކުރެވޭވަގުތު ނަފުސު ކޮންޓްލް ކުރުމަށް ތަފާތު އުސޫލްތައް ބޭނުން ކުރުން (މިސާލް: އެހެންމީހަކާ ވާހަކަދައްކާލުން، ފުންކޮށް ނާވާލުން، އެހާލަތުގައި ކިޔަން އޮންނަދުއާކިޔުން).", "ކުލާސް އަށް ވަންނައިރު ސަލާން ގޮވުން", "ކުލާސް ކުދިންނާ އަދި ތީޗަރުންނާއި ދިމާ ވާއިރު ސަލާމް ގޮވުން / ސަލާން ކުރުން", "ކުލާސް ގަޑީގައި ކުދިންނާ ގުޅިގެން ރީތިކޮން ޝެއާރ ކޮއްގެން ކުޅޭ ގަޑީގައި ކުޅުން", "ހިތްހަމަނުޖެހޭ ވަގުތު ތަކުގައިވެސް ކުލާސް ކުދިންނާ އަނިޔާ ނުކުރުން", "ކުލާހުގައި ހުންނަ އެއްޗެއްސައް ގެއްލުން ނުދިނުން", "ކުރުމުއްދަތެއްގައި ޙާސިލުކުރެވޭނެހެން ގޯލް ކަނޑައެޅުމާ އެކު ގޯލަށް ވާސިލު ވުމަށްޓަކައި މަސައްކަތްކުރުން (މިސާލް: ކުޅެނިމިގެންކުޅެން ބޭނުންކުރި ތަކެތި ރައްކާކޮއް ތަން ސާފުކުރުން ، ކުލާހުގަ ދޭމަސައްކަތްތައް ނިމުނީމާ، ފަންސޫރާއި، ކުލަތާކާއި، ފުހޭރަބަރު އަދި ފޮތްތައް ބަހައްޓަން ކަނޑައެޅިފައިވާ ތަނުގައި ބެހެއްޓުން އަދި މޭޒުމަތި ސާފުކޮއްލުން)", "ކުލާސް ގަޑީގައި އެހެން ކުދިންނާއެކު އުޅޭއިރު ތަފާތު އިޙްސާސްތައް (އުފާ، ހިއްހަމަޖެހުން، ރުޅި، ހިތާމަ) ކުރެވޭ ވަގުތު ނަފުސު ކޮންޓްލްކުރުމަށް ތަފާތު އުސޫލްތައް ބޭނުން ކުރުން (މިސާލް: އެހެންމީހަކާ ވާހަކަދައްކާލުން، ފުންކޮށް ނާވާލުން، އެހާލަތުގައި ކިޔަން އޮންނަދުއާކިޔުން)", "އެހެން މީހުން ދައްކާ ވާހަކަތަކަށް ސަމާލުކަން ދިނުން އަދި އަޑުއެހުން.", "ކުލާސް ގަޑީގައި ކުލާސް ކުދިންނާއި ރީތިކޮށް ވާހަކަދެއްކުން", "ހިތްހަމަނުޖެހޭ ވަގުތު ތަކުގައިވެސް ކުލާސް ކުދިންނަށް އަނިޔާ ނުކުރުން", "މުދައްރިސްގެ އެހީތެރިކަމާއެކު ގޯލް ކަނޑައަޅައި، އެގޯލަށް ވާސިލްވުމަށްޓަކައި، މުދައްރިސްގެ އެހީތެރިކަމާއެކު މަސައްކަތްކުރުން (މިސާލް: ކުޅެނިމިގެންކުޅެން ބޭނުންކުރި ތަކެތި ރައްކާކޮށް ތަން ސާފުކުރުން ، ކުލާހުގައި ދޭމަސައްކަތްތައް ނިމުނީމައި، ފަންސޫރާއި، ކުލަތާކާއި، ފުހޭރަބަރު އަދި ފޮތްތައް ބަހައްޓަން ކަނޑައެޅިފައިވާ ތަނުގައި ބެހެއްޓުން އަދި މޭޒުމަތި ސާފުކޮއްލުން)"];
+  const M = {"avip1ipa": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "cloefh9h": [11, 12, 13, 14, 15, 16, 17, 18, 19], "tg1wmhlv": [20, 15, 21, 17, 18, 22, 23, 24, 25, 19], "jj0g9y6q": [20, 15, 21, 17, 18, 22, 23, 24, 25, 19], "h1hxauan": [26, 27, 15, 21, 28, 29, 30, 23, 31, 32, 33], "sw8ss9j7": [34, 35, 21, 17, 18, 22, 36, 37, 25], "zdbghq47": [11, 34, 35, 21, 17, 18, 22, 36, 37], "77j8k3wc": [34, 35, 21, 17, 18, 22, 36, 37, 25], "wj911aal": [34, 35, 21, 17, 18, 22, 36, 37, 25], "cswhcr1t": [34, 35, 21, 17, 18, 22, 36, 37, 25], "ogthm9wo": [11, 34, 35, 21, 17, 18, 22, 36, 38], "6ifagkg8": [34, 35, 21, 17, 18, 22, 36, 37, 25, 38]};
+  const K = 'Key Competencies';
+  async function kcAdd() {
+    const need = Object.keys(M).filter(id => DB.students.some(s => s.id === id) && !((DB.rb || {})[id] || {}).kcv);
+    if (!need.length || !sbActive()) return false;
+    const rows = await sbReq('/rest/v1/gems_report_books?select=student_id,saved_at,kcv:data->>kcv&student_id=in.(' + need.join(',') + ')').catch(() => null);
+    if (!Array.isArray(rows)) return false;
+    let any = false;
+    need.forEach(id => {
+      const row = rows.find(x => x.student_id === id), loc = (DB.rb || {})[id];
+      if (row && (row.kcv || !loc || (loc.savedAt && new Date(row.saved_at) > new Date(loc.savedAt)))) return;   // the cloud copy is newer: take it first
+      const r = rbOf(id), cur = rbClist(r, K);
+      r.clist[K] = cur.concat(M[id].map(i => T[i]).filter(t => !cur.includes(t)));
+      if (!r.citems.includes(K)) r.citems.push(K);
+      r.kcv = 1; r.savedAt = new Date().toISOString(); (DB.rbPending = DB.rbPending || {})[id] = 1; any = true;
+    });
+    if (any) { sbSaveLocal(); await rbSendPending(); }
+    return any;
+  }
+  const prevAfter = aprAfterPull;
+  aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { if (await kcAdd() && !sbTyping()) render(); } catch (e) { console.warn('kc', e); } };
+})();
 
 /* ==================== Budget: account for payments (typed in the app, kept only in the database, shared with the teachers) ==================== */
 (function () {
