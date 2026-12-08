@@ -5921,7 +5921,7 @@ async function sbAll(path) {   // Supabase returns at most 1000 rows per request
     if (rows.length < 1000) return out;
   }
 }
-const DD_SKIP = new Set(['removedStudents', 'delLog', 'planSync', 'sy', 'iy', 'custom', 'apl', 'cloud', 'budget']);
+const DD_SKIP = new Set(['removedStudents', 'delLog', 'planSync', 'sy', 'iy', 'custom', 'apl', 'cloud', 'budget', 'syncBase', 'attBase', 'delPending']);
 function ddMoveIds(map) {
   const str = v => v.length > 200 ? v : v.split(/([|:])/).map(x => (x.length >= 6 && map.get(x)) || x).join('');
   const at = o => (o && (o.savedAt || o.updatedAt)) || '';
@@ -5988,37 +5988,92 @@ async function ddCheck() {   // before sending: remove this phone's doubles so t
     sbAll('/rest/v1/gems_students?select=id,name,nid&order=id'), sbAll('/rest/v1/gems_removed_students?select=id&order=id')]);
   if (ddApply(t, g, st, rm)) sbSaveLocal();
 }
-async function sbPushAll() {
-  if (!sbActive()) return;
-  await ddCheck();
-  await sbUpsert('gems_teachers', DB.teachers.map(t => ({ id: t.id, name: t.name, role: t.role || '' })), 'id');
-  await sbUpsert('gems_groups', DB.classes.map(g => ({ id: g.id, name: g.name, teacher_id: g.tch || '' })), 'id');
-  await sbUpsert('gems_students', DB.students.map(sbStudentRow), 'id');
+/* ---------- Each phone remembers what the cloud last held (DB.syncBase, DB.attBase). Only real changes are sent, and an item deleted in the cloud is deleted here. ---------- */
+const sbHash = o => { const t = JSON.stringify(o); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return t.length + '.' + h.toString(36); };
+const sbMeetRow = m => ({ id: m.id, title: m.title || '', meeting_date: m.date || '', time: m.time || '', venue: m.venue || '', chair: m.chair || '', attendee_ids: m.att || [], agenda: m.agenda || '', minutes: m.minutes || '', decisions: m.decisions || '' });
+const SB_LISTS = [
+  ['gems_teachers', 'teachers', t => ({ id: t.id, name: t.name, role: t.role || '' }), r => ({ id: r.id, name: r.name, role: r.role || '' })],
+  ['gems_groups', 'classes', g => ({ id: g.id, name: g.name, teacher_id: g.tch || '' }), r => ({ id: r.id, name: r.name, tch: r.teacher_id || '' })],
+  ['gems_students', 'students', s => sbStudentRow(s), r => sbStudentFromRow(r)],
+  ['gems_meetings', 'meetings', sbMeetRow, r => ({ id: r.id, title: r.title || '', date: r.meeting_date || '', time: r.time || '', venue: r.venue || '', chair: r.chair || '', att: r.attendee_ids || [], agenda: r.agenda || '', minutes: r.minutes || '', decisions: r.decisions || '' })]
+];
+function sbMergeList(table, list, toRow, fromRow, rows) {
+  const first = !(DB.syncBase && DB.syncBase[table]), base = first ? {} : DB.syncBase[table], next = {}, cloud = new Map(rows.map(r => [r.id, fromRow(r)]));
+  DB[list] = (DB[list] || []).filter(x => cloud.has(x.id) || !base[x.id] || !rows.length);   // was in the cloud, now deleted there
+  const at = new Map(DB[list].map((x, i) => [x.id, i]));
+  cloud.forEach((o, id) => {
+    const h = next[id] = sbHash(toRow(o)), i = at.get(id);
+    if (i === undefined) { DB[list].push(o); return; }
+    const mine = sbHash(toRow(DB[list][i]));
+    if (mine === h || (base[id] && mine !== base[id])) return;   // the same, or changed here and not sent yet
+    DB[list][i] = o;
+  });
+  DB.syncBase = DB.syncBase || {}; DB.syncBase[table] = next;
+}
+function sbMergeAtt(rows) {
+  const old = DB.attBase, gone = DB.attGone || {}, base = {}; DB.att = DB.att || {};
+  rows.forEach(r => { const k = r.date + '|' + r.class_id; (base[k] = base[k] || {})[r.student_id] = r.status; });
+  if (old) Object.keys(old).forEach(k => Object.keys(old[k]).forEach(sid => {   // cleared on another phone
+    if (!(base[k] && base[k][sid]) && DB.att[k] && DB.att[k][sid] === old[k][sid]) { delete DB.att[k][sid]; if (!Object.keys(DB.att[k]).length) delete DB.att[k]; }
+  }));
+  rows.forEach(r => {
+    const k = r.date + '|' + r.class_id, sid = r.student_id, mine = (DB.att[k] || {})[sid];
+    if (gone[k + '|' + sid]) return;
+    if (mine && old && mine !== (old[k] || {})[sid]) return;   // marked here and not sent yet
+    (DB.att[k] = DB.att[k] || {})[sid] = r.status;
+  });
+  DB.attBase = base;
+}
+function attGoneAdd(k, sids) { DB.attGone = DB.attGone || {}; sids.forEach(sid => { DB.attGone[k + '|' + sid] = 1; }); }
+async function attGoneSend() {   // cleared marks are deleted in the database too
+  for (const g of Object.keys(DB.attGone || {})) {
+    const [date, cls, sid] = g.split('|'), k = date + '|' + cls;
+    if (!(DB.att[k] && DB.att[k][sid])) {
+      await sbReq(`/rest/v1/gems_attendance?date=eq.${encodeURIComponent(date)}&class_id=eq.${encodeURIComponent(cls)}&student_id=eq.${encodeURIComponent(sid)}`, { method: 'DELETE' });
+      if (DB.attBase && DB.attBase[k]) delete DB.attBase[k][sid];
+    }
+    delete DB.attGone[g];
+  }
+}
+let sbLine = Promise.resolve();   // one sync step at a time
+function sbTurn(fn) { const p = sbLine.then(fn); sbLine = p.catch(() => { }); return p; }
+async function sbPushNow() {
+  if (!DB.syncBase || !DB.attBase) await sbPullNow(); else await ddCheck();
+  for (const [table, list, toRow] of SB_LISTS) {
+    const base = DB.syncBase[table] = DB.syncBase[table] || {};
+    const rows = (DB[list] || []).map(toRow).filter(r => sbHash(r) !== base[r.id]);
+    if (!rows.length) continue;
+    const sent = rows.map(r => [r.id, sbHash(r)]);
+    await sbUpsert(table, rows, 'id');
+    sent.forEach(([id, h]) => { if (base[id]) base[id] = h; });   // new items are confirmed by the next pull
+  }
+  await attGoneSend();
   const att = [];
-  Object.keys(DB.att || {}).forEach(k => { const [date, cls] = k.split('|'); Object.keys(DB.att[k]).forEach(sid => att.push({ date, class_id: cls, student_id: sid, status: DB.att[k][sid] })); });
-  await sbUpsert('gems_attendance', att, 'date,class_id,student_id');
-  await sbUpsert('gems_meetings', (DB.meetings || []).map(m => ({ id: m.id, title: m.title || '', meeting_date: m.date || '', time: m.time || '', venue: m.venue || '', chair: m.chair || '', attendee_ids: m.att || [], agenda: m.agenda || '', minutes: m.minutes || '', decisions: m.decisions || '' })), 'id');
+  Object.keys(DB.att || {}).forEach(k => { const [date, cls] = k.split('|'); Object.keys(DB.att[k]).forEach(sid => { if (((DB.attBase || {})[k] || {})[sid] !== DB.att[k][sid]) att.push({ date, class_id: cls, student_id: sid, status: DB.att[k][sid] }); }); });
+  if (att.length) await sbUpsert('gems_attendance', att, 'date,class_id,student_id');
+  att.forEach(a => { const b = DB.attBase[a.date + '|' + a.class_id]; if (b && b[a.student_id]) b[a.student_id] = a.status; });
   DB.cloudSyncedAt = new Date().toISOString(); sbSaveLocal();
 }
+async function sbPullNow() {
+  const [teachers, groups, students, meetings, attRows, removed] = await Promise.all([
+    sbAll('/rest/v1/gems_teachers?select=*&order=id'), sbAll('/rest/v1/gems_groups?select=*&order=id'),
+    sbAll('/rest/v1/gems_students?select=*&order=id'), sbAll('/rest/v1/gems_meetings?select=*&order=id'),
+    sbAll('/rest/v1/gems_attendance?select=*&order=date,class_id,student_id'), sbAll('/rest/v1/gems_removed_students?select=id&order=id')]);
+  // an empty answer (for example when signed out) must never look like 'everything was deleted'
+  const had = o => Object.keys(o || {}).length > 0;
+  if ((!students.length && had((DB.syncBase || {}).gems_students)) || (!attRows.length && had(DB.attBase))) throw new Error('Empty answer from the cloud');
+  ddApply(teachers, groups, students, removed);
+  [teachers, groups, students, meetings].forEach((rows, i) => sbMergeList(...SB_LISTS[i], rows));
+  sbMergeAtt(attRows);
+  DB.cloudSyncedAt = new Date().toISOString(); sbSaveLocal();
+}
+async function sbPushAll() { if (sbActive()) await sbTurn(sbPushNow); }
 async function sbPullAll() {
   if (!sbActive()) return;
-  sbPulling = true;
-  try {
-    const [teachers, groups, students, attRows, removed] = await Promise.all([
-      sbAll('/rest/v1/gems_teachers?select=*&order=id'), sbAll('/rest/v1/gems_groups?select=*&order=id'),
-      sbAll('/rest/v1/gems_students?select=*&order=id'), sbAll('/rest/v1/gems_attendance?select=*&order=date,class_id,student_id'),
-      sbAll('/rest/v1/gems_removed_students?select=id&order=id')]);
-    const meetingRows = await sbReq('/rest/v1/gems_meetings?select=*').catch(() => []);
-    const mergeById = (list, rows, fromRow) => { (rows || []).forEach(r => { const i = list.findIndex(x => x.id === r.id); const o = fromRow(r); if (i >= 0) list[i] = o; else list.push(o); }); };
-    ddApply(teachers, groups, students, removed);
-    mergeById(DB.teachers, teachers, r => ({ id: r.id, name: r.name, role: r.role || '' }));
-    mergeById(DB.classes, groups, r => ({ id: r.id, name: r.name, tch: r.teacher_id || '' }));
-    mergeById(DB.students, students, sbStudentFromRow);
-    (attRows || []).forEach(r => { const k = r.date + '|' + r.class_id; DB.att[k] = DB.att[k] || {}; DB.att[k][r.student_id] = r.status; });
-    DB.meetings = DB.meetings || [];
-    (meetingRows || []).forEach(r => { const o = { id: r.id, title: r.title || '', date: r.meeting_date || '', time: r.time || '', venue: r.venue || '', chair: r.chair || '', att: r.attendee_ids || [], agenda: r.agenda || '', minutes: r.minutes || '', decisions: r.decisions || '' }; const i = DB.meetings.findIndex(x => x.id === r.id); if (i >= 0) DB.meetings[i] = o; else DB.meetings.push(o); });
-    DB.cloudSyncedAt = new Date().toISOString(); sbSaveLocal();
-  } finally { sbPulling = false; }
+  await sbTurn(sbPullNow);
+  const unsent = SB_LISTS.some(([table, list, toRow]) => (DB[list] || []).some(x => sbHash(toRow(x)) !== DB.syncBase[table][x.id]))
+    || Object.keys(DB.attGone || {}).length || Object.keys(DB.att).some(k => Object.keys(DB.att[k]).some(sid => (DB.attBase[k] || {})[sid] !== DB.att[k][sid]));
+  if (unsent) sbPushSoon();
 }
 /* Pull new data every 30 seconds while the app is open (without disturbing typing) */
 setInterval(() => {
@@ -6494,13 +6549,14 @@ function teacherForCol(ci) { return teacherByHeader(ttTeach().cols[ci]); }
 ACT.mark = d => {
   const k = S.date + '|T:' + S.attT;
   DB.att[k] = DB.att[k] || {};
-  if (DB.att[k][d.id] === d.v) delete DB.att[k][d.id];   // same mark tapped again = clear it
+  if (DB.att[k][d.id] === d.v) { delete DB.att[k][d.id]; attGoneAdd(k, [d.id]); }   // same mark tapped again = clear it
   else DB.att[k][d.id] = d.v;
   save(); render();
 };
 ACT.attClear = () => {
   if (!confirm('Clear all marks for this teacher on this day?')) return;
   const k = S.date + '|T:' + S.attT;
+  attGoneAdd(k, Object.keys(DB.att[k] || {}));
   delete DB.att[k];
   save(); toast('Marks cleared for this day'); render();
 };
@@ -10971,10 +11027,19 @@ function delRecord(kind, item) {
   const K = DEL_KINDS.find(k => k[0] === kind); if (!K || !item || !item.id) return;
   const row = Object.assign({ id: kind + ':' + item.id, kind, item_id: item.id, label: String(K[3](item) || '').slice(0, 300), deleted_at: new Date().toISOString(), data: item, restored: false }, delWho());
   delLog()[row.id] = row;
-  if (typeof sbActive === 'function' && sbActive()) {
-    sbUpsert('gems_deleted', [row], 'id').catch(() => { });
-    if (K[4]) sbReq('/rest/v1/' + K[4] + '?id=eq.' + encodeURIComponent(item.id), { method: 'DELETE' }).catch(() => { });
-    if (kind === 'student') sbReq('/rest/v1/gems_attendance?student_id=eq.' + encodeURIComponent(item.id), { method: 'DELETE' }).catch(() => { });
+  delPend(row.id); save();
+  if (typeof sbActive === 'function' && sbActive()) delSend().catch(() => { });
+}
+function delPend(id) { DB.delPending = DB.delPending || {}; DB.delPending[id] = 1; }
+async function delSend() {   // send deletes (and restores) that have not reached the database yet
+  for (const id of Object.keys(DB.delPending || {})) {
+    const e = delLog()[id];
+    if (e) {
+      await sbUpsert('gems_deleted', [e], 'id');
+      const K = DEL_KINDS.find(k => k[0] === e.kind);
+      if (!e.restored && K && K[4]) await sbReq('/rest/v1/' + K[4] + '?id=eq.' + encodeURIComponent(e.item_id), { method: 'DELETE' });
+    }
+    delete DB.delPending[id]; sbSaveLocal();
   }
 }
 function delPurge() {
@@ -11010,8 +11075,9 @@ function delPurge() {
   sbPullAll = async function () {
     await pull0.apply(this, arguments);
     if (!(typeof sbActive === 'function' && sbActive())) return;
+    await delSend().catch(() => { });
     const rows = await sbReq('/rest/v1/gems_deleted?select=*').catch(() => null);
-    if (Array.isArray(rows)) rows.forEach(r => { if (r && r.id) delLog()[r.id] = r; });
+    if (Array.isArray(rows)) rows.forEach(r => { if (r && r.id && !(DB.delPending || {})[r.id]) delLog()[r.id] = r; });
     delPurge();
   };
   // restore an item from the audit log
@@ -11021,8 +11087,8 @@ function delPurge() {
     if (e.kind === 'student') return toast('Students are restored from Settings → Removed students.');
     if (!confirm('Restore "' + e.label + '"?')) return;
     const arr = K[2](); if (Array.isArray(arr) && e.data && !arr.some(x => x.id === e.item_id)) arr.push(e.data);
-    e.restored = true; save();
-    if (typeof sbActive === 'function' && sbActive()) sbUpsert('gems_deleted', [e], 'id').then(() => sbPushAll()).catch(() => { });
+    e.restored = true; delPend(e.id); Object.values(DB.syncBase || {}).forEach(b => { delete b[e.item_id]; }); save();
+    if (typeof sbActive === 'function' && sbActive()) delSend().then(() => sbPushAll()).catch(() => { });
     toast('Restored'); render();
   };
   ACT.delF = d => { S.delF = d.v; render(); };
