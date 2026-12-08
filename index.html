@@ -13118,7 +13118,7 @@ setTimeout(() => replaceFromCloud(0), 1000);
   sbPushAll = async function () { const r = await push0.apply(this, arguments); if (sbActive()) await sh(); return r; };
 })();
 
-(function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}.rb-t.kc-dv{font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif;font-size:16px;line-height:1.8;text-align:right}@media (max-width:760px){.rb-row:has(.rb-r3){flex-direction:column!important;align-items:stretch!important;gap:8px}.rb-row:has(.rb-r3) .rb-t{width:100%}.rb-row .rb-r3{display:flex;gap:6px;width:100%}.rb-row .rb-r3 button{flex:1;min-height:38px}}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
+(function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}.rb-t.kc-dv{font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif;font-size:16px;line-height:1.8;text-align:right}@media (max-width:760px){.rb-row:has(.rb-r3){display:block!important}.rb-row:has(.rb-r3) .rb-t{width:100%}.rb-row .rb-r3{display:flex;gap:6px;width:100%;margin-top:8px}.rb-row .rb-r3 button{flex:1;min-height:38px}}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
 
 CHANGE_VAL.rbStaff = el => { DB.rbStaff = Object.assign({}, DB.rbStaff, { [el.dataset.k]: el.value.trim() }); save(); };
 
