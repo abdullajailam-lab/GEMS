@@ -5150,16 +5150,18 @@ function vReportBook(id) {
       <label class="f">Teacher's feedback for ${esc(sb)}<textarea class="cm-in" dir="auto" data-in="rbComment" data-s="${si}" rows="3" placeholder="Feedback and what to improve">${esc(r.comments[sb] || '')}</textarea></label>
     </details>`;
   }).join('');
-  const comps = RB_COMP.map((item, ci) => {
+  const compRow = (item, ci) => {
     if (!r.citems.includes(item)) return '';
     const list = rbClist(r, item);
     if (!list.length) return '';
     const open = (S.rbOpen['c' + ci] !== undefined) ? S.rbOpen['c' + ci] : false;
-    return `<details class="rb-sub" data-s="c${ci}" ${open ? 'open' : ''}><summary><span class="rb-sn">${esc(item)}</span></summary>
-      ${list.map((t, i) => { const v = (r.comp[item] || {})[i] || ''; return `<div class="rb-row"><div class="rb-t">${esc(t)}</div><div class="rb-r rb-r3">${RB_COMP_LEVELS.map(k => `<button class="${v === k ? 'on' : ''}" data-a="rbComp" data-c="${ci}" data-i="${i}" data-v="${k}">${RB_COMP_LABEL[k]}</button>`).join('')}</div></div>`; }).join('')}
+    return `<details class="rb-sub" data-s="c${ci}" ${open ? 'open' : ''}><summary><span class="rb-sn">${esc(item)}</span><span class="rb-cnt">${RB_COMP_LEVELS.map(k => k + ' ' + Object.values(r.comp[item] || {}).filter(v => v === k).length).join(' · ')}</span></summary>
+      ${list.map((t, i) => { const v = (r.comp[item] || {})[i] || ''; return `<div class="rb-row"><div class="rb-t${rbIsDv(t) ? ' kc-dv' : ''}" dir="auto">${esc(t)}</div><div class="rb-r rb-r3">${RB_COMP_LEVELS.map(k => `<button class="${v === k ? 'on' : ''}" data-a="rbComp" data-c="${ci}" data-i="${i}" data-v="${k}">${RB_COMP_LABEL[k]}</button>`).join('')}</div></div>`; }).join('')}
     </details>`;
-  }).join('');
-  const none = !subs.trim() && !comps.trim();
+  };
+  const KC = 'Key Competencies', kcRow = RB_COMP.includes(KC) ? compRow(KC, RB_COMP.indexOf(KC)) : '';   // shown in the same card, under the subjects
+  const comps = RB_COMP.map((item, ci) => item === KC ? '' : compRow(item, ci)).join('');
+  const none = !subs.trim() && !comps.trim() && !kcRow;
   return `<div class="card rb-head">
     <div class="rb-name">${esc(s.name)}</div>
     <div class="sub">${esc(gradeOf(s))} · ${esc(g ? g.name : 'No group')} · ${esc(s.program || 'No programme')}</div>
@@ -5176,7 +5178,7 @@ function vReportBook(id) {
     <div class="rb-cal"><span>${(r.dateEdit || r.termEdit) ? 'Changed by hand' : 'Current term and dates from the academic calendar'}</span><button class="btn ghost sm" data-a="rbCal" data-v="${esc(id)}">Use calendar dates</button></div>
   </div>
   ${none ? '<div class="empty" style="margin-top:12px">No indicators chosen for this student yet. Tap <b>Choose indicators</b>.</div>' : ''}
-  ${subs ? '<div class="sec"><h3>Subject indicators</h3></div><div class="card rb-list">' + subs + '</div>' : ''}
+  ${subs || kcRow ? '<div class="sec"><h3>Subject indicators</h3></div><div class="card rb-list">' + subs + kcRow + '</div>' : ''}
   ${comps ? '<div class="sec"><h3>Key competency</h3></div><div class="card rb-list">' + comps + '</div>' : ''}
   <div class="sec"><h3>General comment by the class teacher</h3></div>
   <div class="card"><textarea class="cm-in" dir="auto" data-in="rbField" data-f="general" rows="4" placeholder="Overall comment on this student">${esc(r.general)}</textarea></div>
@@ -13116,7 +13118,7 @@ setTimeout(() => replaceFromCloud(0), 1000);
   sbPushAll = async function () { const r = await push0.apply(this, arguments); if (sbActive()) await sh(); return r; };
 })();
 
-(function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
+(function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}.rb-t.kc-dv{font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif;font-size:16px;line-height:1.8;text-align:right}@media (max-width:760px){.rb-row:has(.rb-r3){flex-direction:column!important;align-items:stretch!important;gap:8px}.rb-row:has(.rb-r3) .rb-t{width:100%}.rb-row .rb-r3{display:flex;gap:6px;width:100%}.rb-row .rb-r3 button{flex:1;min-height:38px}}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
 
 CHANGE_VAL.rbStaff = el => { DB.rbStaff = Object.assign({}, DB.rbStaff, { [el.dataset.k]: el.value.trim() }); save(); };
 
@@ -13144,6 +13146,27 @@ CHANGE_VAL.rbStaff = el => { DB.rbStaff = Object.assign({}, DB.rbStaff, { [el.da
   }
   const prevAfter = aprAfterPull;
   aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { if (await kcAdd() && !sbTyping()) render(); } catch (e) { console.warn('kc', e); } };
+})();
+
+/* ==================== New version: GEMS updates itself when it is opened again; while a teacher is working it shows a button instead ==================== */
+(function () {
+  let first = null, busy = false, last = 0;
+  const tag = async () => { const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }); return r.ok ? (r.headers.get('etag') || r.headers.get('last-modified') || '').replace(/^W\//, '') : ''; };
+  async function check(back) {
+    if (busy || !location.protocol.startsWith('http') || Date.now() - last < 20000) return;
+    busy = true; last = Date.now();
+    try {
+      const t = await tag();
+      if (t && first === null) first = t;
+      else if (t && first && t !== first) {
+        if (back && !S.draft && !sbTyping() && !document.getElementById('rbOverlay')) return location.reload();
+        if (!document.getElementById('upBar')) document.body.insertAdjacentHTML('beforeend', '<button id="upBar" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));z-index:90;border:0;border-radius:999px;background:#1E3A8A;color:#fff;font:700 14px/1 inherit;font-family:inherit;padding:13px 18px;box-shadow:0 8px 24px rgba(15,23,42,.3)" onclick="location.reload()">New version ready · Tap to update</button>');
+      }
+    } catch (e) { } finally { busy = false; }
+  }
+  check(false);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(true); });
+  setInterval(() => { if (document.visibilityState === 'visible') check(false); }, 300000);
 })();
 
 /* ==================== Budget: account for payments (typed in the app, kept only in the database, shared with the teachers) ==================== */
