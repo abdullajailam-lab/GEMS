@@ -5910,8 +5910,87 @@ function sbActive() { return !!(sbSession() && sbBase() && sbKey()); }
 const sbSaveLocal = save;                         // the plain save on this device
 function sbPushSoon() { if (!sbActive() || sbPulling) return; clearTimeout(sbPushTimer); sbPushTimer = setTimeout(() => { sbPushAll().catch(() => { }); }, 1200); }
 save = function () { sbSaveLocal(); sbPushSoon(); };   // every change is saved here and sent to the cloud
+/* ---------- No doubles: the same student, teacher or class made on two phones has two ids. The cloud copy is kept, and this phone's records move to its id. ---------- */
+const ddKey = n => String(n || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+async function sbAll(path) {   // Supabase returns at most 1000 rows per request, so read page by page (the path must include an order)
+  const out = [];
+  for (;;) {
+    const rows = await sbReq(path + '&limit=1000&offset=' + out.length);
+    if (!Array.isArray(rows)) throw new Error('Could not read the cloud data');
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
+const DD_SKIP = new Set(['removedStudents', 'delLog', 'planSync', 'sy', 'iy', 'custom', 'apl', 'cloud', 'budget']);
+function ddMoveIds(map) {
+  const str = v => v.length > 200 ? v : v.split(/([|:])/).map(x => (x.length >= 6 && map.get(x)) || x).join('');
+  const at = o => (o && (o.savedAt || o.updatedAt)) || '';
+  const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+  const walk = (o, top) => {
+    if (Array.isArray(o)) {
+      let hit = false;
+      o.forEach((v, i) => { if (typeof v === 'string') { const n = str(v); if (n !== v) { o[i] = n; hit = true; } } else if (v && typeof v === 'object') walk(v); });
+      if (hit && o.every(v => typeof v === 'string')) { const u = [...new Set(o)]; o.splice(0, o.length, ...u); }
+      return;
+    }
+    Object.keys(o).forEach(k => {
+      if (top && DD_SKIP.has(k)) return;
+      const v = o[k];
+      if (typeof v === 'string') o[k] = str(v); else if (v && typeof v === 'object') walk(v);
+      const n = str(k);
+      if (n === k) return;
+      const mine = o[k], kept = o[n];
+      delete o[k];
+      if (kept === undefined) o[n] = mine;
+      else if (isObj(mine) && isObj(kept)) { if (at(mine) || at(kept)) { if (at(mine) > at(kept)) o[n] = mine; } else o[n] = Object.assign({}, mine, kept); }
+    });
+  };
+  walk(DB, true);
+  if (Array.isArray(S.stack)) walk(S.stack);
+  ['cls', 'tch', 'attT'].forEach(k => { if (map.has(S[k])) S[k] = map.get(S[k]); });
+}
+function ddApply(teachers, groups, students, removed) {
+  const gone = new Set((removed || []).map(r => r.id).concat((DB.removedStudents || []).map(r => r.id)));
+  const map = new Map();
+  [['teachers', 'teacher', teachers], ['classes', 'group', groups], ['students', 'student', students]].forEach(([list, kind, rows]) => {
+    const ids = new Set(rows.map(r => r.id)), byName = new Map();
+    rows.forEach(r => { const k = ddKey(r.name); if (k && !delIs(kind, r.id) && !(kind === 'student' && gone.has(r.id))) byName.set(k, r); });
+    DB[list] = (DB[list] || []).filter(x => {
+      const r = !ids.has(x.id) && byName.get(ddKey(x.name));
+      if (!r) return true;
+      if (kind === 'student' && x.nid && r.nid && ddKey(x.nid) !== ddKey(r.nid)) return true;   // two different children with the same name
+      map.set(x.id, r.id); return false;
+    });
+  });
+  if (map.size) {
+    const to = id => map.get(id) || id;
+    DB.students.forEach(s => { s.cls = to(s.cls); s.tch = to(s.tch); });
+    DB.classes.forEach(c => { c.tch = to(c.tch); });
+    DB.me = to(DB.me);
+    ddMoveIds(map);
+  }
+  // attendance left behind by old doubles
+  if (students.length) {
+    const known = new Set(students.map(r => r.id).concat(DB.students.map(x => x.id)));
+    Object.keys(DB.att || {}).forEach(k => Object.keys(DB.att[k]).forEach(sid => { if (!known.has(sid)) delete DB.att[k][sid]; }));
+  }
+  return map.size;
+}
+function ddBudget(rows) {   // same date, note, amount and type = the same entry
+  const b = bgDB(), key = i => [i.date, i.note || '', Number(i.amount), i.kind].join('|');
+  const live = rows.filter(r => r && r.data && !String(r.id).startsWith('plan:') && !b.deleted.includes(r.id) && !delIs('budget', r.id));
+  const ids = new Set(rows.map(r => r.id)), keys = new Set(live.map(r => key(r.data)));
+  b.items = b.items.filter(i => ids.has(i.id) || !keys.has(key(i)));
+}
+async function ddCheck() {   // before sending: remove this phone's doubles so they never reach the cloud
+  const [t, g, st, rm] = await Promise.all([
+    sbAll('/rest/v1/gems_teachers?select=id,name&order=id'), sbAll('/rest/v1/gems_groups?select=id,name&order=id'),
+    sbAll('/rest/v1/gems_students?select=id,name,nid&order=id'), sbAll('/rest/v1/gems_removed_students?select=id&order=id')]);
+  if (ddApply(t, g, st, rm)) sbSaveLocal();
+}
 async function sbPushAll() {
   if (!sbActive()) return;
+  await ddCheck();
   await sbUpsert('gems_teachers', DB.teachers.map(t => ({ id: t.id, name: t.name, role: t.role || '' })), 'id');
   await sbUpsert('gems_groups', DB.classes.map(g => ({ id: g.id, name: g.name, teacher_id: g.tch || '' })), 'id');
   await sbUpsert('gems_students', DB.students.map(sbStudentRow), 'id');
@@ -5925,11 +6004,13 @@ async function sbPullAll() {
   if (!sbActive()) return;
   sbPulling = true;
   try {
-    const [teachers, groups, students, attRows] = await Promise.all([
-      sbReq('/rest/v1/gems_teachers?select=*'), sbReq('/rest/v1/gems_groups?select=*'),
-      sbReq('/rest/v1/gems_students?select=*'), sbReq('/rest/v1/gems_attendance?select=*')]);
+    const [teachers, groups, students, attRows, removed] = await Promise.all([
+      sbAll('/rest/v1/gems_teachers?select=*&order=id'), sbAll('/rest/v1/gems_groups?select=*&order=id'),
+      sbAll('/rest/v1/gems_students?select=*&order=id'), sbAll('/rest/v1/gems_attendance?select=*&order=date,class_id,student_id'),
+      sbAll('/rest/v1/gems_removed_students?select=id&order=id')]);
     const meetingRows = await sbReq('/rest/v1/gems_meetings?select=*').catch(() => []);
     const mergeById = (list, rows, fromRow) => { (rows || []).forEach(r => { const i = list.findIndex(x => x.id === r.id); const o = fromRow(r); if (i >= 0) list[i] = o; else list.push(o); }); };
+    ddApply(teachers, groups, students, removed);
     mergeById(DB.teachers, teachers, r => ({ id: r.id, name: r.name, role: r.role || '' }));
     mergeById(DB.classes, groups, r => ({ id: r.id, name: r.name, tch: r.teacher_id || '' }));
     mergeById(DB.students, students, sbStudentFromRow);
@@ -9001,6 +9082,8 @@ Object.assign(ACT, {
   const prevPush = sbPushAll;
   sbPushAll = async function () {
     await prevPush.apply(this, arguments);
+    const have = await sbReq('/rest/v1/gems_budget?select=*').catch(() => null);
+    if (Array.isArray(have)) ddBudget(have);
     const b = bgDB();
     const rows = b.items.map(bgItemRow).concat(Object.keys(b.plans).map(y => ({ id: 'plan:' + y, data: { year: y, amount: b.plans[y] }, updated_at: b.plansAt || new Date().toISOString() })));
     if (rows.length) await sbUpsert('gems_budget', rows, 'id').catch(() => { });
@@ -9011,6 +9094,7 @@ Object.assign(ACT, {
     if (!sbActive()) return;
     const rows = await sbReq('/rest/v1/gems_budget?select=*').catch(() => null);
     if (!Array.isArray(rows)) return;
+    ddBudget(rows);
     const b = bgDB();
     rows.forEach(r => {
       if (!r || !r.id || !r.data || b.deleted.includes(r.id)) return;
@@ -9214,6 +9298,15 @@ async function aprCloudPull() {
   const rows = await sbReq('/rest/v1/gems_performance?select=*').catch(() => null);
   if (!Array.isArray(rows)) return false;
   aprEnsure(); let any = false;
+  // the same form made on two phones: keep the cloud id, and the newer text
+  const ids = new Set(rows.map(r => r && r.id)), byName = new Map(rows.filter(r => r && r.data && r.data.id).map(r => [aprNorm(r.data.name), r.data]));
+  DB.apl = DB.apl.filter(x => {
+    const d = !ids.has(x.id) && aprNorm(x.name) && byName.get(aprNorm(x.name));
+    if (!d) return true;
+    any = true;
+    if ((x.updatedAt || '') > (d.updatedAt || '')) { const n = Object.assign({}, x, { id: d.id }), i = DB.apl.findIndex(y => y.id === d.id); Object.assign(d, n); if (i >= 0) Object.assign(DB.apl[i], n); aprCloudPush([n]); }
+    return false;
+  });
   rows.forEach(row => {
     const d = row && row.data; if (!d || !d.id) return;
     const i = DB.apl.findIndex(x => x.id === d.id);
@@ -10929,7 +11022,7 @@ function delPurge() {
     if (!confirm('Restore "' + e.label + '"?')) return;
     const arr = K[2](); if (Array.isArray(arr) && e.data && !arr.some(x => x.id === e.item_id)) arr.push(e.data);
     e.restored = true; save();
-    if (typeof sbActive === 'function' && sbActive()) { sbUpsert('gems_deleted', [e], 'id').catch(() => { }); sbPushAll().catch(() => { }); }
+    if (typeof sbActive === 'function' && sbActive()) sbUpsert('gems_deleted', [e], 'id').then(() => sbPushAll()).catch(() => { });
     toast('Restored'); render();
   };
   ACT.delF = d => { S.delF = d.v; render(); };
@@ -11881,7 +11974,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   const up1 = sbUpsert;
   sbUpsert = function (table, rows, key) {
     const r = up1.apply(this, arguments);
-    if (table === 'gems_students' && !yPast()) { try { syncYear((rows || []).map(x => DB.students.find(s => s.id === x.id)).filter(Boolean)); } catch (e) { } }
+    if (table === 'gems_students' && !yPast()) r.then(() => syncYear((rows || []).map(x => DB.students.find(s => s.id === x.id)).filter(Boolean))).catch(() => { });
     return r;
   };
   const pull1 = sbPullAll;
