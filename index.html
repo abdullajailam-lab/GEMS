@@ -5179,7 +5179,7 @@ function vReportBook(id) {
   ${comps ? '<div class="sec"><h3>Key competency</h3></div><div class="card rb-list">' + comps + '</div>' : ''}
   <div class="sec"><h3>General comment by the class teacher</h3></div>
   <div class="card"><textarea class="cm-in" dir="auto" data-in="rbField" data-f="general" rows="4" placeholder="Overall comment on this student">${esc(r.general)}</textarea></div>
-  <details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Names on the last page</summary><div class="sub" style="margin:6px 0">Type once. Used on every report book.</div>${[['lead', 'Leading teacher'], ['principal', 'Principal'], ['teachers', 'Teachers']].map(([k, l]) => `<label class="f">${l}<input data-in="rbStaff" data-k="${k}" value="${esc(rbStaff()[k])}"></label>`).join('')}</details>
+  <details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Names on page 2</summary><div class="sub" style="margin:6px 0">Type once. Used on every report book.</div>${[['lead', 'Leading teacher'], ['principal', 'Principal'], ['teachers', 'Teachers']].map(([k, l]) => `<label class="f">${l}<input data-in="rbStaff" data-k="${k}" value="${esc(rbStaff()[k])}"></label>`).join('')}</details>
   <div class="row" style="margin-top:10px"><button class="btn full" data-a="rbPrint" data-v="${esc(id)}">${ico('pdf', 18)}Print / Word report book</button></div>`;
 }
 (function () {
@@ -5233,6 +5233,9 @@ function rbPages(ids) {
     const coverFooter = `${DB.schoolCode || 'GS69'} - ${head.school} - ${DB.yearCur || '2026'} - Inclusive Department - Phone: ${DB.schoolPhone || '6540541'}`;
     const coverFb = RB_SUBJ.filter(sb => (r.comments[sb] || '').trim()).map(sb => [sb, r.comments[sb]]);
     out.push(Object.assign({ kind: 'cover', who, info: [], cols: null, rows: [], cover: { rows: coverRows, footer: coverFooter } }, head));
+    /* Second page, as in the school's Excel report book: general comment, teachers and signatures */
+    const staff = rbStaff();
+    out.push(Object.assign({ kind: 'last', who, info: [], cols: null, rows: [], last: { name: s.name || '', dvName: s.dvName || '', nid: s.nid || '', cls: 'GEMS', general: r.general || '', fbList: coverFb, teachers: staff.teachers, lead: staff.lead, principal: staff.principal, date: rbShortDate(r.end), parent: s.guardian || '', footer: coverFooter } }, head));
     any = true;
     RB_SUBJ.forEach(sb => {
       const list = rbList(r, sb);
@@ -5260,15 +5263,12 @@ function rbPages(ids) {
         rows, feedback: '' }, head));
       out[out.length - 1].fit = rbFit(out[out.length - 1].rows);
     });
-    /* Last page, as in the school's Excel report book: general comment, teachers and signatures */
-    const staff = rbStaff();
-    out.push(Object.assign({ kind: 'last', who, info: [], cols: null, rows: [], last: { name: s.name || '', dvName: s.dvName || '', nid: s.nid || '', cls: 'GEMS', general: r.general || '', fbList: coverFb, teachers: staff.teachers, lead: staff.lead, principal: staff.principal, date: rbShortDate(r.end), parent: s.guardian || '', footer: coverFooter } }, head));
   });
   return out;
 }
 const RB_TICK = '✓';
 function rbShortDate(t) { const m = String(t || '').trim().match(/^(\d{1,2})[ -]([A-Za-z]{3})[A-Za-z]*[ -](?:20)?(\d{2})$/); return m ? m[1] + '-' + m[2] + '-' + m[3] : String(t || ''); }
-/* Names printed on the last page: typed once on any report book, shared with every teacher */
+/* Names printed on page 2: typed once on any report book, shared with every teacher */
 function rbStaff() { const x = DB.rbStaff || {}; return { lead: x.lead || '', principal: x.principal || '', teachers: x.teachers || DB.teachers.map(t => String(t.name).trim().replace(/\s+/g, ' ')).join(', ') }; }
 function rbIsDv(t) { return /[\u0780-\u07BF]/.test(String(t || '')); }
 /* Fit one subject on one page: largest text size (pt) that fits the page height. Same numbers are used for the screen/PDF and the Word file. */
