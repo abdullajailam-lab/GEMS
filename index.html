@@ -13021,7 +13021,7 @@ setTimeout(() => replaceFromCloud(0), 1000);
     ied: { get: () => (DB.ied && DB.ied.v === 3 && DB.ied.list) || [], set: l => { if (l.length || DB.ied) DB.ied = Object.assign(DB.ied || {}, { v: 3, list: l }); } },
     marks: { get: () => DB.marks, set: l => { DB.marks = l; }, strip: 'photo', twins: true }
   };
-  const VALUES = ['periods', 'levels', 'subjects', 'support', 'school', 'subjDv', 'ttT', 'rbLib', 'rbStaff', 'ttSeed'];
+  const VALUES = ['periods', 'levels', 'subjects', 'support', 'school', 'subjDv', 'ttT', 'rbLib', 'rbStaff', 'ttSeed', 'bgAcc'];
   const body = (kind, x) => { const o = Object.assign({}, x); if (LISTS[kind].strip) delete o[LISTS[kind].strip]; return o; };
   const same = x => { const o = Object.assign({}, x); ['id', 'created', 'added'].forEach(k => delete o[k]); return H(o); };
   function local() {
@@ -13117,6 +13117,27 @@ setTimeout(() => replaceFromCloud(0), 1000);
 (function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
 
 CHANGE_VAL.rbStaff = el => { DB.rbStaff = Object.assign({}, DB.rbStaff, { [el.dataset.k]: el.value.trim() }); save(); };
+
+/* ==================== Budget: account for payments (typed in the app, kept only in the database, shared with the teachers) ==================== */
+(function () {
+  const prev = vBudget;
+  vBudget = function () {
+    const a = DB.bgAcc || {}, has = a.no || a.name;
+    const card = S.bgAccEdit
+      ? `<div class="bd-card" style="margin-top:14px;padding:14px"><label class="f" style="margin-top:0">Account name<input id="f_acn" value="${esc(a.name || '')}" autocomplete="off"></label><label class="f">Account number<input id="f_aco" inputmode="numeric" value="${esc(a.no || '')}" autocomplete="off"></label><div class="row" style="margin-top:10px"><button class="btn sm" data-a="bgAccSave">Save account</button><button class="lnk" data-a="bgAccEdit">Cancel</button></div></div>`
+      : `<div class="bd-card" style="margin-top:14px"><div class="bd-ct"><div class="bd-cn"><small style="color:#64748B">Budget account</small>${has ? `<b style="display:block">${esc(a.name || '')}</b><div style="font-size:15px;font-weight:700;color:#1E3A8A;font-variant-numeric:tabular-nums;overflow-wrap:anywhere">${esc(a.no || '')}</div>` : '<b style="display:block">No account added yet</b>'}</div>${a.no ? '<button class="btn sm" data-a="bgAccCopy">Copy</button>' : ''}<button class="btn ghost sm" data-a="bgAccEdit">${has ? 'Edit' : 'Add account'}</button></div></div>`;
+    return prev.apply(this, arguments).replace('<div class="bd-act">', () => card + '<div class="bd-act">');
+  };
+  Object.assign(ACT, {
+    bgAccEdit: () => { S.bgAccEdit = !S.bgAccEdit; render(); },
+    bgAccSave: () => {
+      const name = $('#f_acn').value.trim().replace(/\s+/g, ' '), no = $('#f_aco').value.replace(/[\s-]/g, '');
+      if (no && !/^\d{6,20}$/.test(no)) return toast('Check the account number: use numbers only.');
+      DB.bgAcc = { name, no }; S.bgAccEdit = false; save(); toast('Account saved'); render();
+    },
+    bgAccCopy: () => { const no = (DB.bgAcc || {}).no || ''; if (navigator.clipboard) navigator.clipboard.writeText(no).then(() => toast('Account number copied'), () => toast(no)); else toast(no); }
+  });
+})();
 
 /* ==================== Laptop layout (1024px and wider): side menu, wide pages, lists in two columns. Phones are not changed. ==================== */
 (function () {
