@@ -699,6 +699,7 @@ body #splash .tagline{animation-delay:2.1s}
 .rb-head .rb-name{font-size:20px;font-weight:800}
 .rb-list{padding:6px 12px}
 .rb-sub{border-bottom:1px solid var(--line);padding:6px 0}
+.rb-cal{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted);font-weight:600;flex-wrap:wrap}
 .rb-sub:last-child{border-bottom:0}
 .rb-sub>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;font-weight:800}
 .rb-sub>summary::-webkit-details-marker{display:none}
@@ -5078,10 +5079,34 @@ function vPick(id) {
 }
 
 /* Report book screen: rate only the chosen indicators */
+const RB_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const rbFmtD = ds => { if (!ds) return ''; const p = ds.split('-'); return (+p[2]) + ' ' + RB_MON[+p[1] - 1] + ' ' + p[0]; };
+const rbTermName = (n, y) => (n === 1 ? 'First' : 'Second') + ' Term - ' + y;
+function rbTermInfo(name) {
+  const t = String(name || '');
+  const y = (/(20\d\d)/.exec(t) || [])[1] || DB.yearCur || '2026';
+  const n = /second|2nd|term\s*2\b/i.test(t) ? 2 : /first|1st|term\s*1\b/i.test(t) ? 1 : 0;
+  return TERMS.find(x => x.n === n && x.s.slice(0, 4) === y) || null;
+}
+function rbTermOpts(cur) {
+  const years = [...new Set(TERMS.map(x => x.s.slice(0, 4)))];
+  const names = [];
+  years.forEach(y => TERMS.filter(x => x.s.slice(0, 4) === y).forEach(x => names.push(rbTermName(x.n, y))));
+  if (cur && !names.includes(cur)) names.unshift(cur);
+  return names.map(n => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+}
+function rbCalSync(r) {
+  if (r.dateEdit) return;
+  const t = rbTermInfo(r.term);
+  if (!t) return;
+  const s = rbFmtD(t.s), e = rbFmtD(t.e);
+  if (r.start !== s || r.end !== e) { r.start = s; r.end = e; save(); }
+}
 function vReportBook(id) {
   const s = DB.students.find(x => x.id === id);
   if (!s) return '<div class="empty">Student not found.</div>';
   const r = rbOf(id), g = groupOf(s.cls);
+  rbCalSync(r);
   const subs = RB_SUBJ.map((sb, si) => {
     const list = rbList(r, sb);
     if (!list.length) return '';
@@ -5110,13 +5135,14 @@ function vReportBook(id) {
     <div class="row" style="margin-top:12px"><button class="btn ghost sm" data-a="stack" data-v="rbPick:${esc(id)}">${ico('plus', 18)}Choose indicators</button><button class="btn sm" data-a="rbPrint" data-v="${esc(id)}">${ico('pdf', 18)}Print / Word</button></div>
   </div>
   <div class="card">
-    <div class="f" style="margin-top:0">Term</div><input data-in="rbField" data-f="term" value="${esc(r.term)}">
+    <div class="f" style="margin-top:0">Term</div><select data-in="rbField" data-f="term">${rbTermOpts(r.term)}</select>
     <div class="grid2" style="margin-top:6px">
       <label class="f">Grade<input data-in="rbField" data-f="grade" value="${esc(r.grade || gradeOf(s))}"></label>
       <label class="f">Atoll / Island<input data-in="rbField" data-f="atoll" value="${esc(r.atoll)}"></label>
-      <label class="f">Term started<input data-in="rbField" data-f="start" value="${esc(r.start)}" placeholder="e.g. 27 Jan 2026"></label>
+      <label class="f">Term started<input data-in="rbField" data-f="start" value="${esc(r.start)}" placeholder="e.g. 25 Jan 2026"></label>
       <label class="f">Term ended<input data-in="rbField" data-f="end" value="${esc(r.end)}" placeholder="e.g. 16 Jul 2026"></label>
     </div>
+    <div class="rb-cal"><span>${r.dateEdit ? 'Dates edited by hand' : 'Dates from the academic calendar'}</span><button class="btn ghost sm" data-a="rbCal" data-v="${esc(id)}">Use calendar dates</button></div>
   </div>
   ${none ? '<div class="empty" style="margin-top:12px">No indicators chosen for this student yet. Tap <b>Choose indicators</b>.</div>' : ''}
   ${subs ? '<div class="sec"><h3>Subject indicators</h3></div><div class="card rb-list">' + subs + '</div>' : ''}
@@ -12711,6 +12737,23 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const m = h.match(/<div class="kd-h">[\s\S]*?<\/div><\/div>/);
     return m ? h.replace(m[0], m[0] + html) : html + h;
   };
+})();
+
+/* Report book: term dropdown fills dates from the academic calendar (editable) */
+(function () {
+  const prevField = CHANGE_VAL.rbField;
+  CHANGE_VAL.rbField = el => {
+    const f = el.dataset.f;
+    if (f === 'term') {
+      const r = rbOf(S.rbId);
+      prevField(el); r.dateEdit = false; rbCalSync(r); save(); render(); return;
+    }
+    if (f === 'start' || f === 'end') { const r = rbOf(S.rbId); prevField(el); r.dateEdit = true; save(); const n = document.querySelector('.rb-cal span'); if (n) n.textContent = 'Dates edited by hand'; return; }
+    prevField(el);
+  };
+  Object.assign(ACT, {
+    rbCal: d => { const r = rbOf(d.v); r.dateEdit = false; rbCalSync(r); save(); render(); }
+  });
 })();
 
 function boot() {
