@@ -12807,6 +12807,12 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   }
 })();
 
+/* One-time: take students' classes from the cloud on this device before anything is saved, so old local classes cannot overwrite them */
+setTimeout(() => {
+  if (DB.clsFix2 || !sbActive()) return;
+  sbPullAll().then(() => { DB.clsFix2 = 1; save(); render(); }).catch(() => { });
+}, 2500);
+
 function boot() {
   DB.theme = 'blue';
   buildOpening();
