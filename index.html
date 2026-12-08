@@ -1214,7 +1214,7 @@ body input, body textarea, body select, body [contenteditable="true"] { -webkit-
 .rbx-main{flex:1;min-width:0}.rbx-main b{display:block;font-size:15.5px;color:#0D2B5A;line-height:1.25}
 .rbx-subs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .rbx-s{font-size:11.5px;font-weight:600;border-radius:8px;padding:3px 7px;background:#EEF4FF;color:#1E4FA8}
-.rbx-s.dv{background:#E8F7F4;color:#0F7A63}.rbx-s.ma{background:#FFF4E5;color:#A05A00}.rbx-s.none{background:#F1F3F7;color:#7A869A}
+.rbx-s.dv{background:#E8F7F4;color:#0F7A63}.rbx-s.ma{background:#FFF4E5;color:#A05A00}.rbx-s.kc{background:#F1ECFB;color:#5B3BA8}.rbx-s.none{background:#F1F3F7;color:#7A869A}
 .rbx-bar{height:6px;border-radius:6px;background:#E9EEF6;overflow:hidden}.rbx-bar i{display:block;height:100%;background:linear-gradient(90deg,#22B8E6,#1E4FA8)}
 .rbx-pill{flex:0 0 auto;font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 9px}
 .rbx-pill.saved{background:#E5F6EC;color:#16794A}.rbx-pill.prog{background:#EEF4FF;color:#1E4FA8}.rbx-pill.empty{background:#F1F3F7;color:#7A869A}
@@ -8607,7 +8607,13 @@ function rbxCounts(id) {
     const n = l.filter((t, i) => rt[i]).length;
     out.subs.push({ sb, n, t: l.length }); out.rated += n; out.total += l.length;
   });
+  const kc = kcOf(id); if (kc.n) { out.subs.push({ sb: 'Key Competencies', n: kc.rated, t: kc.n }); out.rated += kc.rated; out.total += kc.n; }
   return out;
+}
+/* A student's key competencies with their ratings (from the report book; nothing is created here) */
+function kcOf(id) {
+  const K = 'Key Competencies', r = (DB.rb || {})[id] || {}, list = (r.citems || []).includes(K) ? ((r.clist || {})[K] || []) : [], m = (r.comp || {})[K] || {};
+  return { list, marks: m, n: list.length, rated: list.filter((t, i) => m[i]).length, c: list.filter((t, i) => m[i] === 'C').length };
 }
 function rbxGradeKey(name) {
   const g = String(name || '').toUpperCase().replace(/\s+/g, '');
@@ -8629,7 +8635,7 @@ function rbxTeacherMap() {
   return map;
 }
 function vReportBooksNew() {
-  const short = { Mathematics: 'Maths', English: 'English', Dhivehi: 'Dhivehi' };
+  const short = { Mathematics: 'Maths', English: 'English', Dhivehi: 'Dhivehi', 'Key Competencies': 'Key competencies' };
   const tmap = rbxTeacherMap();
   const isSaved = st => !!(((DB.rb || {})[st.id] || {}).savedAt);
   const everyone = DB.students.slice();
@@ -8649,7 +8655,7 @@ function vReportBooksNew() {
     const t = tchOf(tmap[st.id]);
     const when = r.savedAt ? new Date(r.savedAt).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
     const pill = !c.total ? '<span class="rbx-pill empty">No indicators</span>' : r.savedAt ? `<span class="rbx-pill saved">Saved ${esc(when)}</span>` : `<span class="rbx-pill prog">${p}%</span>`;
-    const subs = c.subs.length ? c.subs.map(x => `<span class="rbx-s ${x.sb === 'Dhivehi' ? 'dv' : x.sb === 'Mathematics' ? 'ma' : ''}">${short[x.sb] || esc(x.sb)} ${x.n}/${x.t}</span>`).join('') : '<span class="rbx-s none">No indicators yet</span>';
+    const subs = c.subs.length ? c.subs.map(x => `<span class="rbx-s ${x.sb === 'Dhivehi' ? 'dv' : x.sb === 'Mathematics' ? 'ma' : x.sb === 'Key Competencies' ? 'kc' : ''}">${short[x.sb] || esc(x.sb)} ${x.n}/${x.t}</span>`).join('') : '<span class="rbx-s none">No indicators yet</span>';
     return `<div class="rbx-row" data-a="stack" data-v="reportbook:${st.id}" data-n="${esc(st.name.toLowerCase())}">
       <div class="rbx-av" style="background:${levelColor(st.level)}">${esc(initials(st.name))}</div>
       <div class="rbx-main"><b>${esc(st.name)}</b>${t && !tch ? `<div class="sub" style="font-size:12.5px">${esc(t.name)}</div>` : ''}<div class="rbx-subs">${subs}</div>${c.total ? `<div class="rbx-bar"><i style="width:${p}%"></i></div>` : ''}</div>
@@ -9582,6 +9588,7 @@ function aprFileApply() {
 /* ==================== Learning goals grouped by subject (Maths · English · Dhivehi buttons, numbered list); timetable photo and timetable tools removed ==================== */
 (function () {
   const css = `.lg-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--raise);border-radius:12px;padding:4px;margin-top:12px}
+div.lg-tabs.four{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}.lg-tabs.four button{white-space:nowrap;min-width:0}@media (min-width:700px){div.lg-tabs.four{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 .lg-tabs button{border:0;background:none;border-radius:9px;padding:9px 4px;font-weight:800;font-size:13px;color:var(--muted)}
 .lg-tabs button b{display:inline-block;min-width:22px;margin-left:4px;padding:1px 6px;border-radius:999px;background:rgba(31,91,196,.1);font-size:11px}
 .lg-tabs button.on{background:#fff;color:var(--blue);box-shadow:0 2px 8px rgba(14,27,54,.12)}
@@ -9609,9 +9616,9 @@ function aprFileApply() {
       const sb = groups[g.subj] ? g.subj : (/[ހ-޿]/.test(g.text) ? 'Dhivehi' : 'English');
       if (!groups[sb].some(x => x.id === g.id)) groups[sb].push(g);
     });
-    const sub = groups[S.goalOpen] ? S.goalOpen : null;
-    const tabs = `<div class="lg-tabs">${SUBS.map(([k, l]) => `<button class="${k === sub ? 'on' : ''}" data-a="goalSub" data-v="${k}">${l}<b>${groups[k].length}</b> <span style="font-size:10px">${k === sub ? '▴' : '▾'}</span></button>`).join('')}</div>`;
-    const list = !sub ? '<div class="sub" style="margin-top:8px;font-size:12px;text-align:center">Tap a subject to see its goals</div>' : groups[sub].length
+    const sub = groups[S.goalOpen] ? S.goalOpen : null, kc = kcOf(id), kcOn = S.goalOpen === 'KC' && kc.n;
+    const tabs = `<div class="lg-tabs ${kc.n ? 'four' : ''}">${SUBS.map(([k, l]) => `<button class="${k === sub ? 'on' : ''}" data-a="goalSub" data-v="${k}">${l}<b>${groups[k].length}</b> <span style="font-size:10px">${k === sub ? '▴' : '▾'}</span></button>`).join('')}${kc.n ? `<button class="${kcOn ? 'on' : ''}" data-a="goalSub" data-v="KC">Key comp.<b>${kc.n}</b> <span style="font-size:10px">${kcOn ? '▴' : '▾'}</span></button>` : ''}</div>`;
+    const list = kcOn ? `<div class="lg-list">${kc.list.map((t, i) => `<div class="lg-row ${rbIsDv(t) ? 'dv' : ''}"><span class="lg-n">${i + 1}</span><span class="lg-t">${esc(t)}${kc.marks[i] ? `<small style="display:block;direction:ltr;color:#1E3A8A;font:700 12px/1.8 Figtree,system-ui,sans-serif">${RB_COMP_LABEL[kc.marks[i]]}</small>` : ''}</span></div>`).join('')}</div><button class="btn ghost sm" style="margin-top:10px" data-a="kcRate" data-v="${esc(id)}">Rate in report book</button>` : !sub ? '<div class="sub" style="margin-top:8px;font-size:12px;text-align:center">Tap a subject to see its goals</div>' : groups[sub].length
       ? `<div class="lg-list">${groups[sub].map((g, i) => `<div class="lg-row ${sub === 'Dhivehi' ? 'dv' : ''}"><span class="lg-n">${i + 1}</span><span class="lg-t">${esc(g.text)}</span><button class="lg-x" data-a="goalTog" data-v="${g.id}" aria-label="Remove">×</button></div>`).join('')}</div>`
       : `<div class="empty" style="margin-top:10px">No ${SUBS.find(s => s[0] === sub)[1]} goals yet.</div>`;
     const a = h.indexOf('<div class="goalbox"'), b = h.indexOf('<details class="gp"', a);
@@ -9644,6 +9651,7 @@ ACT.goalsXlsx = d => {
   const rows = [['Student', r.st.name], ['Class / Grade', clsName(r.st.cls) || ''], [], ['No.', 'Subject', 'Learning goal (indicator)']];
   let n = 0;
   [['Mathematics', 'Maths'], ['English', 'English'], ['Dhivehi', 'Dhivehi']].forEach(([k, l]) => r.g[k].forEach(t => rows.push([String(++n), l, t])));
+  kcOf(d.v).list.forEach(t => rows.push([String(++n), 'Key Competencies', t]));
   exportBlob('Learning goals - ' + r.st.name, xlsxBlob(rows, 'Learning goals'), 'xlsx');
 };
 ACT.goalsPdf = async d => {
@@ -9655,15 +9663,15 @@ ACT.goalsPdf = async d => {
     const sec = l => `<div style="background:#1B3A7A;color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:5px 9px;margin-top:12px">${l}</div>`;
     const row = (i, t, dv) => `<div style="display:flex;${dv ? 'flex-direction:row-reverse;' : ''}gap:8px;border:1px solid #D7DEEC;border-top:0;padding:6px 9px;font-size:${dv ? 13 : 11.5}px;line-height:1.5;color:#14203B"><div style="flex:none;width:22px;font-weight:700;color:#1B3A7A;text-align:center">${i}</div><div style="flex:1;${dv ? 'direction:rtl;text-align:right;font-family:Faruma,\'MV Boli\',sans-serif' : ''}">${esc(t)}</div></div>`;
     const est = (t, dv) => 16 + Math.ceil(t.length / (dv ? 70 : 88)) * (dv ? 20 : 17);
-    const pages = []; let cur = head, h = 130;
-    [['Mathematics', 'Maths'], ['English', 'English'], ['Dhivehi', 'Dhivehi']].forEach(([k, l]) => {
+    const pages = []; let cur = head, h = 130; r.g.KC = kcOf(d.v).list;
+    [['Mathematics', 'Maths'], ['English', 'English'], ['Dhivehi', 'Dhivehi'], ['KC', 'Key Competencies']].forEach(([k, l]) => {
       if (!r.g[k].length) return;
       if (h + 60 > 900) { pages.push(cur); cur = ''; h = 0; }
       cur += sec(l + ' (' + r.g[k].length + ')'); h += 30;
       r.g[k].forEach((t, i) => {
-        const e = est(t, k === 'Dhivehi');
+        const dv = k === 'Dhivehi' || (k === 'KC' && rbIsDv(t)), e = est(t, dv);
         if (h + e > 900) { pages.push(cur); cur = sec(l + ' (continued)'); h = 30; }
-        cur += row(i + 1, t, k === 'Dhivehi'); h += e;
+        cur += row(i + 1, t, dv); h += e;
       });
     });
     if (!pages.length && !cur.includes('#D7DEEC')) cur += '<div style="margin-top:16px;color:#5C6B88">No learning goals chosen.</div>';
@@ -11293,7 +11301,9 @@ function delPurge() {
     const g = goalStats(s), total = SUBJ.reduce((n, [k]) => n + g[k].n, 0);
     const rows = SUBJ.map(([k, l, ab]) => { const x = g[k], nr = x.n - x.a - x.p;
       return `<div class="sd-subj ${S.goalOpen === k ? 'on' : ''}" data-a="goalSub" data-v="${k}"><div class="sd-si">${ab}</div><div class="t"><b>${l}</b><small>${x.n} goal${x.n === 1 ? '' : 's'} · ${x.a} achieved</small>${x.n ? `<div class="sd-bar">${x.a ? `<i style="flex:${x.a};background:#1E3A8A"></i>` : ''}${x.p ? `<i style="flex:${x.p};background:#F59E0B"></i>` : ''}${nr ? `<i style="flex:${nr};background:#E2E8F0"></i>` : ''}</div>` : ''}</div><span style="color:#CBD5E1;font-size:20px">${S.goalOpen === k ? '⌄' : '›'}</span></div>`; }).join('');
-    return `<div class="sd-sec">Learning goals (ICP) · ${total}</div><div class="sd-card">${rows}<div class="sd-lg"><span><i style="background:#1E3A8A"></i>A achieved</span><span><i style="background:#F59E0B"></i>MA / FA</span><span><i style="background:#E2E8F0"></i>Not rated</span></div></div>`;
+    const kc = kcOf(s.id), kp = kc.rated - kc.c, kn = kc.n - kc.rated, on = S.goalOpen === 'KC';
+    const kcRow = kc.n ? `<div class="sd-subj ${on ? 'on' : ''}" data-a="goalSub" data-v="KC"><div class="sd-si">KC</div><div class="t"><b>Key Competencies</b><small>${kc.n} competencies · ${kc.c} consistently</small><div class="sd-bar">${kc.c ? `<i style="flex:${kc.c};background:#1E3A8A"></i>` : ''}${kp ? `<i style="flex:${kp};background:#F59E0B"></i>` : ''}${kn ? `<i style="flex:${kn};background:#E2E8F0"></i>` : ''}</div></div><span style="color:#CBD5E1;font-size:20px">${on ? '⌄' : '›'}</span></div>` : '';
+    return `<div class="sd-sec">Learning goals (ICP) · ${total}</div><div class="sd-card">${rows}${kcRow}<div class="sd-lg"><span><i style="background:#1E3A8A"></i>A achieved${kc.n ? " · Consistently" : ""}</span><span><i style="background:#F59E0B"></i>MA / FA${kc.n ? " · Mostly / Occasionally" : ""}</span><span><i style="background:#E2E8F0"></i>Not rated</span></div></div>`;
   }
   function tabAtt(s, a) {
     const base = S.sdMon || today().slice(0, 7);
@@ -13135,6 +13145,7 @@ setTimeout(() => replaceFromCloud(0), 1000);
 (function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}.rb-t.kc-dv{font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif;font-size:16px;line-height:1.8;text-align:right}@media (max-width:760px){.rb-row:has(.rb-r3){display:block!important}.rb-row:has(.rb-r3) .rb-t{width:100%}.rb-row .rb-r3{display:flex;gap:6px;width:100%;margin-top:8px}.rb-row .rb-r3 button{flex:1;min-height:38px}}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
 
 ACT.kcMore = (d, el) => { const b = el.nextElementSibling; b.hidden = !b.hidden; el.textContent = el.textContent.slice(0, -1) + (b.hidden ? '▾' : '▴'); };
+ACT.kcRate = d => { try { keepStudent(); } catch (e) { } S.rbOpen = { 0: false, ['c' + RB_COMP.indexOf('Key Competencies')]: true }; S.stack.push('reportbook:' + d.v); render(); window.scrollTo(0, 0); };
 ACT.kcAll = d => {
   const r = rbOf(S.rbId), K = 'Key Competencies', has = Object.keys(r.comp[K] || {}).length;
   if (has && !confirm(d.v ? 'Change all ratings to ' + RB_COMP_LABEL[d.v] + '?' : 'Clear all key competency ratings?')) return;
