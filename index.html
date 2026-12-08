@@ -5921,7 +5921,7 @@ async function sbAll(path) {   // Supabase returns at most 1000 rows per request
     if (rows.length < 1000) return out;
   }
 }
-const DD_SKIP = new Set(['removedStudents', 'delLog', 'planSync', 'sy', 'iy', 'custom', 'apl', 'cloud', 'budget', 'syncBase', 'attBase', 'delPending']);
+const DD_SKIP = new Set(['removedStudents', 'delLog', 'planSync', 'sy', 'iy', 'custom', 'apl', 'cloud', 'budget', 'syncBase', 'attBase', 'delPending', 'shBase', 'shDead']);
 function ddMoveIds(map) {
   const str = v => v.length > 200 ? v : v.split(/([|:])/).map(x => (x.length >= 6 && map.get(x)) || x).join('');
   const at = o => (o && (o.savedAt || o.updatedAt)) || '';
@@ -6078,8 +6078,18 @@ async function sbPullAll() {
 /* Pull new data every 30 seconds while the app is open (without disturbing typing) */
 setInterval(() => {
   if (!sbActive() || document.visibilityState === 'hidden') return;
-  sbPullAll().then(() => { const a = document.activeElement; if (!a || a.tagName === 'BODY') render(); }).catch(() => { });
+  sbPullAll().then(() => { if (!sbTyping()) render(); }).catch(() => { });
 }, 30000);
+/* never redraw the page while a teacher is typing or has typed something that is not saved yet */
+function sbTyping() {
+  const a = document.activeElement;
+  if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
+  return [...document.querySelectorAll('#main input:not([type=checkbox]):not([type=radio]):not([type=file]), #main textarea')].some(e => e.value !== e.defaultValue);
+}
+/* coming back to the app: get the other teachers' changes at once */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && sbActive()) sbPullAll().then(() => { if (!sbTyping()) render(); }).catch(() => { });
+});
 /* After the opening: teachers sign in first; signed-in teachers get the latest data */
 setTimeout(() => {
   if (!sbSession()) { S.stack = ['signin']; render(); return; }
@@ -12985,6 +12995,111 @@ function replaceFromCloud(n) {
   }).catch(again);
 }
 setTimeout(() => replaceFromCloud(0), 1000);
+
+/* ==================== Everything else is shared too: timetable, calendar events, reading files, document links, marked work, settings lists (gems_shared) ==================== */
+(function () {
+  const stable = o => Array.isArray(o) ? '[' + o.map(x => stable(x === undefined ? null : x)).join(',') + ']' : o && typeof o === 'object' ? '{' + Object.keys(o).filter(k => o[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(o[k])).join(',') + '}' : JSON.stringify(o === undefined ? null : o);
+  const H = o => sbHash(stable(o));
+  // work photos stay on the phone that took them: they would fill the storage of the other phones
+  const LISTS = {
+    events: { get: () => DB.events, set: l => { DB.events = l; } },
+    reading: { get: () => (DB.reading || []).filter(r => !String(r.id).startsWith('rd26_')), set: l => { DB.reading = l; } },
+    docs: { get: () => DB.docs, set: l => { DB.docs = l; } },
+    ied: { get: () => (DB.ied && DB.ied.v === 3 && DB.ied.list) || [], set: l => { if (l.length || DB.ied) DB.ied = Object.assign(DB.ied || {}, { v: 3, list: l }); } },
+    marks: { get: () => DB.marks, set: l => { DB.marks = l; }, strip: 'photo', twins: true }
+  };
+  const VALUES = ['periods', 'levels', 'subjects', 'support', 'school', 'subjDv', 'ttT', 'rbLib'];
+  const body = (kind, x) => { const o = Object.assign({}, x); if (LISTS[kind].strip) delete o[LISTS[kind].strip]; return o; };
+  const same = x => { const o = Object.assign({}, x); ['id', 'created', 'added'].forEach(k => delete o[k]); return H(o); };
+  function local() {
+    const m = new Map();
+    Object.keys(LISTS).forEach(kind => (LISTS[kind].get() || []).forEach(x => { if (x && x.id) m.set(kind + ':' + x.id, body(kind, x)); }));
+    Object.keys(DB.tt || {}).forEach(c => Object.keys(DB.tt[c] || {}).forEach(cell => { if (DB.tt[c][cell]) m.set('tt:' + c + ':' + cell, DB.tt[c][cell]); }));
+    VALUES.forEach(k => { if (DB[k] !== undefined && DB[k] !== null && DB[k] !== '') m.set('val:' + k, DB[k]); });
+    return m;
+  }
+  function put(id, data) {   // data = null removes the item
+    const i = id.indexOf(':'), kind = id.slice(0, i), key = id.slice(i + 1);
+    if (kind === 'val') { if (data !== null && VALUES.includes(key)) { DB[key] = data; if (key === 'rbLib') rbLoadLib(); } return; }
+    if (kind === 'tt') {
+      const j = key.indexOf(':'), c = key.slice(0, j), cell = key.slice(j + 1); DB.tt = DB.tt || {};
+      if (data) (DB.tt[c] = DB.tt[c] || {})[cell] = data; else if (DB.tt[c]) delete DB.tt[c][cell];
+      return;
+    }
+    const L = LISTS[kind]; if (!L) return;
+    const list = (L.get() || []).slice(), n = list.findIndex(x => x && x.id === key);
+    if (data) { if (n >= 0) { const keep = L.strip && list[n][L.strip]; list[n] = keep ? Object.assign({}, data, { [L.strip]: keep }) : data; } else list.push(data); } else if (n >= 0) list.splice(n, 1);
+    L.set(list);
+  }
+  async function shNow() {
+    const first = !DB.shAt || !DB.shBase;
+    if (first) { DB.shBase = {}; DB.shDead = {}; }
+    const since = first ? '' : '&updated_at=gt.' + encodeURIComponent(new Date(new Date(DB.shAt) - 60000).toISOString());
+    const rows = await sbAll('/rest/v1/gems_shared?select=*&order=updated_at,id' + since);
+    const base = DB.shBase; let mine = local(), changed = false;
+    rows.forEach(r => {
+      const here = mine.get(r.id), h = here === undefined ? '' : H(here);
+      const kind = r.id.split(':')[0];
+      if (r.deleted) {
+        if (LISTS[kind] && r.data) (DB.shDead[kind] = DB.shDead[kind] || {})[same(r.data)] = 1;
+        if (here !== undefined && (first || base[r.id] === h)) { put(r.id, null); changed = true; }
+        if (here === undefined || first || base[r.id] === h) delete base[r.id];
+        return;
+      }
+      const c = H(r.data);
+      if (here === undefined && base[r.id]) return;            // deleted here, sent below
+      if (here !== undefined && h !== c && !first && base[r.id] !== h) return;   // changed here, sent below
+      if (h !== c) { put(r.id, r.data); changed = true; }
+      base[r.id] = c;
+    });
+    // the same event or link made on two phones: keep the shared one
+    mine = local();
+    Object.keys(LISTS).forEach(kind => {
+      if (LISTS[kind].twins) return;
+      const shared = new Set(); mine.forEach((x, id) => { if (id.startsWith(kind + ':') && base[id]) shared.add(same(x)); });
+      mine.forEach((x, id) => { if (id.startsWith(kind + ':') && !base[id] && (shared.has(same(x)) || (kind === 'ied' && !x.added && (DB.shDead.ied || {})[same(x)]))) { put(id, null); changed = true; } });
+    });
+    mine = local();
+    const out = [];
+    mine.forEach((x, id) => {
+      const h = H(x);
+      if (base[id] === h) return;
+      if ((first || id === 'val:ttT' && !base[id]) && id.startsWith('val:') && id !== 'val:school') { base[id] = h; return; }   // settings lists: only edits made from now on are sent
+      out.push({ id, data: x, deleted: false });
+    });
+    const count = {}, lost = {};
+    Object.keys(base).forEach(id => { const k = id.split(':')[0]; count[k] = (count[k] || 0) + 1; if (!mine.has(id)) (lost[k] = lost[k] || []).push(id); });
+    let again = false;
+    Object.keys(lost).forEach(k => {
+      if (k === 'val' || (lost[k].length === count[k] && count[k] > 5)) { lost[k].forEach(id => delete base[id]); again = true; return; }   // a whole list vanished: not a real delete, get it back
+      lost[k].forEach(id => out.push({ id, deleted: true }));
+    });
+    // a delete keeps the last content in the database row, so it can be brought back
+    const live = out.filter(r => !r.deleted), dead = out.filter(r => r.deleted).map(r => r.id);
+    if (live.length) await sbUpsert('gems_shared', live, 'id');
+    live.forEach(r => { base[r.id] = H(r.data); });
+    for (const id of dead) { await sbReq('/rest/v1/gems_shared?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { deleted: true }, prefer: 'return=minimal' }); delete base[id]; }
+    if (again) DB.shAt = ''; else if (rows.length) DB.shAt = rows[rows.length - 1].updated_at; else if (first) DB.shAt = '2026-01-01T00:00:00Z';
+    sbSaveLocal();
+    return changed;
+  }
+  // report books: every edit is sent, not only after "Save report book"
+  let rbT = null;
+  async function rbSend() { for (const id of Object.keys(DB.rbPending || {})) { const r = (DB.rb || {})[id]; if (r) await sbUpsert('gems_report_books', [{ student_id: id, data: r, saved_at: r.savedAt }], 'student_id'); delete DB.rbPending[id]; } }
+  ['click', 'change', 'input'].forEach(ev => document.addEventListener(ev, () => {
+    const id = S.rbId; if (!id || !(DB.rb || {})[id] || !/^(reportbook|rbPick):/.test(cur() || '')) return;
+    const before = JSON.stringify(Object.assign({}, DB.rb[id], { savedAt: '' }));
+    setTimeout(() => {
+      const r = DB.rb[id]; if (!r || JSON.stringify(Object.assign({}, r, { savedAt: '' })) === before) return;
+      r.savedAt = new Date().toISOString(); (DB.rbPending = DB.rbPending || {})[id] = 1; sbSaveLocal();
+      clearTimeout(rbT); rbT = setTimeout(() => { if (sbActive()) rbSend().catch(() => { }); }, 1500);
+    }, 0);
+  }, true));
+  const sh = () => sbTurn(shNow).catch(e => { console.warn('shared', e); });
+  const pull0 = sbPullAll, push0 = sbPushAll;
+  sbPullAll = async function () { if (sbActive()) await rbSend().catch(() => { }); await pull0.apply(this, arguments); if (sbActive()) await sh(); };
+  sbPushAll = async function () { const r = await push0.apply(this, arguments); if (sbActive()) await sh(); return r; };
+})();
 
 function boot() {
   DB.theme = 'blue';
