@@ -5095,7 +5095,27 @@ function rbTermOpts(cur) {
   if (cur && !names.includes(cur)) names.unshift(cur);
   return names.map(n => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
 }
+function rbCurTerm() {
+  const d = today();
+  const cur = TERMS.find(x => x.s <= d && d <= x.e);
+  if (cur) return cur;
+  const past = TERMS.filter(x => x.s <= d);
+  return past.length ? past[past.length - 1] : TERMS[0];
+}
+const RB_ISLAND = {"mohamedishfanshaugath": "Sh. Milandhoo", "aliahmedmohamedsalaheldinabdelmegidabdelfattah": "Sh.Milandhoo", "noohmohamednaseem": "Sh.Milandhoo", "yoosufzukaanadam": "Sh.Milandhoo", "ayyoobbinahmed": "Sh.Milandhoo", "aarishabdulkareem": "Sh.Milandhoo", "hasanmauil": "Sh. Milandhoo", "maaanmohamed": "Sh. Milandhoo", "ahmadhullahjoolmohamedmajudhee": "Sh. Milandhoo", "alaaubinhassanshiyam": "Sh.Milandhoo", "ibrahimnaheeknahid": "sh.Milandhoo", "aishathshiurashaneez": "Sh. Milandhoo", "saaraasazumeenadam": "Sh. Milandhoo", "azeenahmedrazee": "Sh. Milandhoo", "yumaanbinmohamed": "Sh. Milandhoo", "sunoohbinabdulshakoor": "Sh. Milandhoo", "mariyamnihanahid": "Sh. Milandhoo", "yanabinthumohamed": "Sh. Milandhoo", "mohamedyooaanalishareef": "Sh. Milandhoo", "ibrahimmaaal": "Sh. Milandhoo", "fathimathaikafaiz": "Sh. Milandhoo", "abdullaalafkhaleel": "Sh. Milandhoo", "zalaanadamshareef": "Sh.Narudhoo", "ibrahimbaasilbinatheeq": "Sh. Milandhoo", "alukbinnazeel": "GA Nilandhoo", "ainabinthismail": "Sh.Foakaidhoo", "mohamednaavithahmed": "Sh. Milandhoo", "mohamedazinazeem": "Sh. Milandhoo", "ahmedalyaannashid": "Sh. Milandhoo", "mohamedazoofhussain": "Sh. Milandhoo", "raaminmohamedikuram": "Dh Kudahuvadhoo", "aishathnaashshareef": "Sh. Milandhoo", "muftheemohamed": "Sh. Milandhoo", "ahmedausaf": "Sh. Milandhoo", "alyasabdulula": "Sh. Milandhoo", "mohamedraynalifaruhaan": "Raa Kadholhudhoo", "aflaakbinalinaeem": "Sh. Milandhoo", "abdullanafaahali": "Sh. Milandhoo", "basoolbinaliyamin": "Sh. Milandhoo", "abdullazaanmohamednaseem": "Sh. Milandhoo", "ibrahimaain": "Sh. Milandhoo", "adamshadhaf": "Sh. Milandhoo", "mariyamsaaima": "Sh. Milandhoo", "mariyamyanhaaahmed": "Sh. Milandhoo", "ilfubinabdulsalaam": "Sh. Milandhoo", "aliraahinahmedsaeed": "Sh. Milandhoo", "mohamedshanoonsaamir": "Sh. Milandhoo", "hussainarusal": "Sh. Milandhoo", "adamayuffathhee": "Sh. Milandhoo", "mohamedreez": "Sh. Milandhoo", "mohamedsaleefshareef": "Sh. Milandhoo", "abdullaiyadh": "Sh. Milandhoo", "adamnafahali": "Sh.Milandhoo", "abdullaadhiyaan": "Sh. Milandhoo", "ibrahimsiraausiraaj": "Sh. Milandhoo", "ahmedneeshaanaliwaheed": "Sh. Milandhoo", "aishathshiraasiraaj": "Sh. Milandhoo", "ahmedshaarifsharafullaahmed": "Sh. Milandhoo", "abdullajailaan": "Sh. Milandhoo", "mohamedshabeen": "Sh Foakaidhoo", "laishalinaseedh": "HDh. Makunudhoo"};
+const rbNameKey = n => String(n || '').toLowerCase().replace(/[^a-z]/g, '');
+/* Island from the Gems Register 2026 (Address column); blank address means Sh. Milandhoo. Filled only when the field is empty. */
+function rbIslandSync(r, s) {
+  if (r.atoll) return;
+  const v = RB_ISLAND[rbNameKey(s.name)];
+  if (v) { r.atoll = v; save(); }
+}
 function rbCalSync(r) {
+  if (!r.termEdit) {
+    const c = rbCurTerm();
+    const name = rbTermName(c.n, c.s.slice(0, 4));
+    if (r.term !== name) { r.term = name; r.dateEdit = false; save(); }
+  }
   if (r.dateEdit) return;
   const t = rbTermInfo(r.term);
   if (!t) return;
@@ -5107,6 +5127,7 @@ function vReportBook(id) {
   if (!s) return '<div class="empty">Student not found.</div>';
   const r = rbOf(id), g = groupOf(s.cls);
   rbCalSync(r);
+  rbIslandSync(r, s);
   const subs = RB_SUBJ.map((sb, si) => {
     const list = rbList(r, sb);
     if (!list.length) return '';
@@ -5142,7 +5163,7 @@ function vReportBook(id) {
       <label class="f">Term started<input data-in="rbField" data-f="start" value="${esc(r.start)}" placeholder="e.g. 25 Jan 2026"></label>
       <label class="f">Term ended<input data-in="rbField" data-f="end" value="${esc(r.end)}" placeholder="e.g. 16 Jul 2026"></label>
     </div>
-    <div class="rb-cal"><span>${r.dateEdit ? 'Dates edited by hand' : 'Dates from the academic calendar'}</span><button class="btn ghost sm" data-a="rbCal" data-v="${esc(id)}">Use calendar dates</button></div>
+    <div class="rb-cal"><span>${(r.dateEdit || r.termEdit) ? 'Changed by hand' : 'Current term and dates from the academic calendar'}</span><button class="btn ghost sm" data-a="rbCal" data-v="${esc(id)}">Use calendar dates</button></div>
   </div>
   ${none ? '<div class="empty" style="margin-top:12px">No indicators chosen for this student yet. Tap <b>Choose indicators</b>.</div>' : ''}
   ${subs ? '<div class="sec"><h3>Subject indicators</h3></div><div class="card rb-list">' + subs + '</div>' : ''}
@@ -12746,9 +12767,9 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const f = el.dataset.f;
     if (f === 'term') {
       const r = rbOf(S.rbId);
-      prevField(el); r.dateEdit = false; rbCalSync(r); save(); render(); return;
+      prevField(el); r.termEdit = true; r.dateEdit = false; rbCalSync(r); save(); render(); return;
     }
-    if (f === 'start' || f === 'end') { const r = rbOf(S.rbId); prevField(el); r.dateEdit = true; save(); const n = document.querySelector('.rb-cal span'); if (n) n.textContent = 'Dates edited by hand'; return; }
+    if (f === 'start' || f === 'end') { const r = rbOf(S.rbId); prevField(el); r.dateEdit = true; save(); const n = document.querySelector('.rb-cal span'); if (n) n.textContent = 'Changed by hand'; return; }
     prevField(el);
   };
   document.addEventListener('change', e => {
@@ -12756,7 +12777,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     if (t && t.tagName === 'SELECT' && t.dataset && t.dataset.in === 'rbField') CHANGE_VAL.rbField(t);
   });
   Object.assign(ACT, {
-    rbCal: d => { const r = rbOf(d.v); r.dateEdit = false; rbCalSync(r); save(); render(); }
+    rbCal: d => { const r = rbOf(d.v); r.termEdit = false; r.dateEdit = false; rbCalSync(r); save(); render(); }
   });
 })();
 
