@@ -12751,6 +12751,10 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     if (f === 'start' || f === 'end') { const r = rbOf(S.rbId); prevField(el); r.dateEdit = true; save(); const n = document.querySelector('.rb-cal span'); if (n) n.textContent = 'Dates edited by hand'; return; }
     prevField(el);
   };
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t && t.tagName === 'SELECT' && t.dataset && t.dataset.in === 'rbField') CHANGE_VAL.rbField(t);
+  });
   Object.assign(ACT, {
     rbCal: d => { const r = rbOf(d.v); r.dateEdit = false; rbCalSync(r); save(); render(); }
   });
