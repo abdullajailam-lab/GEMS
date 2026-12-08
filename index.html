@@ -5108,6 +5108,20 @@ function rbCurTerm() {
 }
 const rbNameKey = n => String(n || '').toLowerCase().replace(/[^a-z]/g, '');
 /* Island from the Gems Register 2026 (Address column); blank address means Sh. Milandhoo. Filled only when the field is empty. */
+/* Key Competencies: numbered short text, the examples in brackets open on a tap, one rating bar each */
+function rbKcCard(r, ci) {
+  const K = 'Key Competencies', list = ci < 0 || !r.citems.includes(K) ? [] : rbClist(r, K);
+  if (!list.length) return '';
+  const marks = r.comp[K] || {}, done = list.filter((t, i) => marks[i]).length, open = !!S.rbOpen['c' + ci];
+  const bar = (v, act) => `<div class="kc-seg">${RB_COMP_LEVELS.map(k => `<button class="${v === k ? 'on' : ''}" ${act(k)}>${RB_COMP_LABEL[k]}</button>`).join('')}</div>`;
+  return `<details class="rb-sub" data-s="c${ci}" ${open ? 'open' : ''}><summary><span class="rb-sn">${K}</span><span class="rb-cnt">${done} of ${list.length} marked</span></summary>
+    <div class="kc-all"><span>Mark all</span>${RB_COMP_LEVELS.map(k => `<button data-a="kcAll" data-v="${k}">${RB_COMP_LABEL[k]}</button>`).join('')}<button data-a="kcAll" data-v="">Clear</button></div>
+    ${list.map((t, i) => {
+      const m = String(t).match(/^([^(]*\S)\s*(\([\s\S]*)$/), main = (m ? m[1] : t).trim(), more = m ? m[2].replace(/^\(|\)\s*\.?$/g, '').trim() : '', dv = rbIsDv(t);
+      return `<div class="kc-it ${dv ? 'dv' : ''}" dir="${dv ? 'rtl' : 'ltr'}"><i class="${marks[i] ? 'y' : ''}">${i + 1}</i><div class="kc-tx"><div>${esc(main)}</div>${more ? `<button class="kc-mb" data-a="kcMore">${dv ? 'މިސާލު' : 'Examples'} ▾</button><div class="kc-mr" hidden>${esc(more)}</div>` : ''}</div>${bar(marks[i], k => `data-a="rbComp" data-c="${ci}" data-i="${i}" data-v="${k}"`)}</div>`;
+    }).join('')}
+  </details>`;
+}
 function rbIslandOf(s) {
   const m = String(s.address || '').match(/(?:^|[,/(\s])((?:HDh|HA|GDh|GA|ADh|AA|Sh|sh|Raa|Dh|Th|Lh|Gn|N|R|B|K|V|M|F|L|S)[. ]\s*[A-Z][a-z]{3,})\W*$/);
   return m ? m[1].replace(/^sh/, 'Sh').replace(/^([A-Za-z]+)[. ]\s*/, '$1. ') : 'Sh. Milandhoo';
@@ -5150,16 +5164,18 @@ function vReportBook(id) {
       <label class="f">Teacher's feedback for ${esc(sb)}<textarea class="cm-in" dir="auto" data-in="rbComment" data-s="${si}" rows="3" placeholder="Feedback and what to improve">${esc(r.comments[sb] || '')}</textarea></label>
     </details>`;
   }).join('');
-  const comps = RB_COMP.map((item, ci) => {
+  const compRow = (item, ci) => {
     if (!r.citems.includes(item)) return '';
     const list = rbClist(r, item);
     if (!list.length) return '';
     const open = (S.rbOpen['c' + ci] !== undefined) ? S.rbOpen['c' + ci] : false;
-    return `<details class="rb-sub" data-s="c${ci}" ${open ? 'open' : ''}><summary><span class="rb-sn">${esc(item)}</span></summary>
-      ${list.map((t, i) => { const v = (r.comp[item] || {})[i] || ''; return `<div class="rb-row"><div class="rb-t">${esc(t)}</div><div class="rb-r rb-r3">${RB_COMP_LEVELS.map(k => `<button class="${v === k ? 'on' : ''}" data-a="rbComp" data-c="${ci}" data-i="${i}" data-v="${k}">${RB_COMP_LABEL[k]}</button>`).join('')}</div></div>`; }).join('')}
+    return `<details class="rb-sub" data-s="c${ci}" ${open ? 'open' : ''}><summary><span class="rb-sn">${esc(item)}</span><span class="rb-cnt">${RB_COMP_LEVELS.map(k => k + ' ' + Object.values(r.comp[item] || {}).filter(v => v === k).length).join(' · ')}</span></summary>
+      ${list.map((t, i) => { const v = (r.comp[item] || {})[i] || ''; return `<div class="rb-row"><div class="rb-t${rbIsDv(t) ? ' kc-dv' : ''}" dir="auto">${esc(t)}</div><div class="rb-r rb-r3">${RB_COMP_LEVELS.map(k => `<button class="${v === k ? 'on' : ''}" data-a="rbComp" data-c="${ci}" data-i="${i}" data-v="${k}">${RB_COMP_LABEL[k]}</button>`).join('')}</div></div>`; }).join('')}
     </details>`;
-  }).join('');
-  const none = !subs.trim() && !comps.trim();
+  };
+  const KC = 'Key Competencies', kcRow = rbKcCard(r, RB_COMP.indexOf(KC));   // shown in the same card, under the subjects
+  const comps = RB_COMP.map((item, ci) => item === KC ? '' : compRow(item, ci)).join('');
+  const none = !subs.trim() && !comps.trim() && !kcRow;
   return `<div class="card rb-head">
     <div class="rb-name">${esc(s.name)}</div>
     <div class="sub">${esc(gradeOf(s))} · ${esc(g ? g.name : 'No group')} · ${esc(s.program || 'No programme')}</div>
@@ -5176,7 +5192,7 @@ function vReportBook(id) {
     <div class="rb-cal"><span>${(r.dateEdit || r.termEdit) ? 'Changed by hand' : 'Current term and dates from the academic calendar'}</span><button class="btn ghost sm" data-a="rbCal" data-v="${esc(id)}">Use calendar dates</button></div>
   </div>
   ${none ? '<div class="empty" style="margin-top:12px">No indicators chosen for this student yet. Tap <b>Choose indicators</b>.</div>' : ''}
-  ${subs ? '<div class="sec"><h3>Subject indicators</h3></div><div class="card rb-list">' + subs + '</div>' : ''}
+  ${subs || kcRow ? '<div class="sec"><h3>Subject indicators</h3></div><div class="card rb-list">' + subs + kcRow + '</div>' : ''}
   ${comps ? '<div class="sec"><h3>Key competency</h3></div><div class="card rb-list">' + comps + '</div>' : ''}
   <div class="sec"><h3>General comment by the class teacher</h3></div>
   <div class="card"><textarea class="cm-in" dir="auto" data-in="rbField" data-f="general" rows="4" placeholder="Overall comment on this student">${esc(r.general)}</textarea></div>
@@ -13116,8 +13132,22 @@ setTimeout(() => replaceFromCloud(0), 1000);
   sbPushAll = async function () { const r = await push0.apply(this, arguments); if (sbActive()) await sh(); return r; };
 })();
 
-(function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
+(function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}.rb-t.kc-dv{font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif;font-size:16px;line-height:1.8;text-align:right}@media (max-width:760px){.rb-row:has(.rb-r3){display:block!important}.rb-row:has(.rb-r3) .rb-t{width:100%}.rb-row .rb-r3{display:flex;gap:6px;width:100%;margin-top:8px}.rb-row .rb-r3 button{flex:1;min-height:38px}}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
 
+ACT.kcMore = (d, el) => { const b = el.nextElementSibling; b.hidden = !b.hidden; el.textContent = el.textContent.slice(0, -1) + (b.hidden ? '▾' : '▴'); };
+ACT.kcAll = d => {
+  const r = rbOf(S.rbId), K = 'Key Competencies', has = Object.keys(r.comp[K] || {}).length;
+  if (has && !confirm(d.v ? 'Change all ratings to ' + RB_COMP_LABEL[d.v] + '?' : 'Clear all key competency ratings?')) return;
+  r.comp[K] = {}; if (d.v) rbClist(r, K).forEach((t, i) => { r.comp[K][i] = d.v; });
+  save(); render();
+};
+(function () { const st = document.createElement('style'); st.textContent = `.kc-all{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 0 10px;font-size:12px;color:#64748B;font-weight:600}.kc-all button{border:0;background:#F1F5F9;color:#1E3A8A;font-family:inherit;font-size:12px;font-weight:600;border-radius:9px;padding:9px 10px}
+.kc-it{display:grid;grid-template-columns:26px minmax(0,1fr);gap:4px 10px;padding:12px 0;border-top:1px solid #EEF1F6;align-items:start}
+.kc-it>i{width:26px;height:26px;border-radius:9px;background:#F1F5F9;color:#64748B;display:grid;place-items:center;font:700 12px/1 Figtree,system-ui,sans-serif}.kc-it>i.y{background:#1E3A8A;color:#fff}
+.kc-tx{font-size:14.5px;line-height:1.45;color:#0F172A;padding-top:2px}.kc-it.dv .kc-tx{font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif;font-size:16px;line-height:1.75;padding-top:0}
+.kc-mb{border:0;background:none;color:#1E3A8A;font-family:inherit;font-size:12.5px;font-weight:600;padding:4px 0}.kc-mr{color:#64748B;font-size:.88em}.kc-mr[hidden]{display:none}
+.kc-seg{grid-column:1/-1;direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:#F1F5F9;border-radius:12px;padding:3px;margin-top:6px}.kc-seg button{border:0;background:none;border-radius:10px;min-height:38px;font-family:inherit;font-size:12.5px;font-weight:600;color:#475569;padding:0 2px}.kc-seg button.on{background:#1E3A8A;color:#fff}
+@media (min-width:761px){.kc-it{grid-template-columns:26px minmax(0,1fr) 330px}.kc-seg{grid-column:auto;margin-top:0}}`; document.head.appendChild(st); })();
 CHANGE_VAL.rbStaff = el => { DB.rbStaff = Object.assign({}, DB.rbStaff, { [el.dataset.k]: el.value.trim() }); save(); };
 
 /* ==================== Key competencies from the school's report books: added once to these report books (by record id); ratings stay with the teachers ==================== */
@@ -13144,6 +13174,27 @@ CHANGE_VAL.rbStaff = el => { DB.rbStaff = Object.assign({}, DB.rbStaff, { [el.da
   }
   const prevAfter = aprAfterPull;
   aprAfterPull = async function () { await prevAfter.apply(this, arguments); try { if (await kcAdd() && !sbTyping()) render(); } catch (e) { console.warn('kc', e); } };
+})();
+
+/* ==================== New version: GEMS updates itself when it is opened again; while a teacher is working it shows a button instead ==================== */
+(function () {
+  let first = null, busy = false, last = 0;
+  const tag = async () => { const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }); return r.ok ? (r.headers.get('etag') || r.headers.get('last-modified') || '').replace(/^W\//, '') : ''; };
+  async function check(back) {
+    if (busy || !location.protocol.startsWith('http') || Date.now() - last < 20000) return;
+    busy = true; last = Date.now();
+    try {
+      const t = await tag();
+      if (t && first === null) first = t;
+      else if (t && first && t !== first) {
+        if (back && !S.draft && !sbTyping() && !document.getElementById('rbOverlay')) return location.reload();
+        if (!document.getElementById('upBar')) document.body.insertAdjacentHTML('beforeend', '<button id="upBar" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));z-index:90;border:0;border-radius:999px;background:#1E3A8A;color:#fff;font:700 14px/1 inherit;font-family:inherit;padding:13px 18px;box-shadow:0 8px 24px rgba(15,23,42,.3)" onclick="location.reload()">New version ready · Tap to update</button>');
+      }
+    } catch (e) { } finally { busy = false; }
+  }
+  check(false);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(true); });
+  setInterval(() => { if (document.visibilityState === 'visible') check(false); }, 300000);
 })();
 
 /* ==================== Budget: account for payments (typed in the app, kept only in the database, shared with the teachers) ==================== */
