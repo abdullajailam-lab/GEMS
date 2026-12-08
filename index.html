@@ -5177,6 +5177,7 @@ function vReportBook(id) {
   ${comps ? '<div class="sec"><h3>Key competency</h3></div><div class="card rb-list">' + comps + '</div>' : ''}
   <div class="sec"><h3>General comment by the class teacher</h3></div>
   <div class="card"><textarea class="cm-in" dir="auto" data-in="rbField" data-f="general" rows="4" placeholder="Overall comment on this student">${esc(r.general)}</textarea></div>
+  <details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Names on the last page</summary><div class="sub" style="margin:6px 0">Type once. Used on every report book.</div>${[['lead', 'Leading teacher'], ['principal', 'Principal'], ['teachers', 'Teachers']].map(([k, l]) => `<label class="f">${l}<input data-in="rbStaff" data-k="${k}" value="${esc(rbStaff()[k])}"></label>`).join('')}</details>
   <div class="row" style="margin-top:10px"><button class="btn full" data-a="rbPrint" data-v="${esc(id)}">${ico('pdf', 18)}Print / Word report book</button></div>`;
 }
 (function () {
@@ -5217,19 +5218,19 @@ function rbPages(ids) {
     let any = false;
     /* First page: cover with student particulars (as in the school's General sheet) and the general comment */
     const coverRows = [
-      ['NIC Number :', s.nid || '', ': ދރ ކާޑު ނަންބަރ'],
+      ['NIC Number :', s.nid || '', 'ދރ ކާޑު ނަންބަރ:'],
       ['Student’s Name:', s.name || '', 'ދަރިވަރުގެ ނަން:'],
-      ['Permanent Address:', s.address || '', ': ދާއިމީ އެޑުރެސް'],
-      ['Atoll / Island', r.atoll || '', ':އަތޮޅު/ރަށް'],
+      ['Permanent Address:', s.address || '', 'ދާއިމީ އެޑުރެސް:'],
+      ['Atoll / Island', r.atoll || '', 'އަތޮޅު/ރަށް:'],
       ['Grade:', String(rbGradeOf(r, s) || ''), 'ގްރޭޑް:'],
-      ['Class:', cls, 'ކުލާސް:'],
-      ['Term Started Date:', r.start || '', 'ޓާމުގެ ކިޔެވުން ފެށުނު ތާރީޚް:'],
-      ['Term Ended Date:', r.end || '', 'ޓާމުގެ ކިޔެވުން ނިމުނު ތާރީޚް:'],
-      ["Mother's Name:", s.guardian || '', ':ބެލެނިވެރިޔާގެ ނަން'],
+      ['Class:', 'GEMS', 'ކުލާސް:'],
+      ['Term Started Date:', rbShortDate(r.start), 'ޓާމުގެ ކިޔެވުން ފެށުނު ތާރީޚް:'],
+      ['Term Ended Date:', rbShortDate(r.end), 'ޓާމުގެ ކިޔެވުން ނިމުނު ތާރީޚް:'],
+      ["Mother's Name:", s.guardian || '', 'ބެލެނިވެރިޔާގެ ނަން:'],
     ];
-    const coverFooter = `${DB.schoolCode || 'GS69'} - ${head.school} - 2026 - Inclusive Department - Phone: ${DB.schoolPhone || '6540541'}`;
+    const coverFooter = `${DB.schoolCode || 'GS69'} - ${head.school} - ${DB.yearCur || '2026'} - Inclusive Department - Phone: ${DB.schoolPhone || '6540541'}`;
     const coverFb = RB_SUBJ.filter(sb => (r.comments[sb] || '').trim()).map(sb => [sb, r.comments[sb]]);
-    out.push(Object.assign({ kind: 'cover', who, info: [], cols: null, rows: [], cover: { rows: coverRows, general: r.general || '', fbList: coverFb, footer: coverFooter } }, head));
+    out.push(Object.assign({ kind: 'cover', who, info: [], cols: null, rows: [], cover: { rows: coverRows, footer: coverFooter } }, head));
     any = true;
     RB_SUBJ.forEach(sb => {
       const list = rbList(r, sb);
@@ -5257,11 +5258,16 @@ function rbPages(ids) {
         rows, feedback: '' }, head));
       out[out.length - 1].fit = rbFit(out[out.length - 1].rows);
     });
-
+    /* Last page, as in the school's Excel report book: general comment, teachers and signatures */
+    const staff = rbStaff();
+    out.push(Object.assign({ kind: 'last', who, info: [], cols: null, rows: [], last: { name: s.name || '', dvName: s.dvName || '', nid: s.nid || '', cls: 'GEMS', general: r.general || '', fbList: coverFb, teachers: staff.teachers, lead: staff.lead, principal: staff.principal, date: rbShortDate(r.end), parent: s.guardian || '', footer: coverFooter } }, head));
   });
   return out;
 }
 const RB_TICK = '✓';
+function rbShortDate(t) { const m = String(t || '').trim().match(/^(\d{1,2})[ -]([A-Za-z]{3})[A-Za-z]*[ -](?:20)?(\d{2})$/); return m ? m[1] + '-' + m[2] + '-' + m[3] : String(t || ''); }
+/* Names printed on the last page: typed once on any report book, shared with every teacher */
+function rbStaff() { const x = DB.rbStaff || {}; return { lead: x.lead || '', principal: x.principal || '', teachers: x.teachers || DB.teachers.map(t => String(t.name).trim().replace(/\s+/g, ' ')).join(', ') }; }
 function rbIsDv(t) { return /[\u0780-\u07BF]/.test(String(t || '')); }
 /* Fit one subject on one page: largest text size (pt) that fits the page height. Same numbers are used for the screen/PDF and the Word file. */
 /* Measure a real rendered subject page in the browser and pick the largest text size that fits one page (Letter, 0.75 in top and bottom margins). */
@@ -5332,10 +5338,16 @@ function rbPagesHtml(pages) {
     const right = all.filter(x => x[2]).map(([l, v]) => `<div class="dv"><b>${esc(l)}</b> ${esc(v)}</div>`).join('');
     const info = `<table class="bx info"><tr><td class="il">${left}</td><td class="ir">${right}</td></tr></table>`;
     if (p.kind === 'cover') {
-      const c = p.cover;
-      const rowsH = c.rows.map(([l, v, dv]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td><td class="dv">${esc(dv)}</td></tr>`).join('');
-      const fb = (c.fbList || []).map(([sb, t]) => `<div style="margin-top:6px"><b>${esc(sb)}:</b>${rbCmtHtml(t)}</div>`).join('');
-      return `<section class="pg">${hdr}<div class="sec-t">Student Particulars <span class="dv">ދަރިވަރުގެ މަޢުލޫމާތު</span></div><table class="bx part">${rowsH}</table><table class="bx gen cov${c.general.trim() || fb ? '' : ' blank'}"><tr><td><b>General comment by the class teacher</b>${rbCmtHtml(c.general)}${fb ? '<div style="margin-top:10px"><b>Subject feedback</b></div>' + fb : ''}</td></tr></table><div class="foot">${esc(c.footer)}</div></section>`;
+      const c = p.cover, line = ([l, v, dv]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td><td class="dv">${esc(dv)}</td></tr>`;
+      return `<section class="pg cvp">${hdr}<table class="cv"><tr class="g"><th style="width:27%">Student Particulars</th><td style="width:41%"></td><td class="dv" style="width:32%">ދަރިވަރުގެ މަޢުލޫމާތު</td></tr>${c.rows.slice(0, -1).map(line).join('')}<tr class="g"><th>Parent</th><td></td><td class="dv">ބެލެނިވެރިޔާ</td></tr>${c.rows.slice(-1).map(line).join('')}<tr class="ft"><td colspan="3">${esc(c.footer)}</td></tr></table></section>`;
+    }
+    if (p.kind === 'last') {
+      const c = p.last, fb = c.fbList.map(([sb, t]) => `<div style="margin-top:6px"><b>${esc(sb)}:</b>${rbCmtHtml(t)}</div>`).join('');
+      return `<section class="pg">${hdr}<table class="ls"><tr><td style="width:20%"><b>Student’s Name:</b></td><td><b>${esc(c.name)}</b></td><td class="dv" style="width:36%"><b>ދަރިވަރުގެ ނަން:</b> ${esc(c.dvName)}</td></tr><tr><td><b>NIC Number:</b></td><td><b>${esc(c.nid)}</b></td><td class="dv"><b>ކުލާސް:</b> ${esc(c.cls)}</td></tr></table>
+      <table class="ls"><tr class="g"><td style="text-align:center"><b>General Comment by the Class Teacher:</b> <b class="dv">ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން</b></td></tr><tr><td class="cmt">${rbCmtHtml(c.general)}${fb ? '<div style="margin-top:10px"><b>Subject feedback</b></div>' + fb : ''}</td></tr><tr><td><b>Teachers:</b> ${esc(c.teachers)}</td></tr></table>
+      <table class="ls sg"><tr class="g"><td style="width:18%"><b>Leading Teacher</b></td><td class="dv" style="width:26%"><b>ލީޑިންގ ޓީޗަރ</b></td><td class="p" style="width:26%"><b>Principal</b></td><td class="dv" style="width:30%"><b>ސްކޫލުގެ ޕްރިންސިޕަލް</b></td></tr>
+      <tr><td>Name:</td><td>${esc(c.lead)}</td><td class="p">${esc(c.principal)}</td><td class="dv">ނަން:</td></tr><tr class="s"><td>Signature:</td><td></td><td class="p"></td><td class="dv">ސޮއި:</td></tr><tr><td>Date:</td><td>${esc(c.date)}</td><td class="p">${esc(c.date)}</td><td class="dv">ތާރީޚް:</td></tr></table>
+      <table class="ls pr"><tr class="s"><td style="width:46%"><b>Parent Name:</b> ${esc(c.parent)}</td><td style="width:32%"><b>Signature:</b></td><td><b>Date:</b></td></tr><tr class="ft"><td colspan="3">${esc(c.footer)}</td></tr></table></section>`;
     }
     if (p.kind === 'empty') return `<section class="pg">${hdr}${info}<p>No indicators chosen for this student.</p></section>`;
     if (p.kind === 'general') {
@@ -5357,6 +5369,22 @@ const RB_PRINT_CSS = `
 .rb-doc .pg:last-child{page-break-after:auto}
 .rb-doc .pg{box-sizing:border-box}
 .rb-doc .pg > table.bx + table.bx.gen{margin-top:10px}
+.rb-doc .cv,.rb-doc .ls{border:1px solid #000;table-layout:fixed}
+.rb-doc .cvp .logo{width:2.35cm}.rb-doc .cvp .hdl{width:2.5cm}
+.rb-doc .cv th,.rb-doc .cv td{height:51px;padding:0 6px;border-bottom:1px dashed #000;vertical-align:middle;box-sizing:border-box}
+.rb-doc .cv th{text-align:left;font:700 14px/1.2 Nyala,Calibri,'Segoe UI',sans-serif}
+.rb-doc .cv td{text-align:center;font-size:14px}
+.rb-doc .cv td.dv{text-align:right;font-weight:700;font-size:15px}
+.rb-doc .cv .g th,.rb-doc .cv .g td{height:38px;background:#D8D8D8;border-top:1px solid #000;border-bottom:1px solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rb-doc .cv .g th{font-size:17px}.rb-doc .cv .g td.dv{font-size:18px}
+.rb-doc .cv .ft td,.rb-doc .ls .ft td{height:18px;padding:0;border-top:1px solid #000;border-bottom:0;background:#D8D8D8;text-align:center;font:10px Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rb-doc .ls{margin-bottom:8px}
+.rb-doc .ls td{padding:6px 7px;font-size:13px;vertical-align:middle}
+.rb-doc .ls td.dv{text-align:right}
+.rb-doc .ls .g td{background:#D8D8D8;border-bottom:1px solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rb-doc .ls td.cmt{height:150px;vertical-align:top;padding:10px 12px}
+.rb-doc .ls td.p{border-left:1px solid #000}
+.rb-doc .ls tr.s td{height:38px}
 .rb-doc .cm{text-align:right;unicode-bidi:isolate;font-size:14px;line-height:1.75}
 .rb-doc .pg > table.bx td,.rb-doc .pg > table.bx th{vertical-align:middle}
 .rb-doc table{border-collapse:collapse;width:100%}
@@ -5440,9 +5468,10 @@ const RBX = {
   },
   pageBreak() { return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'; },
   cell(inner, w, o = {}) {
+    const bd = o.bd ? '<w:tcBorders>' + ['top', 'left', 'bottom', 'right'].map((n, i) => `<w:${n} w:val="${{ s: 'single', d: 'dashed', n: 'nil' }[o.bd[i]]}" w:sz="4" w:space="0" w:color="000000"/>`).join('') + '</w:tcBorders>' : '';
     const mar = o.pad ? `<w:tcMar><w:top w:w="${o.pad}" w:type="dxa"/><w:bottom w:w="${o.pad}" w:type="dxa"/></w:tcMar>` : '';
     const nb = o.noBorder ? '<w:tcBorders><w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/></w:tcBorders>' : '';
-    return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ''}${nb}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}${mar}${o.vertical ? '<w:textDirection w:val="btLr"/>' : ''}<w:vAlign w:val="${o.valign || 'center'}"/></w:tcPr>${inner}</w:tc>`;
+    return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ''}${nb}${bd}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}${mar}${o.vertical ? '<w:textDirection w:val="btLr"/>' : ''}<w:vAlign w:val="${o.valign || 'center'}"/></w:tcPr>${inner}</w:tc>`;
   },
   table(rowsXml, widths, border = true) {
     const total = widths.reduce((a, b) => a + b, 0);
@@ -5461,21 +5490,34 @@ function rbDocBody(pages) {
   const newPage = () => '<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>';
   pages.forEach((p, pi) => {
     parts.push(newPage());
+    const zoom = p.kind === 'cover' ? 1.47 : 1, big = p.kind === 'cover' ? 1600 : 1200;   // larger logo on the cover
     // header: centred school name block, logo at top right
     const hdrCenter = RBX.para(RBX.run(p.school, { b: true, sz: 24 }), { jc: 'center', after: 0 }) +
       RBX.para(RBX.run(p.title, { b: true, sz: 22 }), { jc: 'center', after: 0 }) +
       RBX.para(RBX.run(p.dept, { b: true, sz: 22 }), { jc: 'center', after: 0 }) +
       RBX.para(RBX.run(p.term, { b: true, sz: 22 }), { jc: 'center', after: 120 });
-    parts.push(RBX.table(`<w:tr>${RBX.cell(RBX.para('', { after: 0 }), 1200, { valign: 'top', noBorder: true })}${RBX.cell(hdrCenter, 6960, { valign: 'center', noBorder: true })}${RBX.cell(RBX.para(RBX.logo(LOGO_CX, LOGO_CY), { jc: 'right', after: 0 }), 1200, { valign: 'top', noBorder: true })}</w:tr>`, [1200, 6960, 1200], false));
+    parts.push(RBX.table(`<w:tr>${RBX.cell(RBX.para('', { after: 0 }), big, { valign: 'top', noBorder: true })}${RBX.cell(hdrCenter, 9360 - 2 * big, { valign: 'center', noBorder: true })}${RBX.cell(RBX.para(RBX.logo(Math.round(LOGO_CX * zoom), Math.round(LOGO_CY * zoom)), { jc: 'right', after: 0 }), big, { valign: 'top', noBorder: true })}</w:tr>`, [big, 9360 - 2 * big, big], false));
     if (p.kind === 'cover') {
-      const c = p.cover, W3 = [3000, 3900, 2460];
-      parts.push(RBX.para(RBX.run('Student Particulars  ', { b: true, sz: 22 }) + RBX.run('ދަރިވަރުގެ މަޢުލޫމާތު', { rtl: true, sz: 22 }), { before: 120, after: 80 }));
-      const rowsX = c.rows.map(([l, v, dv]) => `<w:tr>${RBX.cell(RBX.para(RBX.run(l, { b: true, sz: 20 }), { after: 0 }), W3[0])}${RBX.cell(RBX.para(RBX.run(v, { sz: 20 }), { after: 0 }), W3[1])}${RBX.cell(RBX.para(RBX.run(dv, { rtl: true, sz: 20 }), { bidi: true, jc: 'right', after: 0 }), W3[2])}</w:tr>`).join('');
-      parts.push(RBX.table(rowsX, W3));
-      const fbX = (c.fbList || []).map(([sb, t]) => RBX.para(RBX.run(sb + ':', { b: true, sz: 20 }), { after: 20 }) + rbCmtWord(t, 20)).join('');
-      const genX = RBX.para(RBX.run('General comment by the class teacher', { b: true, sz: 20 }), { after: 80 }) + rbCmtWord(c.general, 20) + (fbX ? RBX.para(RBX.run('Subject feedback', { b: true, sz: 20 }), { before: 120, after: 60 }) + fbX : '');
-      parts.push(RBX.table(`<w:tr><w:trPr><w:trHeight w:val="${(c.general || '').trim() || fbX ? 600 : 1600}" w:hRule="atLeast"/></w:trPr>${RBX.cell(genX, 9360, { valign: 'top' })}</w:tr>`, [9360]));
-      parts.push(RBX.para(RBX.run(c.footer, { sz: 16 }), { jc: 'center', before: 160, after: 0 }));
+      const c = p.cover, W3 = [2700, 3850, 2810], G = 'D8D8D8';
+      const tr = (h, x) => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${h}" w:hRule="atLeast"/></w:trPr>${x}</w:tr>`;
+      const line = (l, v, dv, o = {}) => { const t = o.g ? 's' : 'n', b = o.g ? 's' : 'd'; return tr(o.g ? 570 : 770, RBX.cell(RBX.para(RBX.run(l, { b: true, sz: o.g ? 26 : 22 }), { after: 0 }), W3[0], { bd: t + 's' + b + 'n', fill: o.g && G }) + RBX.cell(RBX.para(RBX.run(v, { sz: 22 }), { jc: 'center', after: 0 }), W3[1], { bd: t + 'n' + b + 'n', fill: o.g && G }) + RBX.cell(RBX.para(RBX.run(dv, { b: true, rtl: true, sz: o.g ? 28 : 24 }), { bidi: true, jc: 'right', after: 0 }), W3[2], { bd: t + 'n' + b + 's', fill: o.g && G })); };
+      const foot = tr(260, RBX.cell(RBX.para(RBX.run(c.footer, { sz: 16 }), { jc: 'center', after: 0 }), 9360, { span: 3, fill: G, bd: 'ssss' }));
+      parts.push(RBX.table(line('Student Particulars', '', 'ދަރިވަރުގެ މަޢުލޫމާތު', { g: 1 }) + c.rows.slice(0, -1).map(x => line(...x)).join('') + line('Parent', '', 'ބެލެނިވެރިޔާ', { g: 1 }) + c.rows.slice(-1).map(x => line(...x)).join('') + foot, W3));
+      return;
+    }
+    if (p.kind === 'last') {
+      const c = p.last, G = 'D8D8D8', gap = () => RBX.para('', { after: 0, line: 120, exact: true });
+      const tr = (h, x) => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${h}" w:hRule="atLeast"/></w:trPr>${x}</w:tr>`;
+      const en = (t, w, o = {}) => RBX.cell(RBX.para((o.l ? RBX.run(o.l + ' ', { b: true, sz: 20 }) : '') + RBX.run(t, { b: o.b, sz: o.sz || 20 }), { jc: o.jc, after: 0 }), w, o);
+      const dv = (t, w, o = {}) => RBX.cell(RBX.para(RBX.run(t, { b: o.b, rtl: true, sz: 22 }) + (o.v ? RBX.run(' ' + o.v, { rtl: rbIsDv(o.v), sz: 22 }) : ''), { bidi: true, jc: 'right', after: 0 }), w, o);
+      parts.push(RBX.table(tr(420, en('Student’s Name:', 1900, { b: true, bd: 'ssnn' }) + en(c.name, 4000, { b: true, bd: 'snnn' }) + dv('ދަރިވަރުގެ ނަން:', 3460, { b: true, v: c.dvName, bd: 'snns' })) + tr(420, en('NIC Number:', 1900, { b: true, bd: 'nssn' }) + en(c.nid, 4000, { b: true, bd: 'nnsn' }) + dv('ކުލާސް:', 3460, { b: true, v: c.cls, bd: 'nnss' })), [1900, 4000, 3460]), gap());
+      const fbX = c.fbList.map(([sb, t]) => RBX.para(RBX.run(sb + ':', { b: true, sz: 20 }), { before: 60, after: 20 }) + rbCmtWord(t, 20)).join('');
+      const body = rbCmtWord(c.general, 20) + (fbX ? RBX.para(RBX.run('Subject feedback', { b: true, sz: 20 }), { before: 120, after: 20 }) + fbX : '');
+      parts.push(RBX.table(tr(420, en('General Comment by the Class Teacher:', 4680, { b: true, jc: 'right', fill: G, bd: 'sssn' }) + RBX.cell(RBX.para(RBX.run('ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން', { b: true, rtl: true, sz: 22 }), { after: 0 }), 4680, { fill: G, bd: 'snss' })) + `<w:tr><w:trPr><w:trHeight w:val="2200" w:hRule="atLeast"/></w:trPr>${RBX.cell(body || RBX.para(''), 9360, { span: 2, valign: 'top', pad: 100, bd: 'ssns' })}</w:tr>` + tr(420, en(c.teachers, 9360, { span: 2, l: 'Teachers:', bd: 'nsss' })), [4680, 4680]), gap());
+      const W4 = [1300, 2800, 3900, 1360], row = (l, a, b, d, h, e) => tr(h, en(l, W4[0], { bd: 'ns' + e + 'n' }) + en(a, W4[1], { bd: 'nn' + e + 's' }) + en(b, W4[2], { bd: 'ns' + e + 'n' }) + dv(d, W4[3], { bd: 'nn' + e + 's' }));
+      parts.push(RBX.table(tr(420, en('Leading Teacher', 1900, { b: true, fill: G, bd: 'sssn' }) + dv('ލީޑިންގ ޓީޗަރ', 2200, { b: true, fill: G, bd: 'snss' }) + en('Principal', 2200, { b: true, fill: G, bd: 'sssn' }) + dv('ސްކޫލުގެ ޕްރިންސިޕަލް', 3060, { b: true, fill: G, bd: 'snss' })), [1900, 2200, 2200, 3060]));
+      parts.push(RBX.para('', { after: 0, line: 20, exact: true, sz: 2 }), RBX.table(row('Name:', c.lead, c.principal, 'ނަން:', 420, 'n') + row('Signature:', '', '', 'ސޮއި:', 600, 'n') + row('Date:', c.date, c.date, 'ތާރީޚް:', 420, 's'), W4), gap());
+      parts.push(RBX.table(tr(600, en(c.parent, 4300, { l: 'Parent Name:', bd: 'sssn' }) + en('', 3000, { l: 'Signature:', bd: 'snsn' }) + en('', 2060, { l: 'Date:', bd: 'snss' })) + tr(260, RBX.cell(RBX.para(RBX.run(c.footer, { sz: 16 }), { jc: 'center', after: 0 }), 9360, { span: 3, fill: G, bd: 'ssss' })), [4300, 3000, 2060]), gap());
       return;
     }
     // student details box: English on the left, Dhivehi on the right
@@ -13018,7 +13060,7 @@ setTimeout(() => replaceFromCloud(0), 1000);
     ied: { get: () => (DB.ied && DB.ied.v === 3 && DB.ied.list) || [], set: l => { if (l.length || DB.ied) DB.ied = Object.assign(DB.ied || {}, { v: 3, list: l }); } },
     marks: { get: () => DB.marks, set: l => { DB.marks = l; }, strip: 'photo', twins: true }
   };
-  const VALUES = ['periods', 'levels', 'subjects', 'support', 'school', 'subjDv', 'ttT', 'rbLib'];
+  const VALUES = ['periods', 'levels', 'subjects', 'support', 'school', 'subjDv', 'ttT', 'rbLib', 'rbStaff'];
   const body = (kind, x) => { const o = Object.assign({}, x); if (LISTS[kind].strip) delete o[LISTS[kind].strip]; return o; };
   const same = x => { const o = Object.assign({}, x); ['id', 'created', 'added'].forEach(k => delete o[k]); return H(o); };
   function local() {
@@ -13112,6 +13154,8 @@ setTimeout(() => replaceFromCloud(0), 1000);
 })();
 
 (function () { const st = document.createElement('style'); st.textContent = "textarea.cm-in{font-family:Figtree,Manrope,'Segoe UI Variable','Times New Roman',Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important;line-height:1.7}textarea.cm-in:dir(rtl){font-family:Faruma,'MV Boli','Noto Sans Thaana',sans-serif!important}"; document.head.appendChild(st); })();
+
+CHANGE_VAL.rbStaff = el => { DB.rbStaff = Object.assign({}, DB.rbStaff, { [el.dataset.k]: el.value.trim() }); save(); };
 
 /* ==================== Laptop layout (1024px and wider): side menu, wide pages, lists in two columns. Phones are not changed. ==================== */
 (function () {
