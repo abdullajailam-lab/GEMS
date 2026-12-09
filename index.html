@@ -5228,6 +5228,7 @@ function vReportBook(id) {
   <div class="sec"><h3>General comment by the class teacher</h3></div>
   <div class="card"><textarea class="cm-in" dir="auto" data-in="rbField" data-f="general" rows="4" placeholder="Overall comment on this student">${esc(r.general)}</textarea></div>
   <details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Names on page 2</summary><div class="sub" style="margin:6px 0">Type once. Used on every report book.</div>${[['lead', 'Leading teacher'], ['principal', 'Principal'], ['teachers', 'Teachers']].map(([k, l]) => `<label class="f">${l}<input data-in="rbStaff" data-k="${k}" value="${esc(rbStaff()[k])}"></label>`).join('')}</details>
+  <details class="card" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Teachers' signatures</summary><div class="sub" style="margin:6px 0">Each teacher signs once with a finger. The signature shows above the name on every report book.</div>${rbSignRows()}</details>
   <div class="row" style="margin-top:10px"><button class="btn full" data-a="rbPrint" data-v="${esc(id)}">${ico('pdf', 18)}Print / Word report book</button></div>`;
 }
 (function () {
@@ -5320,6 +5321,11 @@ function rbShortDate(t) { const m = String(t || '').trim().match(/^(\d{1,2})[ -]
 /* Teachers on page 2: names split from the list, each with a signing space above; a saved signature picture (DB.rbSigns by name) is shown there */
 function rbTeacherList(t) { return String(t || '').split(',').map(x => x.trim()).filter(Boolean); }
 function rbSignImg(n) { const u = (DB.rbSigns || {})[n]; return u ? `<img alt="" src="${u}">` : ''; }
+function rbSignRows() {
+  const me = typeof tchOf === 'function' ? tchOf(DB.me) : null, mine = me ? String(me.name).trim().replace(/\s+/g, ' ').toLowerCase() : '';
+  return rbTeacherList(rbStaff().teachers).map(n => { const u = (DB.rbSigns || {})[n], you = n.toLowerCase() === mine;
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #EEF1F6"><div style="flex:1;min-width:0"><b style="font-size:13.5px">${esc(n)}${you ? ' <span style="color:#1D4ED8;font-weight:600">(you)</span>' : ''}</b><div style="height:38px;margin-top:4px;display:flex;align-items:center">${u ? `<img alt="Signature" src="${u}" style="max-height:36px;max-width:160px">` : '<span class="sub">Not signed yet</span>'}</div></div><button class="btn ${u ? 'ghost ' : ''}sm" data-a="rbSign" data-v="${esc(n)}">${u ? 'Sign again' : 'Sign'}</button>${u ? `<button class="btn ghost sm" data-a="rbSignDel" data-v="${esc(n)}">Remove</button>` : ''}</div>`; }).join('') || '<div class="sub">Type the teachers\' names above first.</div>';
+}
 function rbStaff() { const x = DB.rbStaff || {}; return { lead: x.lead || '', principal: x.principal || '', teachers: x.teachers || DB.teachers.map(t => String(t.name).trim().replace(/\s+/g, ' ')).join(', ') }; }
 function rbIsDv(t) { return /[\u0780-\u07BF]/.test(String(t || '')); }
 /* Fit one subject on one page: largest text size (pt) that fits the page height. Same numbers are used for the screen/PDF and the Word file. */
@@ -5577,14 +5583,26 @@ const RBX = {
     const b = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(n => `<w:${n} w:val="${kind}" w:sz="4" w:space="0" w:color="000000"/>`).join('');
     return `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:tblBorders>${b}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rowsXml}</w:tbl>`;
   },
+  pic(rid, cx, cy, n) {
+    return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${n}" name="Signature ${n}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="sign${n}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  },
   logo(cx, cy) {
     return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="1" name="School logo" descr="School logo"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   }
 };
+/* signatures in the Word file: each one becomes word/media/signN.png */
+let RB_SIGN_MEDIA = [];
+function rbSignWord(n, wTw) {
+  const u = (DB.rbSigns || {})[n]; if (!u || !/^data:image\/png;base64,/.test(u)) return '';
+  let k = RB_SIGN_MEDIA.findIndex(m => m.name === n);
+  if (k < 0) { const b = Uint8Array.from(atob(u.split(',')[1]), c => c.charCodeAt(0)); const dv = new DataView(b.buffer); RB_SIGN_MEDIA.push({ name: n, bytes: b, w: dv.getUint32(16), h: dv.getUint32(20) }); k = RB_SIGN_MEDIA.length - 1; }
+  const m = RB_SIGN_MEDIA[k], maxW = (wTw - 120) * 635, maxH = 400 * 635, sc = Math.min(maxW / m.w, maxH / m.h);   // twips to EMU (635 per twip)
+  return RBX.pic('rIdSig' + k, Math.round(m.w * sc), Math.round(m.h * sc), 100 + k);
+}
 function rbTeachersWord(t) {
   const names = rbTeacherList(t); if (!names.length) return '';
   const w = Math.floor(9000 / names.length), W = names.map(() => w);
-  const sign = `<w:tr><w:trPr><w:trHeight w:val="700" w:hRule="exact"/></w:trPr>${names.map(() => RBX.cell(RBX.para('', { after: 0 }), w, { noBorder: true })).join('')}</w:tr>`;
+  const sign = `<w:tr><w:trPr><w:trHeight w:val="700" w:hRule="exact"/></w:trPr>${names.map(n => RBX.cell(RBX.para(rbSignWord(n, w), { jc: 'center', after: 0 }), w, { noBorder: true, valign: 'bottom' })).join('')}</w:tr>`;
   const nm = `<w:tr>${names.map(n => RBX.cell(RBX.para(RBX.run(n, { sz: 18 }), { jc: 'center', after: 0 }), w, { bd: 'dnnn' })).join('')}</w:tr>`;
   return RBX.table(sign + nm, W, false);
 }
@@ -5654,10 +5672,11 @@ function rbDocBody(pages) {
 }
 function rbDocx(ids) {
   const pages = rbPages(ids);
+  RB_SIGN_MEDIA = [];
   const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${rbDocBody(pages)}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1440" w:bottom="1080" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
   const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
-  const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/></Relationships>`;
+  const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/>${RB_SIGN_MEDIA.map((m, k) => `<Relationship Id="rIdSig${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/sign${k}.png"/>`).join('')}</Relationships>`;
   const enc = new TextEncoder();
   const logoBytes = Uint8Array.from(atob(RB_LOGO_B64), c => c.charCodeAt(0));
   return rbZip([
@@ -5665,6 +5684,7 @@ function rbDocx(ids) {
     { name: '_rels/.rels', data: enc.encode(rels) },
     { name: 'word/_rels/document.xml.rels', data: enc.encode(docRels) },
     { name: 'word/media/logo.png', data: logoBytes },
+    ...RB_SIGN_MEDIA.map((m, k) => ({ name: `word/media/sign${k}.png`, data: m.bytes })),
     { name: 'word/document.xml', data: enc.encode(docXml) }
   ]);
 }
@@ -13150,11 +13170,13 @@ setTimeout(() => replaceFromCloud(0), 1000);
     Object.keys(LISTS).forEach(kind => (LISTS[kind].get() || []).forEach(x => { if (x && x.id) m.set(kind + ':' + x.id, body(kind, x)); }));
     Object.keys(DB.tt || {}).forEach(c => Object.keys(DB.tt[c] || {}).forEach(cell => { if (DB.tt[c][cell]) m.set('tt:' + c + ':' + cell, DB.tt[c][cell]); }));
     VALUES.forEach(k => { if (DB[k] !== undefined && DB[k] !== null && DB[k] !== '') m.set('val:' + k, DB[k]); });
+    Object.keys(DB.rbSigns || {}).forEach(n => { if (DB.rbSigns[n]) m.set('sig:' + n, { u: DB.rbSigns[n] }); });
     return m;
   }
   function put(id, data) {   // data = null removes the item
     const i = id.indexOf(':'), kind = id.slice(0, i), key = id.slice(i + 1);
     if (kind === 'val') { if (data !== null && VALUES.includes(key)) { DB[key] = data; if (key === 'rbLib') rbLoadLib(); } return; }
+    if (kind === 'sig') { DB.rbSigns = Object.assign({}, DB.rbSigns); if (data && data.u) DB.rbSigns[key] = data.u; else delete DB.rbSigns[key]; return; }
     if (kind === 'tt') {
       const j = key.indexOf(':'), c = key.slice(0, j), cell = key.slice(j + 1); DB.tt = DB.tt || {};
       if (data) (DB.tt[c] = DB.tt[c] || {})[cell] = data; else if (DB.tt[c]) delete DB.tt[c][cell];
@@ -13393,6 +13415,48 @@ function boot() {
   setTimeout(() => { const s = document.getElementById('splash'); if (s) { s.classList.add('out'); setTimeout(() => s.remove(), 950); } }, 3300);
 }
 boot();
+
+/* ==================== Signature pad: a teacher signs with a finger; saved as a small picture and shared with every phone ==================== */
+ACT.rbSignDel = d => { if (!confirm('Remove the signature of ' + d.v + '?')) return; DB.rbSigns = Object.assign({}, DB.rbSigns); delete DB.rbSigns[d.v]; save(); render(); };
+ACT.rbSign = d => {
+  const name = d.v; document.getElementById('sgPad') && document.getElementById('sgPad').remove();
+  const ov = document.createElement('div'); ov.id = 'sgPad';
+  ov.innerHTML = `<style>#sgPad{position:fixed;inset:0;z-index:10000;background:rgba(10,20,40,.55);display:flex;align-items:center;justify-content:center;padding:14px}
+    #sgPad .bx{background:#fff;border-radius:16px;width:100%;max-width:560px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+    #sgPad h3{margin:0 0 4px;font-size:16px}#sgPad .s{color:#64748B;font-size:12.5px;margin-bottom:10px}
+    #sgPad canvas{width:100%;height:200px;border:1.5px dashed #94A3B8;border-radius:12px;background:#fff;touch-action:none;display:block}
+    #sgPad .ln{position:relative;margin-top:-46px;margin-bottom:46px;border-top:1px solid #CBD5E1;margin-left:20px;margin-right:20px;pointer-events:none}
+    #sgPad .r{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}</style>
+    <div class="bx"><h3>Signature: ${esc(name)}</h3><div class="s">Sign inside the box with your finger.</div><canvas></canvas><div class="ln"></div>
+    <div class="r"><button class="btn ghost sm" data-k="x">Cancel</button><button class="btn ghost sm" data-k="c">Clear</button><button class="btn sm" data-k="s">Save signature</button></div></div>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector('canvas'), ctx = cv.getContext('2d'), dpr = Math.max(2, window.devicePixelRatio || 1);
+  const size = () => { const r = cv.getBoundingClientRect(); cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0B1F4D'; ctx.lineWidth = 2.6; };
+  size();
+  let drawing = false, any = false, last = null;
+  const pt = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  cv.addEventListener('pointerdown', e => { drawing = true; any = true; last = pt(e); cv.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.arc(last.x, last.y, 1.2, 0, Math.PI * 2); ctx.fillStyle = '#0B1F4D'; ctx.fill(); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (!drawing) return; const p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.quadraticCurveTo(last.x, last.y, (last.x + p.x) / 2, (last.y + p.y) / 2); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; e.preventDefault(); });
+  const end = () => { drawing = false; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  const close = () => ov.remove();
+  ov.addEventListener('click', e => {
+    const k = e.target.dataset && e.target.dataset.k; if (!k) { if (e.target === ov) close(); return; }
+    if (k === 'x') close();
+    if (k === 'c') { ctx.clearRect(0, 0, cv.width, cv.height); any = false; }
+    if (k === 's') {
+      if (!any) return toast('Please sign first.');
+      // crop to the ink and keep it small (about 500 px wide, transparent background)
+      const img = ctx.getImageData(0, 0, cv.width, cv.height).data; let x0 = cv.width, y0 = cv.height, x1 = 0, y1 = 0;
+      for (let y = 0; y < cv.height; y += 2) for (let x = 0; x < cv.width; x += 2) if (img[(y * cv.width + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+      const pad = 8 * dpr; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(cv.width, x1 + pad); y1 = Math.min(cv.height, y1 + pad);
+      const w = x1 - x0, h = y1 - y0, sc = Math.min(1, 500 / w, 160 / h), out = document.createElement('canvas');
+      out.width = Math.max(1, Math.round(w * sc)); out.height = Math.max(1, Math.round(h * sc));
+      out.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, out.width, out.height);
+      DB.rbSigns = Object.assign({}, DB.rbSigns, { [name]: out.toDataURL('image/png') });
+      save(); close(); render(); toast('Signature saved');
+    }
+  });
+};
 </script>
 </body>
 </html>
