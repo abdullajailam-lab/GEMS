@@ -5426,7 +5426,7 @@ function rbPagesHtml(pages) {
     if (p.kind === 'last') {
       const c = p.last, fb = c.fbList.map(([sb, t]) => `<div style="margin-top:6px"><b>${esc(sb)}:</b>${rbCmtHtml(t)}</div>`).join('');
       return `<section class="pg">${hdr}<table class="ls"><tr><td style="width:20%"><b>Student’s Name:</b></td><td><b>${esc(c.name)}</b></td><td class="dv" style="width:36%"><b>ދަރިވަރުގެ ނަން:</b> ${esc(c.dvName)}</td></tr><tr><td><b>NIC Number:</b></td><td><b>${esc(c.nid)}</b></td><td class="dv"><b>ކުލާސް:</b> ${esc(c.cls)}</td></tr></table>
-      <table class="ls"><tr class="g"><td style="text-align:center"><b>General Comment by the Class Teacher:</b> <b class="dv">ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން</b></td></tr><tr><td class="cmt">${rbCmtHtml(c.general)}${fb ? '<div style="margin-top:10px"><b>Subject feedback</b></div>' + fb : ''}</td></tr><tr><td><b>Teachers:</b> ${esc(c.teachers)}</td></tr></table>
+      <table class="ls"><tr class="g"><td style="text-align:center"><b>General Comment by the Class Teacher:</b> <b class="dv">ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން</b></td></tr><tr><td class="cmt">${rbCmtHtml(c.general)}${fb ? '<div style="margin-top:10px"><b>Subject feedback</b></div>' + fb : ''}</td></tr><tr class="tch"><td><b>Teachers:</b> ${esc(c.teachers)}</td></tr></table>
       <table class="ls sg"><tr class="g"><td style="width:18%"><b>Leading Teacher</b></td><td class="dv" style="width:26%"><b>ލީޑިންގ ޓީޗަރ</b></td><td class="p" style="width:26%"><b>Principal</b></td><td class="dv" style="width:30%"><b>ސްކޫލުގެ ޕްރިންސިޕަލް</b></td></tr>
       <tr><td>Name:</td><td>${esc(c.lead)}</td><td class="p">${esc(c.principal)}</td><td class="dv">ނަން:</td></tr><tr class="s"><td>Signature:</td><td></td><td class="p"></td><td class="dv">ސޮއި:</td></tr><tr><td>Date:</td><td>${esc(c.date)}</td><td class="p">${esc(c.date)}</td><td class="dv">ތާރީޚް:</td></tr></table>
       <table class="ls pr"><tr class="s"><td style="width:46%"><b>Parent Name:</b> ${esc(c.parent)}</td><td style="width:32%"><b>Signature:</b></td><td><b>Date:</b></td></tr><tr class="ft"><td colspan="3">${esc(c.footer)}</td></tr></table></section>`;
@@ -5464,7 +5464,8 @@ const RB_PRINT_CSS = `
 .rb-doc .ls td{padding:6px 7px;font-size:13px;vertical-align:middle}
 .rb-doc .ls td.dv{text-align:right}
 .rb-doc .ls .g td{background:#D8D8D8;border-bottom:1px solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.rb-doc .ls td.cmt{height:150px;vertical-align:top;padding:10px 12px}
+.rb-doc .ls td.cmt{height:150px;vertical-align:top;padding:10px 12px 18px}
+.rb-doc .ls tr.tch td{border-top:1px solid #000;padding-top:8px;padding-bottom:8px}
 .rb-doc .ls td.p{border-left:1px solid #000}
 .rb-doc .ls tr.s td{height:38px}
 .rb-doc .cm{text-align:right;unicode-bidi:isolate;font-size:14px;line-height:1.75}
@@ -5602,7 +5603,7 @@ function rbDocBody(pages) {
       parts.push(RBX.table(tr(420, en('Student’s Name:', 1900, { b: true, bd: 'ssnn' }) + en(c.name, 4000, { b: true, bd: 'snnn' }) + dv('ދަރިވަރުގެ ނަން:', 3460, { b: true, v: c.dvName, bd: 'snns' })) + tr(420, en('NIC Number:', 1900, { b: true, bd: 'nssn' }) + en(c.nid, 4000, { b: true, bd: 'nnsn' }) + dv('ކުލާސް:', 3460, { b: true, v: c.cls, bd: 'nnss' })), [1900, 4000, 3460]), gap());
       const fbX = c.fbList.map(([sb, t]) => RBX.para(RBX.run(sb + ':', { b: true, sz: 20 }), { before: 60, after: 20 }) + rbCmtWord(t, 20)).join('');
       const body = rbCmtWord(c.general, 20) + (fbX ? RBX.para(RBX.run('Subject feedback', { b: true, sz: 20 }), { before: 120, after: 20 }) + fbX : '');
-      parts.push(RBX.table(tr(420, en('General Comment by the Class Teacher:', 4680, { b: true, jc: 'right', fill: G, bd: 'sssn' }) + RBX.cell(RBX.para(RBX.run('ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން', { b: true, rtl: true, sz: 22 }), { after: 0 }), 4680, { fill: G, bd: 'snss' })) + `<w:tr><w:trPr><w:trHeight w:val="2200" w:hRule="atLeast"/></w:trPr>${RBX.cell(body || RBX.para(''), 9360, { span: 2, valign: 'top', pad: 100, bd: 'ssns' })}</w:tr>` + tr(420, en(c.teachers, 9360, { span: 2, l: 'Teachers:', bd: 'nsss' })), [4680, 4680]), gap());
+      parts.push(RBX.table(tr(420, en('General Comment by the Class Teacher:', 4680, { b: true, jc: 'right', fill: G, bd: 'sssn' }) + RBX.cell(RBX.para(RBX.run('ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން', { b: true, rtl: true, sz: 22 }), { after: 0 }), 4680, { fill: G, bd: 'snss' })) + `<w:tr><w:trPr><w:trHeight w:val="2200" w:hRule="atLeast"/></w:trPr>${RBX.cell(body || RBX.para(''), 9360, { span: 2, valign: 'top', pad: 100, bd: 'ssss' })}</w:tr>` + tr(420, en(c.teachers, 9360, { span: 2, l: 'Teachers:', bd: 'ssss' })), [4680, 4680]), gap());
       const W4 = [1300, 2800, 3900, 1360], row = (l, a, b, d, h, e) => tr(h, en(l, W4[0], { bd: 'ns' + e + 'n' }) + en(a, W4[1], { bd: 'nn' + e + 's' }) + en(b, W4[2], { bd: 'ns' + e + 'n' }) + dv(d, W4[3], { bd: 'nn' + e + 's' }));
       parts.push(RBX.table(tr(420, en('Leading Teacher', 1900, { b: true, fill: G, bd: 'sssn' }) + dv('ލީޑިންގ ޓީޗަރ', 2200, { b: true, fill: G, bd: 'snss' }) + en('Principal', 2200, { b: true, fill: G, bd: 'sssn' }) + dv('ސްކޫލުގެ ޕްރިންސިޕަލް', 3060, { b: true, fill: G, bd: 'snss' })), [1900, 2200, 2200, 3060]));
       parts.push(RBX.para('', { after: 0, line: 20, exact: true, sz: 2 }), RBX.table(row('Name:', c.lead, c.principal, 'ނަން:', 420, 'n') + row('Signature:', '', '', 'ސޮއި:', 600, 'n') + row('Date:', c.date, c.date, 'ތާރީޚް:', 420, 's'), W4), gap());
