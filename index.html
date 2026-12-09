@@ -4978,7 +4978,34 @@ function ixRenameKeys(kind, oldK, newK) {
   });
 }
 /* Library edits no longer change students' own lists, so deleting a library item must not shift their ratings */
+/* Add a new subject from the report book: it joins the subject list and opens for this student */
+function rbNewSubject(raw) {
+  const n = String(raw || '').trim();
+  if (!n) { toast('Type the subject name first.'); return -1; }
+  const ex = RB_SUBJ.find(x => x.toLowerCase() === n.toLowerCase());
+  const name = ex || n;
+  if (!ex) { RB_DATA.subjects[name] = []; rbPersistLib(false); }
+  const r = rbOf(S.rbId);
+  if (!r.list[name]) r.list[name] = [];
+  save();
+  const si = RB_SUBJ.indexOf(name);
+  S.rbOpen[si] = true;
+  return si;
+}
 Object.assign(ACT, {
+  rbAddSubject: d => {
+    S.rbId = d.v;
+    const n = prompt('New subject name (for example, Computing)');
+    if (n === null) return;
+    if (rbNewSubject(n) < 0) return;
+    S.stack.push('rbPick:' + S.rbId); render(); window.scrollTo(0, 0);
+    toast('Subject added. Add its indicators below.');
+  },
+  pkNewSub: d => {
+    const inp = $('#pk_new_subject');
+    if (rbNewSubject(inp && inp.value) < 0) return;
+    render(); toast('Subject added. Add its indicators below.');
+  },
   ixDelCrit: d => {
     if (!confirm('Delete this indicator from the library? Students who already have it keep their copy.')) return;
     const g = ixGroup(d.k), name = g.names[+d.s];
@@ -5076,7 +5103,9 @@ function vPick(id) {
   }).join('');
   return `<div class="card rb-head"><div class="rb-name">${esc(s.name)}</div><div class="sub">Choose the indicators this student needs. Only the chosen ones appear in the report book.</div></div>
   <div class="sec"><h3>Subject indicators</h3></div>
-  <div class="card rb-list">${subs}</div>
+  <div class="card rb-list">${subs}
+    <div class="ix-add" style="margin-top:12px"><input id="pk_new_subject" placeholder="New subject name (for example, Computing)"><button class="btn sm" data-a="pkNewSub">Add subject</button></div>
+  </div>
   <div class="sec"><h3>Key competency</h3></div>
   <div class="card rb-list">${comps}</div>
   <div class="row" style="margin-top:12px"><button class="btn full" data-a="pkDone" data-v="${esc(id)}">Done</button></div>`;
@@ -5181,7 +5210,7 @@ function vReportBook(id) {
   return `<div class="card rb-head">
     <div class="rb-name">${esc(s.name)}</div>
     <div class="sub">${esc(gradeOf(s))} · ${esc(g ? g.name : 'No group')} · ${esc(s.program || 'No programme')}</div>
-    <div class="row" style="margin-top:12px"><button class="btn ghost sm" data-a="stack" data-v="rbPick:${esc(id)}">${ico('plus', 18)}Choose indicators</button><button class="btn sm" data-a="rbPrint" data-v="${esc(id)}">${ico('pdf', 18)}Print / Word</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn ghost sm" data-a="stack" data-v="rbPick:${esc(id)}">${ico('plus', 18)}Choose indicators</button><button class="btn ghost sm" data-a="rbAddSubject" data-v="${esc(id)}">${ico('plus', 18)}Add subject</button><button class="btn sm" data-a="rbPrint" data-v="${esc(id)}">${ico('pdf', 18)}Print / Word</button></div>
   </div>
   <div class="card">
     <div class="f" style="margin-top:0">Term</div><select data-in="rbField" data-f="term">${rbTermOpts(r.term)}</select>
