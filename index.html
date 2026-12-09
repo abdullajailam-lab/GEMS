@@ -5345,6 +5345,34 @@ function rbFitMeasure(p) {
   }
   return { fs: 5, pad: rbPadFor(5), lh: rbLineFor(5) };
 }
+/* Text size for printed report books: 0 = automatic (fit each subject on one page); a number = that size in points, saved on this device */
+const RB_SIZES = [8, 9, 10, 11, 12, 13, 14, 15, 16];
+let RB_SIZE = (() => { try { const v = +localStorage.getItem('gems.rbSize'); return RB_SIZES.includes(v) ? v : 0; } catch (e) { return 0; } })();
+function rbSetSize(v) { RB_SIZE = v; try { localStorage.setItem('gems.rbSize', String(v || 0)); } catch (e) { } }
+function rbSizeCss() { return RB_SIZE ? `.rb-doc .cm,.rb-doc .ls td.cmt,.rb-doc .gen td{font-size:${RB_SIZE + 1}pt!important}` : ''; }
+/* Faruma for every Dhivehi part: uses Faruma if the device has it; a teacher can also add the Faruma font file once (kept on this device) so phones and PDFs use it too */
+let RB_FONT_URL = '';
+function rbFontDb(mode, fn) {
+  return new Promise(res => { try { const rq = indexedDB.open('gems-fonts', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('f'); rq.onsuccess = () => { const tx = rq.result.transaction('f', mode); const r = fn(tx.objectStore('f')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => res(null); }; rq.onerror = () => res(null); } catch (e) { res(null); } });
+}
+function rbFontCss() { return RB_FONT_URL ? `@font-face{font-family:'Faruma';src:url(${RB_FONT_URL});font-display:block}` : ''; }
+function rbFontApply() { let st = document.getElementById('rbFontCss'); if (!st) { st = document.createElement('style'); st.id = 'rbFontCss'; document.head.appendChild(st); } st.textContent = rbFontCss(); }
+rbFontDb('readonly', o => o.get('faruma')).then(u => { if (u) { RB_FONT_URL = u; rbFontApply(); } });
+function rbHasFaruma() {
+  if (RB_FONT_URL) return true;
+  try { const c = document.createElement('canvas').getContext('2d'), t = 'ދަރިވަރުގެ ނަން ކުލާސް'; return ['monospace', 'serif'].some(f => { c.font = '40px ' + f; const a = c.measureText(t).width; c.font = "40px Faruma, " + f; return c.measureText(t).width !== a; }); } catch (e) { return false; }
+}
+function rbFontPick(done) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.ttf,.otf,.woff,.woff2,font/*';
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    if (f.size > 4e6) return toast('That file is too big for a font.');
+    const rd = new FileReader();
+    rd.onload = () => { RB_FONT_URL = rd.result; rbFontApply(); rbFontDb('readwrite', o => o.put(RB_FONT_URL, 'faruma')); toast('Faruma added. Dhivehi in report books now uses Faruma.'); done && done(); };
+    rd.readAsDataURL(f);
+  };
+  inp.click();
+}
 const RB_MIN_FS = 6;                          // smallest text size we print at; longer subjects continue on a new page
 const RB_FIXED_PT = 225, RB_AVAIL_PT = 684 * 0.9; // header, student box and column headings; usable height on a Letter page (0.75 in margins)
 const RB_COL_PT = 0.66 * 468 - 8;                  // outcome column width in points (6.5 in text width)
@@ -5357,6 +5385,10 @@ function rbRowPt(r, fs) {
 function rbFbPt(feedback) { return feedback ? 30 + 12 * Math.ceil(String(feedback).length / 110) : 0; }
 function rbFit(rows, fbPt = 0) {
   const avail = RB_AVAIL_PT - RB_FIXED_PT - fbPt;
+  if (RB_SIZE) {   // size chosen by the teacher: keep it, and continue on a new page if it does not fit
+    const h = rows.reduce((t, r) => t + rbRowPt(r, RB_SIZE), 0);
+    return Object.assign({ fs: RB_SIZE, pad: rbPadPt(RB_SIZE), lh: 1.3 }, h > avail ? { overflow: true } : {});
+  }
   for (let fs = 12; fs >= RB_MIN_FS; fs -= 0.5) {
     const h = rows.reduce((t, r) => t + rbRowPt(r, fs), 0);
     if (h <= avail) return { fs, pad: rbPadPt(fs), lh: 1.3 };
@@ -5368,7 +5400,7 @@ function rbSplitRows(rows, fbPt = 0) {
   const avail = RB_AVAIL_PT - RB_FIXED_PT - fbPt, chunks = [];
   let cur = [], h = 0;
   rows.forEach(r => {
-    const rh = rbRowPt(r, RB_MIN_FS);
+    const rh = rbRowPt(r, RB_SIZE || RB_MIN_FS);
     if (cur.length && h + rh > avail) { chunks.push(cur); cur = []; h = 0; }
     cur.push(r); h += rh;
   });
@@ -5378,7 +5410,7 @@ function rbSplitRows(rows, fbPt = 0) {
 /* Comments: each Dhivehi line is right-to-left in Faruma; spare spaces and empty lines are removed */
 function rbCmtLines(t) { return String(t || '').replace(/[ \t\u00A0]+/g, ' ').split(/\r?\n/).map(x => x.trim()).filter(Boolean); }
 function rbCmtHtml(t) { return rbCmtLines(t).map(x => rbIsDv(x) ? `<div class="dv cm" dir="rtl">${esc(x)}</div>` : `<div>${esc(x)}</div>`).join(''); }
-function rbCmtWord(t, sz) { return rbCmtLines(t).map(x => { const dv = rbIsDv(x); return RBX.para(RBX.run(x, { rtl: dv, sz: dv ? sz + 2 : sz }), { bidi: dv, jc: dv ? 'right' : 'left', after: 40 }); }).join(''); }
+function rbCmtWord(t, sz) { if (RB_SIZE) sz = (RB_SIZE + 1) * 2; return rbCmtLines(t).map(x => { const dv = rbIsDv(x); return RBX.para(RBX.run(x, { rtl: dv, sz: dv ? sz + 2 : sz }), { bidi: dv, jc: dv ? 'right' : 'left', after: 40 }); }).join(''); }
 function rbPagesHtml(pages) {
   const logo = `<img class="logo" alt="School logo" src="data:image/png;base64,${RB_LOGO_B64}">`;
   return pages.map(p => {
@@ -5414,7 +5446,7 @@ function rbPagesHtml(pages) {
 }
 const RB_PRINT_CSS = `
 @page{size:8.5in 11in;margin:0.75in 1in}
-.rb-doc{font-family:'Times New Roman',Times,serif;color:#000;font-size:12px;line-height:1.3}
+.rb-doc{font-family:'Times New Roman',Times,Faruma,'MV Boli','Noto Sans Thaana',serif;color:#000;font-size:12px;line-height:1.3}
 .rb-doc .pg{page-break-after:always;padding:0;margin:0 0 14px}
 .rb-doc .pg:last-child{page-break-after:auto}
 .rb-doc .pg{box-sizing:border-box}
@@ -5422,12 +5454,12 @@ const RB_PRINT_CSS = `
 .rb-doc .cv,.rb-doc .ls{border:1px solid #000;table-layout:fixed}
 .rb-doc .cvp .logo{width:2.35cm}.rb-doc .cvp .hdl{width:2.5cm}
 .rb-doc .cv th,.rb-doc .cv td{height:51px;padding:0 6px;border-bottom:1px dashed #000;vertical-align:middle;box-sizing:border-box}
-.rb-doc .cv th{text-align:left;font:700 14px/1.2 Nyala,Calibri,'Segoe UI',sans-serif}
+.rb-doc .cv th{text-align:left;font:700 14px/1.2 Nyala,Calibri,'Segoe UI',Faruma,'MV Boli','Noto Sans Thaana',sans-serif}
 .rb-doc .cv td{text-align:center;font-size:14px}
 .rb-doc .cv td.dv{text-align:right;font-weight:700;font-size:15px}
 .rb-doc .cv .g th,.rb-doc .cv .g td{height:38px;background:#D8D8D8;border-top:1px solid #000;border-bottom:1px solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rb-doc .cv .g th{font-size:17px}.rb-doc .cv .g td.dv{font-size:18px}
-.rb-doc .cv .ft td,.rb-doc .ls .ft td{height:18px;padding:0;border-top:1px solid #000;border-bottom:0;background:#D8D8D8;text-align:center;font:10px Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rb-doc .cv .ft td,.rb-doc .ls .ft td{height:18px;padding:0;border-top:1px solid #000;border-bottom:0;background:#D8D8D8;text-align:center;font:10px Arial,Faruma,'MV Boli','Noto Sans Thaana',sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rb-doc .ls{margin-bottom:8px}
 .rb-doc .ls td{padding:6px 7px;font-size:13px;vertical-align:middle}
 .rb-doc .ls td.dv{text-align:right}
@@ -5447,9 +5479,9 @@ const RB_PRINT_CSS = `
 .rb-doc .info td{padding:6px 8px}
 .rb-doc .il{width:55%;line-height:1.75;font-size:12px}
 .rb-doc .ir{width:45%;text-align:right;line-height:1.75;font-size:12px}
-.rb-doc .dv{font-family:'Faruma','MV Boli','Noto Sans Thaana',serif;direction:rtl;unicode-bidi:plaintext}
+.rb-doc .dv{font-family:'Faruma','MV Boli','Noto Sans Thaana',serif!important;direction:rtl;unicode-bidi:plaintext}
 .rb-doc .ot th{font-weight:700;font-size:11px;background:#fff;text-align:center}
-.rb-doc .ot th.ol{text-align:right;font-size:12px;direction:rtl}
+.rb-doc .ot th.ol{text-align:right;font-size:12px;direction:rtl;font-family:Faruma,'MV Boli','Noto Sans Thaana',serif}
 .rb-doc .ot th.rc{width:11%;height:92pt;padding:2px}
 .rb-doc .ot th.rc .v{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
 .rb-doc .ot td.ol{width:66%;font-size:var(--fs,12px);line-height:calc(var(--fs,12px) * 1.3);text-align:left;padding:var(--pad,6px) 6px}
@@ -5473,7 +5505,8 @@ function rbOverlayOpen(ids, title) {
   const pages = rbPages(ids);
   const ov = document.createElement('div');
   ov.id = 'rbOverlay';
-  ov.innerHTML = `<style>${RB_PRINT_CSS.replace(/\.rb-doc/g, '#rbOverlay .rb-doc')}
+  ov.innerHTML = `<style>${(RB_PRINT_CSS + rbSizeCss()).replace(/\.rb-doc/g, '#rbOverlay .rb-doc')}
+    #rbOverlay .rb-sz{display:flex;align-items:center;gap:4px}#rbOverlay .rb-sz span{min-width:58px;text-align:center;font-weight:800;font-size:12.5px;cursor:pointer}#rbOverlay .rb-sz button{padding:7px 11px}
     #rbOverlay{position:fixed;inset:0;z-index:9999;background:#E9EEF7;overflow:auto;-webkit-overflow-scrolling:touch}
     #rbOverlay .rb-bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;background:#0A2F72;color:#fff}
     #rbOverlay .rb-bar button{border:0;border-radius:999px;padding:9px 14px;font-weight:800;background:#fff;color:#0A2F72;font-size:13px}
@@ -5491,13 +5524,19 @@ function rbOverlayOpen(ids, title) {
       #rbOverlay .rb-view .rb-doc{box-shadow:none;border-radius:0;padding:0;margin:0}
     }
   </style>
-  <div class="rb-bar"><button id="rbPdfBtn">Save PDF</button><button class="ghost" id="rbWordBtn">Save Word (.docx)</button><button class="ghost" id="rbPrintBtn">Print</button><button class="ghost" id="rbCloseBtn">Close</button></div>
+  <div class="rb-bar"><button id="rbPdfBtn">Save PDF</button><button class="ghost" id="rbWordBtn">Save Word (.docx)</button><button class="ghost" id="rbPrintBtn">Print</button><span class="rb-sz"><button class="ghost" id="rbSzDn" aria-label="Smaller text">A−</button><span id="rbSzLbl" title="Tap for automatic size">${RB_SIZE ? RB_SIZE + ' pt' : 'Auto size'}</span><button class="ghost" id="rbSzUp" aria-label="Bigger text">A+</button></span>${rbHasFaruma() ? '' : '<button class="ghost" id="rbFontBtn">Add Faruma font</button>'}<button class="ghost" id="rbCloseBtn">Close</button></div>
   <div class="rb-view"><div class="rb-doc">${rbPagesHtml(pages)}</div></div>`;
   document.body.appendChild(ov);
   ov.querySelector('#rbCloseBtn').onclick = rbOverlayClose;
   ov.querySelector('#rbPrintBtn').onclick = () => rbPrintHtml(rbHtml(ids));
   ov.querySelector('#rbPdfBtn').onclick = () => rbSavePdf(ids, title);
   ov.querySelector('#rbWordBtn').onclick = () => exportBlob(title, rbDocx(ids), 'docx');
+  const reopen = () => { const y = ov.scrollTop; rbOverlayOpen(ids, title); const n = document.getElementById('rbOverlay'); if (n) n.scrollTop = y; };
+  const step = d => { const i = RB_SIZES.indexOf(RB_SIZE); rbSetSize(i < 0 ? (d > 0 ? 12 : 10) : RB_SIZES[Math.max(0, Math.min(RB_SIZES.length - 1, i + d))]); reopen(); };
+  ov.querySelector('#rbSzDn').onclick = () => step(-1);
+  ov.querySelector('#rbSzUp').onclick = () => step(1);
+  ov.querySelector('#rbSzLbl').onclick = () => { rbSetSize(0); reopen(); };
+  const fb = ov.querySelector('#rbFontBtn'); if (fb) fb.onclick = () => rbFontPick(reopen);
   window.scrollTo(0, 0);
 }
 function rbPrint(ids) {
@@ -5509,8 +5548,8 @@ function rbPrint(ids) {
 const RBX = {
   esc: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
   run(text, o = {}) {
-    const sz = o.sz || 22, rt = !!o.rtl;
-    return `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Faruma"/>${o.b ? '<w:b/><w:bCs/>' : ''}${rt ? '<w:rtl/>' : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${RBX.esc(text)}</w:t></w:r>`;
+    const sz = o.sz || 22, dvT = rbIsDv(text), rt = !!o.rtl || dvT;
+    return `<w:r><w:rPr>${dvT ? '<w:rFonts w:ascii="Faruma" w:hAnsi="Faruma" w:cs="Faruma" w:hint="cs"/>' : '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Faruma"/>'}${o.b ? '<w:b/><w:bCs/>' : ''}${rt ? '<w:rtl/>' : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${RBX.esc(text)}</w:t></w:r>`;
   },
   para(runs, o = {}) {
     const mark = o.sz ? `<w:rPr><w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/></w:rPr>` : '';
@@ -5648,7 +5687,7 @@ function rbZip(files) {
 })();
 /* rbHtml now uses the same page model as the Word file and the screen view */
 function rbHtml(ids) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report book</title><style>${RB_PRINT_CSS}</style></head><body><div class="rb-doc">${rbPagesHtml(rbPages(ids))}</div></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report book</title><style>${rbFontCss()}${RB_PRINT_CSS}${rbSizeCss()}</style></head><body><div class="rb-doc">${rbPagesHtml(rbPages(ids))}</div></body></html>`;
 }
 
 /* Print the report in its own hidden frame, so the app's screen styles do not change the printout */
@@ -5671,7 +5710,7 @@ function rbPageJpeg(pageHtml) {
   return new Promise((resolve, reject) => {
     const xml = pageHtml.replace(/<br>/g, '<br/>').replace(/<img([^>]*?)>/g, '<img$1/>');   // make the markup valid XML for the image
     const inner = `<div xmlns="http://www.w3.org/1999/xhtml" style="${RB_PDF_CSS_PAGE}"><div class="rb-doc" style="width:624px">${xml}</div></div>`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="816" height="1056"><foreignObject x="0" y="0" width="816" height="1056"><style xmlns="http://www.w3.org/1999/xhtml">${RB_PRINT_CSS}</style>${inner}</foreignObject></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="816" height="1056"><foreignObject x="0" y="0" width="816" height="1056"><style xmlns="http://www.w3.org/1999/xhtml">${rbFontCss()}${RB_PRINT_CSS}${rbSizeCss()}</style>${inner}</foreignObject></svg>`;
     const img = new Image();
     img.onload = () => {
       const cv = document.createElement('canvas'); cv.width = 1632; cv.height = 2112;
