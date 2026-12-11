@@ -13579,7 +13579,7 @@ ACT.rbSign = d => {
   function bar(s) {
     const icp = ed && ed.get(), have = new Set((icp && icp.goals) || []), nNew = gemsKeys(s).filter(k => !have.has(k)).length;
     return `<div class="gi-bar"><div class="gi-t"><b>${esc(s.name)}</b><small>${esc([(typeof clsName === 'function' && clsName(s.cls)) || '', (tchOf(s.tch) || {}).name || ''].filter(Boolean).join(' · '))}</small></div>
-      <button class="gi-b" data-gi="sync" ${nNew ? '' : 'disabled'}>${nNew ? '+ Add ' + nNew + ' GEMS indicator' + (nNew === 1 ? '' : 's') : 'All GEMS indicators are in'}</button></div>`;
+      <button class="gi-b g" data-gi="fill">Update from student</button><button class="gi-b" data-gi="sync" ${nNew ? '' : 'disabled'}>${nNew ? '+ Add ' + nNew + ' GEMS indicator' + (nNew === 1 ? '' : 's') : 'All GEMS indicators are in'}</button></div>`;
   }
   function drawBar() { if (!host || !ed) return; const s = DB.students.find(x => x.id === hostSid); const b = host.querySelector('.gi-barbox'); if (s && b) b.innerHTML = bar(s); }
   async function openEditor(sid) {
@@ -13593,6 +13593,8 @@ ACT.rbSign = d => {
     if (local && (!icp || String(local.gemsSaved || '') > String(icp.gemsSaved || ''))) { icp = local; if (!cloudErr) { pend[sid] = local; clearTimeout(putT); putT = setTimeout(cloudFlush, 500); } }
     if (hostSid !== sid) return;
     ensureKeys(icp);
+    let filledNow = false;
+    if (icp) filledNow = fromStudent(icp, s, false);
     const t = tchOf(s.tch), tname = (t && t.name) || '';
     const grade = (typeof clsName === 'function' && clsName(s.cls)) || '';
     const opts = {
@@ -13613,7 +13615,8 @@ ACT.rbSign = d => {
     }
     const kitBox = host.querySelector('.gi-kit'); kitBox.innerHTML = '';
     ed = IcpKit.mount(kitBox, opts);
-    if (!icp) { const keys = gemsKeys(s); if (keys.length) ed.addIndicators(keys, tname); keep(sid, ed.get()); }
+    if (!icp) { ed.update(o => fromStudent(o, s, false)); const keys = gemsKeys(s); if (keys.length) ed.addIndicators(keys, tname); keep(sid, ed.get()); }
+    else if (filledNow) keep(sid, ed.get());
     drawBar();
     if (cloudErr) ed.toast('Could not reach the cloud, so this ICP is from this device.');
     place();
@@ -13698,9 +13701,82 @@ ACT.rbSign = d => {
   const st = document.createElement('style');
   st.textContent = `.gicp{display:block;width:100%;min-width:0}#gems-icp-slot{display:block;width:100%;min-width:0}.gi-bar{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:10px 12px;margin:0 0 10px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.07)}
 .gi-t{flex:1;min-width:0}.gi-t b{display:block;font-size:15px}.gi-t small{font-size:12px;color:#64748B}
-.gi-b{border:0;background:#1E3A8A;color:#fff;border-radius:12px;padding:9px 12px;font-weight:700;font-size:12.5px;font-family:inherit;flex:none}.gi-b:disabled{background:#E2E8F0;color:#64748B}
+.gi-b{border:0;background:#1E3A8A;color:#fff;border-radius:12px;padding:9px 12px;font-weight:700;font-size:12.5px;font-family:inherit;flex:none}.gi-b:disabled{background:#E2E8F0;color:#64748B}.gi-b.g{background:#EEF2FA;color:#1E3A8A}.gi-bar{flex-wrap:wrap}.apr-terms{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}.apr-terms button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-weight:800;font-size:13px;color:var(--muted)}.apr-terms button.on{border-color:#1E3A8A;background:#1E3A8A;color:#fff}
 .gi-open{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;margin-bottom:12px}.gi-open .t{flex:1}.gi-open b{font-size:14px;display:block}.gi-open small{font-size:11.5px;color:#64748B}`;
   document.head.appendChild(st);
+
+  /* ---- 8. Academic present level for each term (Term 1, Term 2) on the student page. It fills ICP part 6, with the student's details in part 1. ---- */
+  const TERMS = ['Term 1', 'Term 2'], APR_K = ['English', 'Math', 'Dhivehi'], PRES_I = { English: '0', Dhivehi: '1', Math: '2' };
+  function aprTerms(r) {
+    if (!r.terms) r.terms = { 'Term 1': JSON.parse(JSON.stringify(r.s || {})) };   // what was entered before terms is Term 1
+    TERMS.forEach(t => { r.terms[t] = r.terms[t] || {}; APR_K.forEach(k => { if (!Array.isArray(r.terms[t][k])) r.terms[t][k] = []; }); });
+    return r.terms;
+  }
+  const filledT = (r, t) => APR_K.some(k => (r.terms[t][k] || []).length);
+  const latestT = r => { aprTerms(r); return filledT(r, 'Term 2') ? 'Term 2' : 'Term 1'; };
+  const termOf = r => (S.aprTerm && S.aprTerm[r.id]) || latestT(r);
+  const prevSec = aprStudentSection;
+  aprStudentSection = function (r) {
+    aprTerms(r); const t = termOf(r);
+    let h = prevSec(Object.assign({}, r, { s: r.terms[t] }));
+    h = h.replace('<div class="f" style="margin:0">Academic performance</div>', `<div class="f" style="margin:0">Academic present level · ${t}</div>`);
+    if (S.aprOpen === r.id) h = h.replace('<div class="apr-tabs">', `<div class="apr-terms">${TERMS.map(x => `<button class="${x === t ? 'on' : ''}" data-a="aprTerm" data-id="${esc(r.id)}" data-v="${x}">${x}${filledT(r, x) ? ' ✓' : ''}</button>`).join('')}</div><div class="apr-tabs">`);
+    return h;
+  };
+  ACT.aprTerm = d => { if (S.aprEditId) return toast('Save or cancel first.'); S.aprTerm = Object.assign({}, S.aprTerm, { [d.id]: d.v }); render(); };
+  ACT.aprSave = d => {
+    const r = DB.apl.find(x => x.id === d.id); if (!r) return;
+    aprTerms(r); const t = termOf(r), sub = S.aprSub || 'English', el = document.getElementById('apr_t_' + sub);
+    if (el) r.terms[t][sub] = el.value.split('\n').map(x => x.trim()).filter(Boolean);
+    S.aprTerm = Object.assign({}, S.aprTerm, { [r.id]: t });
+    r.s = JSON.parse(JSON.stringify(r.terms[latestT(r)]));   // older screens and the PDF read the latest term
+    r.updatedAt = new Date().toISOString();
+    save(); aprCloudPush([r]); S.aprEditId = null; render(); toast(t + ' present level saved');
+  };
+  const prevAprPdf = ACT.aprPdf;
+  if (prevAprPdf) ACT.aprPdf = async d => {
+    const r = DB.apl.find(x => x.id === d.id); if (!r) return prevAprPdf(d);
+    aprTerms(r); const keepS = r.s; r.s = r.terms[termOf(r)];
+    try { return await prevAprPdf(d); } finally { r.s = keepS; }
+  };
+
+  // show the academic present level on the Profile and Goals tabs (it was only visible under Edit)
+  const prevSForm = vStudentForm;
+  vStudentForm = function (id) {
+    const h = prevSForm.apply(this, arguments);
+    const tab = S.sdTab || 'profile';
+    if (id === 'new' || typeof h !== 'string' || !(tab === 'profile' || tab === 'goals') || !h.includes('apr-box')) return h;
+    const box = document.createElement('div'); box.innerHTML = h;
+    const apr = box.querySelector('.apr-box'), sd = box.querySelector('.sd'); if (!apr || !sd) return h;
+    apr.remove();
+    const sec = document.createElement('div'); sec.innerHTML = '<div class="sd-sec">Academic present level</div>';
+    const hid = [...sd.children].find(c => c.getAttribute('style') === 'display:none');
+    apr.style.marginTop = '0';
+    if (hid) { sd.insertBefore(sec.firstChild, hid); sd.insertBefore(apr, hid); } else { sd.appendChild(sec.firstChild); sd.appendChild(apr); }
+    return box.innerHTML;
+  };
+
+  function fromStudent(o, s, force) {
+    const set = (obj, k, v) => { v = String(v == null ? '' : v).trim(); if (v && (force || !String(obj[k] || '').trim()) && obj[k] !== v) { obj[k] = v; ch = true; } };
+    let ch = false;
+    o.info = o.info || {}; o.pres = o.pres || {};
+    set(o.info, 'name', s.name); set(o.info, 'nid', s.nid); set(o.info, 'index', s.indexNo); set(o.info, 'grade', clsName(s.cls)); set(o.info, 'regProg', s.program);
+    const r = typeof aprForStudent === 'function' ? aprForStudent(s.name) : null;
+    if (r) {
+      aprTerms(r); set(o.info, 'age', r.age);
+      const t = TERMS.includes(o.term) && filledT(r, o.term) ? o.term : latestT(r);
+      APR_K.forEach(k => { const L = r.terms[t][k] || []; if (L.length) set(o.pres, PRES_I[k], L.join('\n')); });
+    }
+    return ch;
+  }
+  window.gemsIcpFromStudent = fromStudent;
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-gi="fill"]'); if (!b || !ed) return;
+    const s = DB.students.find(x => x.id === hostSid); if (!s) return;
+    if (!confirm('Put the student details and the academic present level from the student page into this ICP? What is in those boxes now will be replaced. You can still edit them after.')) return;
+    let ch = false; ed.update(o => { ch = fromStudent(o, s, true); });
+    keep(hostSid, ed.get()); ed.toast(ch ? 'Student details and present level updated' : 'Already the same as the student page');
+  });
 
   /* ---- 7. when the kit files finish loading, draw again so the goal counts and the ICP page use them ---- */
   window.gemsIcpKitLoaded = () => { IDX = null; MEMO.clear(); try { render(); } catch (e) { } };
