@@ -11378,6 +11378,7 @@ function delPurge() {
   }
   window.spGoalStats = s => goalStats(s);
   function goalStats(s) {
+    if (window.gemsGoalStats) { const x = window.gemsGoalStats(s); if (x) return x; }   // ICP outcomes, once the ICP kit has loaded
     const all = [...IND, ...(DB.custom || [])];
     const r = (typeof rbOf === 'function') ? rbOf(s.id) : null;
     const out = {}; SUBJ.forEach(([k]) => out[k] = { n: 0, a: 0, p: 0 });
@@ -12117,6 +12118,12 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     return { rate: tot ? Math.round(ok / tot * 100) : null, bars: bars.map(([l, x]) => [l, x[1] ? Math.round(x[0] / x[1] * 100) : 0]).slice(-8) };
   }
   function goalData() {
+    if (window.gemsGoalStats && window.gemsGoalStats({ id: '', goals: [] })) {   // ICP outcomes, once the ICP kit has loaded
+      const o = {}; SUB.forEach(([k]) => o[k] = [0, 0]);
+      DB.students.forEach(s => { const g = window.gemsGoalStats(s); Object.keys(g).forEach(k => { if (o[k]) { o[k][0] += g[k].a; o[k][1] += g[k].n; } }); });
+      let a0 = 0, t0 = 0; SUB.forEach(([k]) => { a0 += o[k][0]; t0 += o[k][1]; });
+      return { pct: t0 ? Math.round(a0 / t0 * 100) : 0, rows: SUB.map(([k, l]) => [l, o[k][1] ? Math.round(o[k][0] / o[k][1] * 100) : 0, o[k][0], o[k][1]]) };
+    }
     const all = [...IND, ...(DB.custom || [])], out = {}; SUB.forEach(([k]) => out[k] = [0, 0]);
     DB.students.forEach(s => {
       const r = typeof rbOf === 'function' ? rbOf(s.id) : null, seen = new Set();
@@ -13457,6 +13464,228 @@ ACT.rbSign = d => {
     }
   });
 };
+
+/* ==================== ICP Kit in GEMS: full 12-part ICP for each student (curriculum indicator picker, auto-fill of part 7, preview, PDF, Word, print, class teacher sharing), started from the indicators the student already has. Goals are counted as ICP outcomes. ==================== */
+(function () {
+  const kitOk = () => !!(window.IcpKit && window.ICPKIT_CURRICULUM);
+  const SUBJ3 = ['Mathematics', 'English', 'Dhivehi'];
+  const isDv = t => /[ހ-޿]/.test(t || '');
+
+  /* ---- 1. match a GEMS indicator to the national curriculum (outcome + indicator), by the words they share ---- */
+  const nrm = t => String(t || '').toLowerCase().replace(/^\s*[-–.]*\s*([a-z]|[ހ-ޱ])\s*[.)]\s*/u, '').replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const wds = t => nrm(t).split(' ').filter(w => w.length > 1);
+  let IDX = null; const MEMO = new Map();
+  function idx() {
+    if (IDX) return IDX; IDX = [];
+    (window.ICPKIT_CURRICULUM || []).forEach(o => { IDX.push({ id: o.id, i: -1, s: o.s, w: new Set(wds(o.o)) }); (o.ind || []).forEach((t, i) => IDX.push({ id: o.id, i, s: o.s, w: new Set(wds(t)) })); });
+    return IDX;
+  }
+  function match1(subj, text) {
+    const w = wds(text); if (w.length < 2) return null;
+    let best = null, bs = 0;
+    for (const x of idx()) {
+      if (x.s !== subj) continue;
+      let hit = 0; w.forEach(v => { if (x.w.has(v)) hit++; });
+      const sc = Math.max(2 * hit / (w.length + x.w.size), Math.min(hit / w.length * 0.9, 0.95) * (w.length >= 4 ? 1 : 0.7));
+      if (sc > bs) { bs = sc; best = x; }
+    }
+    return best && bs >= 0.6 ? { id: best.id, i: best.i } : null;
+  }
+  function matchInd(subj, text) {
+    if (!kitOk()) return null;
+    const k = subj + '|' + text; if (MEMO.has(k)) return MEMO.get(k);
+    const r = match1(subj, text) || (isDv(text) && subj !== 'Dhivehi' ? match1('Dhivehi', text) : null);
+    MEMO.set(k, r); return r;
+  }
+  window.gemsMatchIndicator = matchInd;
+  const allInd = () => [...IND, ...(DB.custom || [])];
+  const subjOf = g => SUBJ3.includes(g.subj) ? g.subj : (isDv(g.text) ? 'Dhivehi' : 'English');
+
+  /* ---- 2. a student's goals = their ICP outcomes. The indicators under one curriculum outcome make one goal; the same indicator typed twice counts once.
+          A goal is achieved when all its indicators are rated A in the report book, in progress when some are rated. ---- */
+  function goalGroups(s) {
+    const all = allInd(), r = typeof rbOf === 'function' ? rbOf(s.id) : null;
+    const ids = (S.draft && S.draft.id === s.id && S.draft.goals) || s.goals || [];
+    const groups = new Map(), seen = new Set();
+    ids.forEach(gid => {
+      const g = all.find(x => x.id === gid); if (!g) return;
+      const nt = nrm(g.text); if (!nt || seen.has(nt)) return; seen.add(nt);
+      const sb = subjOf(g), m = matchInd(sb, g.text), key = sb + '|' + (m ? m.id : 'x:' + nt);
+      let v = ''; if (r) { const i = rbList(r, sb).indexOf(g.text); if (i >= 0) v = ((r.ratings || {})[sb] || {})[i] || ''; }
+      if (!groups.has(key)) groups.set(key, { subj: sb, items: [] });
+      groups.get(key).items.push(v);
+    });
+    return [...groups.values()];
+  }
+  window.gemsGoalStats = s => {
+    if (!kitOk()) return null;
+    const out = {}; SUBJ3.forEach(k => out[k] = { n: 0, a: 0, p: 0 });
+    goalGroups(s).forEach(G => {
+      const o = out[G.subj]; o.n++;
+      if (G.items.every(v => v === 'A')) o.a++; else if (G.items.some(v => v === 'A' || v === 'MA' || v === 'FA')) o.p++;
+    });
+    return out;
+  };
+
+  /* ---- 3. the student's GEMS indicators as ICP indicator keys. Indicators not in the national curriculum are added as GEMS outcomes. ---- */
+  const added = new Set();
+  const gradeOf = s => { const n = IcpKit.gradeNum((typeof clsName === 'function' && clsName(s.cls)) || ''); return n == null ? '1' : n === 0 ? 'Foundation' : String(Math.min(6, n)); };
+  function gemsOutcome(gid, gr) {
+    const id = 'GEMS.' + gr + '.' + gid;
+    if (added.has(id)) return id;
+    const g = allInd().find(x => x.id === gid); if (!g) return null;
+    IcpKit.addCurriculum([{ id, s: subjOf(g), g: gr, st: isDv(g.text) ? 'GEMS' : 'GEMS indicators', c: '', o: g.text, ind: [g.text] }]);
+    added.add(id); return id;
+  }
+  function ensureKeys(icp) { (icp && icp.goals || []).forEach(k => { const m = /^GEMS\.([^.]+)\.(.+)#\d+$/.exec(k); if (m) gemsOutcome(m[2], m[1]); }); }
+  function gemsKeys(s) {
+    const keys = [], seen = new Set(), gr = gradeOf(s), all = allInd();
+    (s.goals || []).forEach(gid => {
+      const g = all.find(x => x.id === gid); if (!g) return;
+      const nt = nrm(g.text); if (!nt || seen.has(nt)) return; seen.add(nt);
+      const m = matchInd(subjOf(g), g.text);
+      if (m && m.i >= 0) keys.push(m.id + '#' + m.i);
+      else if (m) { const o = (window.ICPKIT_CURRICULUM || []).find(x => x.id === m.id); (o && o.ind || []).forEach((_, i) => keys.push(m.id + '#' + i)); }
+      else { const id = gemsOutcome(gid, gr); if (id) keys.push(id + '#0'); }
+    });
+    return [...new Set(keys)];
+  }
+
+  /* ---- 4. saving: on this device straight away, and in the cloud (table gems_icps) ---- */
+  const CACHE = 'gems-icps';
+  const cache = () => { try { return JSON.parse(localStorage.getItem(CACHE) || '{}'); } catch (e) { return {}; } };
+  const cachePut = (id, o) => { const c = cache(); c[id] = o; try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch (e) { } };
+  async function cloudGet(id) {
+    if (typeof sbActive !== 'function' || !sbActive()) return null;
+    const rows = await sbReq('/rest/v1/gems_icps?select=data,updated_at&student_id=eq.' + encodeURIComponent(id));
+    return rows && rows[0] ? rows[0].data : null;
+  }
+  const pend = {}; let putT = null, saving = null;
+  async function cloudFlush() {
+    clearTimeout(putT);
+    if (typeof sbActive !== 'function' || !sbActive()) return false;
+    const rows = Object.keys(pend).map(k => ({ student_id: k, data: pend[k], updated_at: new Date().toISOString() }));
+    if (!rows.length) return true;
+    Object.keys(pend).forEach(k => delete pend[k]);
+    saving = sbUpsert('gems_icps', rows, 'student_id');
+    try { await saving; return true; } catch (e) { rows.forEach(r => { if (!pend[r.student_id]) pend[r.student_id] = r.data; }); console.warn('ICP cloud save', e); return false; } finally { saving = null; }
+  }
+  function keep(id, o) { o.gemsSaved = new Date().toISOString(); cachePut(id, o); pend[id] = o; clearTimeout(putT); putT = setTimeout(cloudFlush, 1500); }
+  window.addEventListener('pagehide', () => { if (Object.keys(pend).length) cloudFlush(); });
+
+  /* ---- 5. the ICP page (stack 'icp:<student id>'). The editor lives in its own box, kept across re-renders. ---- */
+  let ed = null, host = null, hostSid = null, opening = null;
+  const curIcp = () => { const c = cur() || ''; return c.startsWith('icp:') ? c.slice(4) : null; };
+  function bar(s) {
+    const icp = ed && ed.get(), have = new Set((icp && icp.goals) || []), nNew = gemsKeys(s).filter(k => !have.has(k)).length;
+    return `<div class="gi-bar"><div class="gi-t"><b>${esc(s.name)}</b><small>${esc([(typeof clsName === 'function' && clsName(s.cls)) || '', (tchOf(s.tch) || {}).name || ''].filter(Boolean).join(' · '))}</small></div>
+      <button class="gi-b" data-gi="sync" ${nNew ? '' : 'disabled'}>${nNew ? '+ Add ' + nNew + ' GEMS indicator' + (nNew === 1 ? '' : 's') : 'All GEMS indicators are in'}</button></div>`;
+  }
+  function drawBar() { if (!host || !ed) return; const s = DB.students.find(x => x.id === hostSid); const b = host.querySelector('.gi-barbox'); if (s && b) b.innerHTML = bar(s); }
+  async function openEditor(sid) {
+    const s = DB.students.find(x => x.id === sid); if (!s) return;
+    if (ed) { try { ed.destroy(); } catch (e) { } ed = null; }
+    hostSid = sid; host = document.createElement('div'); host.className = 'gicp';
+    host.innerHTML = '<div class="gi-barbox"></div><div class="gi-kit"><div class="sd-empty">Opening the ICP…</div></div>';
+    let icp = null, cloudErr = '';
+    try { icp = await cloudGet(sid); } catch (e) { cloudErr = e.message || 'offline'; }
+    const local = cache()[sid];
+    if (local && (!icp || String(local.gemsSaved || '') > String(icp.gemsSaved || ''))) { icp = local; if (!cloudErr) { pend[sid] = local; clearTimeout(putT); putT = setTimeout(cloudFlush, 500); } }
+    if (hostSid !== sid) return;
+    ensureKeys(icp);
+    const t = tchOf(s.tch), tname = (t && t.name) || '';
+    const grade = (typeof clsName === 'function' && clsName(s.cls)) || '';
+    const opts = {
+      icp: icp || undefined,
+      student: { name: s.name, grade, nid: s.nid || '', index: s.indexNo || '', program: s.program || '' },
+      school: { name: DB.school || 'Milandhoo School', logo: typeof RB_LOGO_B64 === 'string' ? 'data:image/png;base64,' + RB_LOGO_B64 : '' },
+      teacher: { name: tname, role: 'Inclusive education teacher' },
+      onChange: o => { keep(sid, o); drawBar(); },
+      onSave: async o => { keep(sid, o); const ok = await cloudFlush(); ed && ed.toast(ok ? 'ICP saved' : 'Saved on this device. It will go to the cloud when you are online.'); }
+    };
+    if (window.IcpShare && typeof sbBase === 'function' && sbBase() && sbKey()) {
+      opts.share = IcpShare.teacherPanel({
+        url: sbBase(), key: sbKey(),
+        getToken: async () => { const x = sbSession(); if (!x) throw new Error('Please sign in again.'); try { const p = JSON.parse(atob(x.access.split('.')[1])); if (p.exp * 1000 < Date.now() + 60000) await sbRefresh(); } catch (e) { } return sbSession().access; },
+        studentId: sid,
+        classTeacherPage: location.origin + '/icp/class-teacher.html'
+      });
+    }
+    const kitBox = host.querySelector('.gi-kit'); kitBox.innerHTML = '';
+    ed = IcpKit.mount(kitBox, opts);
+    if (!icp) { const keys = gemsKeys(s); if (keys.length) ed.addIndicators(keys, tname); keep(sid, ed.get()); }
+    drawBar();
+    if (cloudErr) ed.toast('Could not reach the cloud, so this ICP is from this device.');
+    place();
+  }
+  function place() {
+    const slot = document.getElementById('gems-icp-slot');
+    if (!slot || !host) return;
+    if (host.parentNode !== slot) { slot.innerHTML = ''; slot.appendChild(host); }
+  }
+  function attach() {
+    const sid = curIcp(); if (!sid) return;
+    if (!kitOk()) return;   // the kit is still loading; the page draws again when it is ready
+    if (host && hostSid === sid && ed) { place(); drawBar(); return; }
+    if (opening === sid) return;
+    opening = sid;
+    openEditor(sid).catch(e => { const slot = document.getElementById('gems-icp-slot'); if (slot) slot.innerHTML = `<div class="sd-empty">Could not open the ICP: ${esc(e.message || '')}</div>`; }).finally(() => { opening = null; });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-gi]'); if (!b || !ed) return;
+    if (b.dataset.gi === 'sync') {
+      const s = DB.students.find(x => x.id === hostSid); if (!s) return;
+      const have = new Set(ed.get().goals || []), keys = gemsKeys(s).filter(k => !have.has(k));
+      if (!keys.length) return;
+      ed.addIndicators(keys, (tchOf(s.tch) || {}).name || '');
+      keep(hostSid, ed.get()); drawBar(); ed.toast(keys.length + ' indicator' + (keys.length === 1 ? '' : 's') + ' added to part 7');
+    }
+  });
+  ACT.icpOpen = d => push('icp:' + d.v);
+
+  const prevRoute = routeMain;
+  routeMain = function () {
+    const sid = curIcp(); if (!sid) return prevRoute();
+    if (!sbSession()) return prevRoute();   // the sign-in gate still comes first
+    if (!DB.students.some(x => x.id === sid)) return '<div class="empty">Student not found.</div>';
+    return `<div id="gems-icp-slot"><div class="sd-empty">${kitOk() ? 'Opening the ICP…' : 'Loading the ICP tools…'}</div></div>`;
+  };
+  Object.assign(TOP_TITLE, { icp: 'ICP' });
+  const prevRender = render;
+  render = function () { prevRender.apply(this, arguments); if (curIcp()) attach(); };   // the editor stays in memory, so going back to the same ICP is quick
+
+  /* ---- 6. ICP buttons on the student page ---- */
+  const prevForm = vStudentForm;
+  vStudentForm = function (id) {
+    let h = prevForm.apply(this, arguments);
+    if (id === 'new' || typeof h !== 'string') return h;
+    const btn = `<button data-a="icpOpen" data-v="${esc(id)}"><svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M8 12l2.5 2.5L16 9"/></svg>ICP</button>`;
+    h = h.replace('<button data-a="sdPdf"', btn + '<button data-a="sdPdf"');
+    if ((S.sdTab || 'profile') === 'goals') {
+      const has = !!cache()[id];
+      const card = `<div class="sd-card gi-open" data-a="icpOpen" data-v="${esc(id)}"><div class="sd-si">ICP</div><div class="t"><b>${has ? 'Open the ICP' : 'Make the ICP'}</b><small>${has ? 'All 12 parts, preview, PDF, Word and sharing with class teachers' : 'Starts with this student’s indicators, grouped into curriculum outcomes'}</small></div><span style="color:#CBD5E1;font-size:20px">›</span></div>`;
+      h = h.replace('<div class="sd-sec">Learning goals (ICP)', card + '<div class="sd-sec">Learning goals (ICP)');
+    }
+    return h;
+  };
+
+  const st = document.createElement('style');
+  st.textContent = `.sd-acts{grid-template-columns:repeat(4,1fr)!important}.gicp{display:block;width:100%;min-width:0}#gems-icp-slot{display:block;width:100%;min-width:0}.gi-bar{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:10px 12px;margin:0 0 10px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.07)}
+.gi-t{flex:1;min-width:0}.gi-t b{display:block;font-size:15px}.gi-t small{font-size:12px;color:#64748B}
+.gi-b{border:0;background:#1E3A8A;color:#fff;border-radius:12px;padding:9px 12px;font-weight:700;font-size:12.5px;font-family:inherit;flex:none}.gi-b:disabled{background:#E2E8F0;color:#64748B}
+.gi-open{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;margin-bottom:12px}.gi-open .t{flex:1}.gi-open b{font-size:14px;display:block}.gi-open small{font-size:11.5px;color:#64748B}`;
+  document.head.appendChild(st);
+
+  /* ---- 7. when the kit files finish loading, draw again so the goal counts and the ICP page use them ---- */
+  window.gemsIcpKitLoaded = () => { IDX = null; MEMO.clear(); try { render(); } catch (e) { } };
+})();
 </script>
+<!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
+<script src="icp/icp-curriculum.js" defer></script>
+<script src="icp/icp-thaana-font.js" defer></script>
+<script src="icp/icp-word-template.js" defer></script>
+<script src="icp/icp-kit.js" defer></script>
+<script src="icp/icp-share.js" defer></script>
+<script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 </body>
 </html>
