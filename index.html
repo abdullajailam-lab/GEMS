@@ -5418,8 +5418,20 @@ function rbSplitRows(rows, fbPt = 0) {
 }
 /* Comments: each Dhivehi line is right-to-left in Faruma; spare spaces and empty lines are removed */
 function rbCmtLines(t) { return String(t || '').replace(/[ \t\u00A0]+/g, ' ').split(/\r?\n/).map(x => x.trim()).filter(Boolean); }
-function rbCmtHtml(t) { return rbCmtLines(t).map(x => rbIsDv(x) ? `<div class="dv cm" dir="rtl">${esc(x)}</div>` : `<div>${esc(x)}</div>`).join(''); }
-function rbCmtWord(t, sz) { if (RB_SIZE) sz = (RB_SIZE + 1) * 2; return rbCmtLines(t).map(x => { const dv = rbIsDv(x); return RBX.para(RBX.run(x, { rtl: dv, sz: dv ? sz + 2 : sz }), { bidi: dv, jc: dv ? 'right' : 'left', after: 40 }); }).join(''); }
+/* A comment prints as full paragraphs: lines of the same language typed with Enter are joined, and the text is justified so each line fills the width (no ragged empty space). A blank line starts a new paragraph. */
+function rbCmtParas(t) {
+  const out = [];
+  String(t || '').replace(/[ \t\u00A0]+/g, ' ').split(/\r?\n\s*\r?\n/).forEach(block => {
+    block.split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(x => {
+      const last = out[out.length - 1];
+      if (last && !last.br && rbIsDv(last.t) === rbIsDv(x)) last.t += ' ' + x; else out.push({ t: x });
+    });
+    if (out.length) out[out.length - 1].br = true;
+  });
+  return out.map(x => x.t);
+}
+function rbCmtHtml(t) { return rbCmtParas(t).map(x => rbIsDv(x) ? `<div class="dv cm" dir="rtl">${esc(x)}</div>` : `<div class="cm-en">${esc(x)}</div>`).join(''); }
+function rbCmtWord(t, sz) { if (RB_SIZE) sz = (RB_SIZE + 1) * 2; return rbCmtParas(t).map(x => { const dv = rbIsDv(x); return RBX.para(RBX.run(x, { rtl: dv, sz: dv ? sz + 2 : sz }), { bidi: dv, jc: 'both', after: 60 }); }).join(''); }
 function rbPagesHtml(pages) {
   const logo = `<img class="logo" alt="School logo" src="data:image/png;base64,${RB_LOGO_B64}">`;
   return pages.map(p => {
@@ -5482,7 +5494,7 @@ const RB_PRINT_CSS = `
 .rb-doc .ls .tsg .nm{border-top:1px dotted #000;padding-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rb-doc .ls td.p{border-left:1px solid #000}
 .rb-doc .ls tr.s td{height:38px}
-.rb-doc .cm{text-align:right;unicode-bidi:isolate;font-size:14px;line-height:1.75}
+.rb-doc .cm{text-align:justify;text-align-last:right;unicode-bidi:isolate;font-size:14px;line-height:1.75;margin-bottom:4px}.rb-doc .cm-en{text-align:justify;margin-bottom:4px}
 .rb-doc .pg > table.bx td,.rb-doc .pg > table.bx th{vertical-align:middle}
 .rb-doc table{border-collapse:collapse;width:100%}
 .rb-doc .hd{margin-bottom:8px}
