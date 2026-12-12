@@ -5464,6 +5464,9 @@ function rbRefit(pages) {
         if (fits(p, p.rows, f)) { parts.push(Object.assign({}, p, { fit: f })); return; }
       }
     }
+    if (p.kind === 'subject') {   // a subject always stays on one page: the text gets smaller until the whole table fits
+      for (let fs = Math.min(fit0.fs || 12, RB_MIN_FS) - 0.25; fs >= 3; fs -= 0.25) { const f = fitOf(p, fs); if (fits(p, p.rows, f) || fs < 3.25) { parts.push(Object.assign({}, p, { fit: f })); return; } }
+    }
     if (p.rows.length < 2) { parts.push(Object.assign({}, p, { fit: fitOf(p, RB_SIZE || RB_MIN_FS) })); return; }
     // fill each page to the bottom, rest on the next page; the biggest text size (same on every page) that needs only 2 pages
     const split = fs => {
