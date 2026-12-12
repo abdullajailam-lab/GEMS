@@ -13251,6 +13251,10 @@ setTimeout(() => replaceFromCloud(0), 1000);
     let again = false;
     Object.keys(lost).forEach(k => {
       if (k === 'val' || (lost[k].length === count[k] && count[k] > 5)) { lost[k].forEach(id => delete base[id]); again = true; return; }   // a whole list vanished: not a real delete, get it back
+      if (k === 'sig') {   // a signature is deleted for everyone only when someone tapped Remove on it; a phone that lost its copy gets it back instead
+        lost[k].forEach(id => { const n = id.slice(4); if ((DB.sigRemoved || {})[n]) { out.push({ id, deleted: true }); delete DB.sigRemoved[n]; } else { delete base[id]; again = true; } });
+        return;
+      }
       lost[k].forEach(id => out.push({ id, deleted: true }));
     });
     // a delete keeps the last content in the database row, so it can be brought back
@@ -13440,7 +13444,7 @@ function boot() {
 boot();
 
 /* ==================== Signature pad: a teacher signs with a finger; saved as a small picture and shared with every phone ==================== */
-ACT.rbSignDel = d => { if (!confirm('Remove the signature of ' + d.v + '?')) return; DB.rbSigns = Object.assign({}, DB.rbSigns); delete DB.rbSigns[d.v]; save(); render(); };
+ACT.rbSignDel = d => { if (!confirm('Remove the signature of ' + d.v + '?')) return; DB.rbSigns = Object.assign({}, DB.rbSigns); delete DB.rbSigns[d.v]; DB.sigRemoved = Object.assign({}, DB.sigRemoved, { [d.v]: Date.now() }); save(); render(); };   // only a tap on Remove deletes a signature for everyone
 ACT.rbSign = d => {
   const name = d.v; document.getElementById('sgPad') && document.getElementById('sgPad').remove();
   const ov = document.createElement('div'); ov.id = 'sgPad';
@@ -13476,6 +13480,7 @@ ACT.rbSign = d => {
       out.width = Math.max(1, Math.round(w * sc)); out.height = Math.max(1, Math.round(h * sc));
       out.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, out.width, out.height);
       DB.rbSigns = Object.assign({}, DB.rbSigns, { [name]: out.toDataURL('image/png') });
+      if (DB.sigRemoved) delete DB.sigRemoved[name];
       save(); close(); render(); toast('Signature saved');
     }
   });
