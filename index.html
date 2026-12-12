@@ -5456,7 +5456,8 @@ function rbRefit(pages) {
   const fits = (p, rows, fit) => height(p, rows, fit) <= limit;
   // one subject: on one page if it fits (text a little smaller if needed); if not, page 1 is filled to the bottom and the rest goes to the next page
   const place = (p, parts) => {
-    const fit0 = Object.assign({}, p.fit || {}, p.kind === 'comp' ? fitOf(p, (p.fit && p.fit.fs) || 12) : {});
+    // subjects: start at full size (12, or the size the teacher chose) and measure; the biggest text that fits one page is used
+    const fit0 = Object.assign({}, p.fit || {}, p.kind === 'comp' ? fitOf(p, (p.fit && p.fit.fs) || 12) : fitOf(p, RB_SIZE || 12));
     if (fits(p, p.rows, fit0)) { parts.push(Object.assign({}, p, { fit: fit0 })); return; }
     if (!RB_SIZE) {
       for (let fs = (fit0.fs || 12) - 0.5; fs >= RB_MIN_FS; fs -= 0.5) {
