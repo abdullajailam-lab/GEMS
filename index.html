@@ -5371,9 +5371,9 @@ function rbSigRefine(u) {
 }
 function rbPngH(u) { try { const b = atob(String(u).split(',')[1].slice(0, 44)); return (b.charCodeAt(20) << 24 | b.charCodeAt(21) << 16 | b.charCodeAt(22) << 8 | b.charCodeAt(23)) >>> 0; } catch (e) { return 0; } }
 const rbSigDone = u => rbPngH(u) >= 300;   // refined signatures are saved 320 px tall
-function rbSigHQ(n) {   // the refined picture if it is ready (and starts making it if not)
+function rbSigHQ(n) {   // the signature exactly as drawn (refining is turned off)
   const u = (DB.rbSigns || {})[n]; if (!u) return '';
-  if (rbSigDone(u)) return u;
+  return u;
   const q = RB_SIG_HQ[n];
   if (q && q.src === u) return q.u || u;
   if (!q || q.src !== u) {
@@ -5399,7 +5399,7 @@ async function rbSigUpgrade() {   // once per signature: keep the original in ge
   }
   if (changed) try { await sbPushAll(); } catch (e) { }
 }
-function rbSigWarm() { Object.keys(DB.rbSigns || {}).forEach(rbSigHQ); rbSigUpgrade(); }
+function rbSigWarm() { }   // refining is turned off: signatures are used exactly as the teachers drew them
 setTimeout(rbSigWarm, 1500); setInterval(rbSigWarm, 20000);
 function rbSignImg(n) { const u = rbSigHQ(n); return u ? `<img alt="" data-sig="${esc(n)}" src="${u}">` : ''; }
 function rbSignRows() {
