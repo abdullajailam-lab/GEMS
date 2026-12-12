@@ -5515,11 +5515,35 @@ function rbRefit(pages) {
   try {
     let run = [];
     const flush = () => { if (run.length) out.push(...flow(run)); run = []; };
+    // cover and comment pages: rows / the comment box made taller so the page is filled to the bottom
+    const els = (p, sel) => {
+      rbEnsureMeasureCss();
+      const host = document.createElement('div');
+      host.className = 'rb-doc'; host.style.cssText = 'position:fixed;left:-10000px;top:0;width:624px;';
+      host.innerHTML = rbPagesHtml([p]); document.body.appendChild(host);
+      const pg = host.querySelector('.pg'), h = pg ? pg.getBoundingClientRect().height : 0;
+      const list = [...host.querySelectorAll(sel)].map(e => e.getBoundingClientRect().height);
+      host.remove(); return { h, list };
+    };
+    const fill = p => {
+      if (p.kind === 'cover') {
+        const m = els(p, 'table.cv tr.ln'), extra = limit - m.h - 6;
+        if (extra > 4 && m.list.length) return Object.assign({}, p, { rowHs: m.list.map(x => Math.floor(x + extra / m.list.length)) });
+      }
+      if (p.kind === 'last') {
+        const m = els(p, 'td.cmt'), extra = limit - m.h - 6;
+        if (extra > 4 && m.list.length) return Object.assign({}, p, { cmtH: Math.floor(m.list[0] + extra) });
+      }
+      return p;
+    };
+    pages = pages.map(p => { try { return fill(p); } catch (e) { return p; } });
     pages.forEach(p => {
       if (p.kind === 'subject' && RB_FLOW_SUBJECTS && !RB_NO_FLOW && Array.isArray(p.rows) && p.rows.length) { run.push(p); return; }
       flush();
       if ((p.kind !== 'subject' && p.kind !== 'comp') || !Array.isArray(p.rows) || !p.rows.length) { out.push(p); return; }
       const parts = []; place(p, parts);
+      // a subject with many indicators fills the page to the bottom; a short subject (less than 60% of the page) stays as it is
+      if (p.kind === 'subject' && parts.length === 1) parts.forEach(q => { const h = height(q, q.rows, q.fit), extra = Math.floor(limit - h - 4); if (h >= limit * 0.6 && extra > 0) q.stretch = extra; });
       // each subject on its own page, and its table stretched to the bottom of the page (no empty space)
       if (parts.length > 1 && p.kind === 'subject') parts.forEach((q, k) => { q.info = q.info.map((x, i) => i === 0 ? [x[0], x[1] + ` (${k + 1} of ${parts.length})`, x[2]] : x); });
       out.push(...parts);
@@ -5619,13 +5643,13 @@ function rbPagesHtml(pages) {
     const right = all.filter(x => x[2]).map(([l, v]) => `<div class="dv"><b>${esc(l)}</b> ${esc(v)}</div>`).join('');
     const info = `<table class="bx info"><tr><td class="il">${left}</td><td class="ir">${right}</td></tr></table>`;
     if (p.kind === 'cover') {
-      const c = p.cover, line = ([l, v, dv]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td><td class="dv">${esc(dv)}</td></tr>`;
+      const c = p.cover; let li = 0; const line = ([l, v, dv]) => { const h = p.rowHs && p.rowHs[li++]; return `<tr class="ln"${h ? ` style="height:${h}px"` : ''}><th>${esc(l)}</th><td>${esc(v)}</td><td class="dv">${esc(dv)}</td></tr>`; };   // rowHs: rows made taller so the cover fills the page
       return `<section class="pg cvp">${hdr}<table class="cv"><tr class="g"><th style="width:27%">Student Particulars</th><td style="width:41%"></td><td class="dv" style="width:32%">ދަރިވަރުގެ މަޢުލޫމާތު</td></tr>${c.rows.slice(0, -1).map(line).join('')}<tr class="g"><th>Parent</th><td></td><td class="dv">ބެލެނިވެރިޔާ</td></tr>${c.rows.slice(-1).map(line).join('')}<tr class="ft"><td colspan="3">${esc(c.footer)}</td></tr></table></section>`;
     }
     if (p.kind === 'last') {
       const c = p.last, fb = c.fbList.map(([sb, t]) => `<div style="margin-top:6px"><b>${esc(sb)}:</b>${rbCmtHtml(t)}</div>`).join('');
       return `<section class="pg">${hdr}<table class="ls"><tr><td style="width:20%"><b>Student’s Name:</b></td><td><b>${esc(c.name)}</b></td><td class="dv" style="width:36%"><b>ދަރިވަރުގެ ނަން:</b> ${esc(c.dvName)}</td></tr><tr><td><b>NIC Number:</b></td><td><b>${esc(c.nid)}</b></td><td class="dv"><b>ކުލާސް:</b> ${esc(c.cls)}</td></tr></table>
-      <table class="ls"><tr class="g"><td style="text-align:center"><b>General Comment by the Class Teacher:</b> <b class="dv">ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން</b></td></tr><tr><td class="cmt">${rbCmtHtml(c.general)}${fb ? '<div style="margin-top:10px"><b>Subject feedback</b></div>' + fb : ''}</td></tr><tr class="tch"><td><b>Teachers:</b><table class="tsg"><tr>${rbTeacherList(c.teachers).map(n => `<td><div class="sg">${rbSignImg(n)}</div><div class="nm">${esc(n)}</div></td>`).join('')}</tr></table></td></tr></table>
+      <table class="ls"><tr class="g"><td style="text-align:center"><b>General Comment by the Class Teacher:</b> <b class="dv">ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން</b></td></tr><tr><td class="cmt"${p.cmtH ? ` style="height:${p.cmtH}px"` : ''}>${rbCmtHtml(c.general)}${fb ? '<div style="margin-top:10px"><b>Subject feedback</b></div>' + fb : ''}</td></tr><tr class="tch"><td><b>Teachers:</b><table class="tsg"><tr>${rbTeacherList(c.teachers).map(n => `<td><div class="sg">${rbSignImg(n)}</div><div class="nm">${esc(n)}</div></td>`).join('')}</tr></table></td></tr></table>
       <table class="ls sg"><tr class="g"><td style="width:18%"><b>Leading Teacher</b></td><td class="dv" style="width:26%"><b>ލީޑިންގ ޓީޗަރ</b></td><td class="p" style="width:26%"><b>Principal</b></td><td class="dv" style="width:30%"><b>ސްކޫލުގެ ޕްރިންސިޕަލް</b></td></tr>
       <tr><td>Name:</td><td>${esc(c.lead)}</td><td class="p">${esc(c.principal)}</td><td class="dv">ނަން:</td></tr><tr class="s"><td>Signature:</td><td class="si">${rbSignImg(c.lead)}</td><td class="p si">${rbSignImg(c.principal)}</td><td class="dv">ސޮއި:</td></tr><tr><td>Date:</td><td>${esc(c.date)}</td><td class="p">${esc(c.date)}</td><td class="dv">ތާރީޚް:</td></tr></table>
       <table class="ls pr"><tr class="s"><td style="width:46%"><b>Parent Name:</b> ${esc(c.parent)}</td><td style="width:32%"><b>Signature:</b></td><td><b>Date:</b></td></tr><tr class="ft"><td colspan="3">${esc(c.footer)}</td></tr></table></section>`;
