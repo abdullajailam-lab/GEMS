@@ -14050,6 +14050,191 @@ ACT.rbSign = d => {
   window.gemsIcpKitLoaded = () => { IDX = null; MEMO.clear(); try { render(); } catch (e) { } };
 })();
 </script>
+<script>
+/* ==================== Student progress 2026: start-of-year level (Feb), Term 1 (first-term report books), Term 2 (report book in the app), chart and comment ==================== */
+(function () {
+  const PKEY = 'gems-progress';
+  const SUBJ = ['English', 'Dhivehi', 'Mathematics'];
+  const KC = 'Key Competencies';
+  let P = (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })();
+  let loadedAt = 0, loading = false;
+  const keep = () => { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) { } };
+  async function load(force) {
+    if (loading || typeof sbActive !== 'function' || !sbActive() || (!force && Date.now() - loadedAt < 30000)) return;
+    loading = true;
+    try {
+      const rows = await sbReq('/rest/v1/gems_progress?select=student_id,data,updated_at');
+      if (Array.isArray(rows)) { const n = {}; rows.forEach(r => { n[r.student_id] = r.data || {}; }); P = n; keep(); loadedAt = Date.now(); const c = cur() || ''; if (c === 'progList' || c.startsWith('prog:')) render(); }
+    } catch (e) { } finally { loading = false; }
+  }
+  async function saveOne(sid) {
+    const d = P[sid] || {}; keep();
+    try { await sbUpsert('gems_progress', [{ student_id: sid, data: d, updated_at: new Date().toISOString() }], 'student_id'); toast('Saved'); }
+    catch (e) { toast('Saved on this phone. It will be sent when online.'); }
+  }
+
+  /* Term 1 counts come from the first-term report books (Drive). Term 2 counts are read from the report book in the app. */
+  const t1Of = sid => { const t = (P[sid] || {}).t1 || {}, o = {}; Object.keys(t).forEach(k => { const v = t[k]; o[k] = Array.isArray(v) ? { FA: v[0], MA: v[1], A: v[2] } : v; }); return o; };
+  function t2Of(sid) {
+    const r = (DB.rb || {})[sid], o = {};
+    if (!r) return o;
+    (typeof RB_SUBJ !== 'undefined' ? RB_SUBJ : SUBJ).forEach(sb => {
+      const list = (r.list && r.list[sb]) || [], rt = (r.ratings || {})[sb] || {};
+      if (!list.length) return;
+      const c = { FA: 0, MA: 0, A: 0 }; list.forEach((t, i) => { const m = rt[i]; if (c[m] !== undefined) c[m]++; });
+      o[sb] = c;
+    });
+    const items = r.citems || [];
+    if (items.length) {
+      const c = { FA: 0, MA: 0, A: 0 }; let any = false;
+      items.forEach(it => { const list = (r.clist && r.clist[it]) || [], rt = (r.comp || {})[it] || {}; list.forEach((t, i) => { any = true; const m = { C: 'FA', M: 'MA', O: 'A' }[rt[i]]; if (m) c[m]++; }); });
+      if (any) o[KC] = c;
+    }
+    return o;
+  }
+  const tot = c => c ? (c.FA || 0) + (c.MA || 0) + (c.A || 0) : 0;
+  const pct = c => { const n = tot(c); return n ? Math.round((c.FA || 0) / n * 100) : null; };
+  const subjects = sid => { const a = t1Of(sid), b = t2Of(sid), s = new Set([...Object.keys(a), ...Object.keys(b)]); return [...SUBJ, ...[...s].filter(x => !SUBJ.includes(x) && x !== KC).sort(), KC].filter(x => s.has(x)); };
+  const startOf = sid => (P[sid] || {}).start || {};
+  const first = s => String(s.name || '').trim().split(/\s+/)[0] || 'The student';
+
+  function overall(sid) {
+    const a = t1Of(sid), b = t2Of(sid), sum = o => Object.keys(o).filter(k => k !== KC).reduce((x, k) => ({ FA: x.FA + (o[k].FA || 0), n: x.n + tot(o[k]) }), { FA: 0, n: 0 });
+    const x = sum(a), y = sum(b);
+    return { p1: x.n ? Math.round(x.FA / x.n * 100) : null, p2: y.n ? Math.round(y.FA / y.n * 100) : null };
+  }
+  const delta = (p1, p2) => p1 == null || p2 == null ? '' : p2 > p1 ? `<span style="color:#15803D;font-weight:800">▲ ${p2 - p1}</span>` : p2 < p1 ? `<span style="color:#B91C1C;font-weight:800">▼ ${p1 - p2}</span>` : '<span style="color:#64748B;font-weight:700">=</span>';
+
+  /* A short comment the teacher can change */
+  function suggest(s) {
+    const a = t1Of(s.id), b = t2Of(s.id), he = /^(She|Her)\b/.test(Object.values(startOf(s.id)).flat()[0] || '') ? 'she' : 'he';
+    const parts = [], up = [], same = [], down = [];
+    subjects(s.id).forEach(sb => {
+      const p1 = pct(a[sb] || null), p2 = pct(b[sb] || null), nm = sb === KC ? 'key competencies' : sb;
+      if (p1 == null || p2 == null) return;
+      (p2 > p1 + 4 ? up : p2 < p1 - 4 ? down : same).push(`${nm} (${p1}% to ${p2}%)`);
+    });
+    parts.push(`${first(s)} has worked through the 2026 school year with the support of the GEMS team.`);
+    if (up.length) parts.push(`Fully achieved indicators went up in ${up.join(', ')}.`);
+    if (same.length) parts.push(`${he === 'she' ? 'She' : 'He'} stayed steady in ${same.join(', ')}.`);
+    if (down.length) parts.push(`${down.join(', ')} need more practice, as the Term 2 indicators were new and harder.`);
+    if (!up.length && !same.length && !down.length) parts.push('Term results will show here once both report books are marked.');
+    parts.push(`Next year we will keep building on what ${he} can do now.`);
+    return parts.join(' ');
+  }
+
+  /* Chart: Term 1 and Term 2 fully achieved % for each subject */
+  function chart(sid) {
+    const a = t1Of(sid), b = t2Of(sid), list = subjects(sid);
+    if (!list.length) return '';
+    const W = 320, H = 150, L = 30, bw = Math.min(26, (W - L - 10) / list.length / 2.6), gap = (W - L - 10) / list.length;
+    const y = v => 120 - v * 1.0;
+    let g = [0, 50, 100].map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#E2E8F0"/><text x="${L - 4}" y="${y(v) + 3}" font-size="8" text-anchor="end" fill="#64748B">${v}%</text>`).join('');
+    list.forEach((sb, i) => {
+      const x = L + 8 + i * gap, p1 = pct(a[sb] || null), p2 = pct(b[sb] || null);
+      if (p1 != null) g += `<rect x="${x}" y="${y(p1)}" width="${bw}" height="${120 - y(p1)}" rx="3" fill="#93C5FD"/><text x="${x + bw / 2}" y="${y(p1) - 3}" font-size="8" text-anchor="middle" fill="#1E3A8A">${p1}</text>`;
+      if (p2 != null) g += `<rect x="${x + bw + 3}" y="${y(p2)}" width="${bw}" height="${120 - y(p2)}" rx="3" fill="#1E3A8A"/><text x="${x + bw * 1.5 + 3}" y="${y(p2) - 3}" font-size="8" text-anchor="middle" fill="#1E3A8A">${p2}</text>`;
+      g += `<text x="${x + bw + 1}" y="134" font-size="8.5" text-anchor="middle" fill="#334155">${esc(sb === KC ? 'Key Comp.' : sb === 'Mathematics' ? 'Maths' : sb)}</text>`;
+    });
+    g += `<rect x="${L}" y="141" width="9" height="8" rx="2" fill="#93C5FD"/><text x="${L + 13}" y="148" font-size="8.5" fill="#334155">Term 1</text><rect x="${L + 60}" y="141" width="9" height="8" rx="2" fill="#1E3A8A"/><text x="${L + 73}" y="148" font-size="8.5" fill="#334155">Term 2</text><text x="${W}" y="148" font-size="8" text-anchor="end" fill="#64748B">% fully achieved</text>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:520px;display:block;margin:0 auto">${g}</svg>`;
+  }
+
+  function table(sid) {
+    const a = t1Of(sid), b = t2Of(sid), list = subjects(sid);
+    if (!list.length) return '<div class="sd-empty">No report book results yet.</div>';
+    const cell = c => c ? `${c.FA || 0} / ${c.MA || 0} / ${c.A || 0}` : '—';
+    const th = 'style="text-align:left;padding:6px 6px;font-size:11px;color:#64748B;font-weight:700;border-bottom:1px solid #E2E8F0"';
+    const td = 'style="padding:7px 6px;border-bottom:1px solid #EEF2F7;font-size:12.5px"';
+    return `<table style="width:100%;border-collapse:collapse"><tr><th ${th}>Subject</th><th ${th}>Term 1<br>FA / MA / A</th><th ${th}>Term 2<br>FA / MA / A</th><th ${th}>FA %</th></tr>${list.map(sb => {
+      const p1 = pct(a[sb] || null), p2 = pct(b[sb] || null);
+      return `<tr><td ${td}><b>${esc(sb)}</b></td><td ${td}>${cell(a[sb])}</td><td ${td}>${cell(b[sb])}</td><td ${td}>${p1 == null ? '—' : p1 + '%'} → ${p2 == null ? '—' : p2 + '%'} ${delta(p1, p2)}</td></tr>`;
+    }).join('')}</table><div style="font-size:11px;color:#64748B;margin-top:6px">FA = Fully Achieved, MA = Mostly Achieved, A = Achieving. Key Competencies: Consistently / Mostly / Occasionally.</div>`;
+  }
+
+  const card = (title, body, extra) => `<div class="card" style="padding:14px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1;font-size:15px">${title}</b>${extra || ''}</div>${body}</div>`;
+  const btn = (a, v, t, ghost) => `<button class="${ghost ? 'ghost' : ''}" data-a="${a}" data-v="${esc(v)}" style="border:0;border-radius:10px;padding:7px 11px;font-weight:700;font-size:12px;font-family:inherit;${ghost ? 'background:#EEF2FA;color:#1E3A8A' : 'background:#1E3A8A;color:#fff'}">${t}</button>`;
+
+  function vProg(sid) {
+    load();
+    const s = DB.students.find(x => x.id === sid);
+    if (!s) return '<div class="sd-empty">Student not found.</div>';
+    const st = startOf(sid), ed = S.progEdit === sid, o = overall(sid), d = P[sid] || {};
+    const startBody = ed
+      ? SUBJ.map(sb => `<label style="display:block;font-size:12px;font-weight:700;color:#334155;margin:8px 0 4px">${sb} <small style="font-weight:500;color:#64748B">(one point on each line)</small></label><textarea id="pg_${sb}" rows="5" style="width:100%;font-size:13px">${esc((st[sb] || []).join('\n'))}</textarea>`).join('') + `<div style="display:flex;gap:8px;margin-top:10px">${btn('progStartSave', sid, 'Save')}${btn('progStartCancel', sid, 'Cancel', true)}</div>`
+      : (Object.keys(st).length ? Object.keys(st).map(sb => `<div style="margin-bottom:8px"><div style="font-size:12px;font-weight:800;color:#1E3A8A;margin-bottom:3px">${esc(sb)}</div><ul style="margin:0;padding-left:18px">${st[sb].map(t => `<li style="font-size:12.5px;line-height:1.45;margin-bottom:2px;unicode-bidi:plaintext">${esc(t)}</li>`).join('')}</ul></div>`).join('') : '<div class="sd-empty">No start-of-year level found. Tap Edit to add it.</div>');
+    const cm = d.comment || '';
+    return `<div class="sp-h3" style="margin-bottom:12px"><div class="sp-h3t"><div><div class="k">Progress · 2026</div><div class="m">${esc(s.name)}</div><div class="d" style="color:#FDE68A;font-size:12.5px;margin-top:2px">${esc([clsName(s.cls), (tchOf(s.tch) || {}).name].filter(Boolean).join(' · '))}${o.p1 != null || o.p2 != null ? ` · Fully achieved: ${o.p1 == null ? '—' : o.p1 + '%'} → ${o.p2 == null ? '—' : o.p2 + '%'}` : ''}</div></div></div></div>
+      <div style="display:flex;gap:8px;margin-bottom:12px">${btn('progPdf', sid, 'Save PDF')}</div>
+      ${card('Start of the year (February 2026)', startBody, ed ? '' : btn('progStartEdit', sid, 'Edit', true))}
+      ${card('Term 1 and Term 2 results', table(sid))}
+      ${card('Progress chart', chart(sid))}
+      ${card('Progress comment', `<textarea id="pg_cm" rows="6" style="width:100%;font-size:13px;unicode-bidi:plaintext" placeholder="Write how the student has progressed this year">${esc(cm)}</textarea><div style="display:flex;gap:8px;margin-top:8px">${btn('progCmSave', sid, 'Save comment')}${btn('progCmSuggest', sid, 'Write a draft for me', true)}</div>`)}`;
+  }
+
+  function vProgList() {
+    load();
+    const q = String(S.progQ || '').toLowerCase().trim();
+    const list = DB.students.filter(s => !q || (s.name + ' ' + clsName(s.cls) + ' ' + ((tchOf(s.tch) || {}).name || '')).toLowerCase().includes(q))
+      .sort((x, y) => (clsName(x.cls) || '').localeCompare(clsName(y.cls) || '') || x.name.localeCompare(y.name));
+    const rows = list.map(s => {
+      const o = overall(s.id), has = P[s.id] && (Object.keys(P[s.id].start || {}).length || Object.keys(P[s.id].t1 || {}).length);
+      const ini = esc(String(s.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase());
+      const sub = [clsName(s.cls), (tchOf(s.tch) || {}).name].filter(Boolean).join(' · ');
+      return `<div class="mo-r" data-a="stack" data-v="prog:${esc(s.id)}"><div class="mo-ic" style="background:${has ? '#1E3A8A' : '#E8EDF7'};color:${has ? '#fff' : '#1E3A8A'};font-size:12px;font-weight:800">${ini}</div><div style="flex:1;min-width:0"><b style="display:block">${esc(s.name)}</b><small style="color:#64748B">${esc(sub)}</small></div><div style="text-align:right;font-size:12px;white-space:nowrap">${o.p1 == null ? '—' : o.p1 + '%'} → ${o.p2 == null ? '—' : o.p2 + '%'}<br>${delta(o.p1, o.p2)}</div><span class="mo-ch">›</span></div>`;
+    }).join('');
+    return `<div class="sp-h3" style="margin-bottom:12px"><div class="sp-h3t"><div><div class="k">Student progress · 2026</div><div class="m">${DB.students.length} students</div><div class="d" style="color:#FDE68A;font-size:12.5px;margin-top:2px">Start of the year, Term 1 and Term 2. The numbers show fully achieved indicators: Term 1 → Term 2.</div></div></div></div>
+      <input id="progQ" placeholder="Search name, class or teacher" value="${esc(S.progQ || '')}" style="width:100%;margin-bottom:10px">
+      ${rows ? `<div class="mo-card">${rows}</div>` : '<div class="sd-empty">No students found.</div>'}`;
+  }
+
+  /* PDF: two A4 pages drawn in the browser, the same way as the report book PDF */
+  function pdfPages(s) {
+    const sid = s.id, st = startOf(sid), d = P[sid] || {}, o = overall(sid);
+    const head = `<table style="width:100%;border-collapse:collapse;margin-bottom:10px"><tr><td style="vertical-align:middle"><div style="font-size:16px;font-weight:bold">Milandhoo School</div><div style="font-size:13px;font-weight:bold">GEMS [Inclusive Department]</div><div style="font-size:13px">Student Progress Report · 2026</div></td><td style="text-align:right;width:80px"><img alt="" src="data:image/png;base64,${RB_LOGO_B64}" style="width:70px;height:70px"></td></tr></table>
+      <table style="width:100%;border-collapse:collapse;border:1px solid #000;font-size:12px;margin-bottom:12px"><tr><td style="padding:5px 8px;border:1px solid #000"><b>Student:</b> ${esc(s.name)}</td><td style="padding:5px 8px;border:1px solid #000"><b>NIC:</b> ${esc(s.nid || '')}</td></tr><tr><td style="padding:5px 8px;border:1px solid #000"><b>Class:</b> ${esc(clsName(s.cls))}</td><td style="padding:5px 8px;border:1px solid #000"><b>Teacher:</b> ${esc((tchOf(s.tch) || {}).name || '')}</td></tr></table>`;
+    const startHtml = Object.keys(st).length ? Object.keys(st).map(sb => `<div style="font-size:12.5px;font-weight:bold;margin:8px 0 3px">${esc(sb)}</div><ul style="margin:0;padding-left:18px">${st[sb].map(t => `<li style="font-size:11px;line-height:1.4;margin-bottom:1px">${esc(t)}</li>`).join('')}</ul>`).join('') : '<p style="font-size:11px">No start-of-year level recorded.</p>';
+    const p1 = `<section class="pg">${head}<div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin-bottom:4px">Start of the year (February 2026)</div>${startHtml}</section>`;
+    const comment = d.comment ? `<div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin:14px 0 6px">Progress comment</div><div style="font-size:12px;line-height:1.6;unicode-bidi:plaintext;text-align:justify">${esc(d.comment).replace(/\n/g, '<br>')}</div>` : '';
+    const p2 = `<section class="pg">${head}<div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin-bottom:6px">Term 1 and Term 2 results${o.p1 != null && o.p2 != null ? ` · fully achieved ${o.p1}% → ${o.p2}%` : ''}</div><div style="font-size:12px">${table(sid)}</div><div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin:14px 0 6px">Progress chart</div><div style="width:460px;margin:0 auto">${chart(sid)}</div>${comment}</section>`;
+    return [p1, p2];
+  }
+  ACT.progPdf = async d => {
+    const s = DB.students.find(x => x.id === d.v); if (!s) return;
+    toast('Creating PDF…');
+    try { const imgs = []; for (const h of pdfPages(s)) imgs.push(await rbPageJpeg(h)); exportBlob('Progress 2026 - ' + s.name, rbBuildPdf(imgs), 'pdf'); }
+    catch (e) { toast('Could not create the PDF on this device.'); }
+  };
+  ACT.progStartEdit = d => { S.progEdit = d.v; render(); };
+  ACT.progStartCancel = () => { S.progEdit = null; render(); };
+  ACT.progStartSave = d => {
+    const sid = d.v, st = {};
+    SUBJ.forEach(sb => { const el = document.getElementById('pg_' + sb); const lines = el ? el.value.split('\n').map(x => x.trim()).filter(Boolean) : []; if (lines.length) st[sb] = lines; });
+    P[sid] = Object.assign({}, P[sid] || {}, { start: st }); S.progEdit = null; render(); saveOne(sid);
+  };
+  ACT.progCmSave = d => { const el = document.getElementById('pg_cm'); P[d.v] = Object.assign({}, P[d.v] || {}, { comment: el ? el.value : '' }); saveOne(d.v); };
+  ACT.progCmSuggest = d => {
+    const s = DB.students.find(x => x.id === d.v), el = document.getElementById('pg_cm'); if (!s || !el) return;
+    if (el.value.trim() && !confirm('Replace the comment in the box with a new draft?')) return;
+    el.value = suggest(s); toast('Draft written. Change it as you like, then tap Save comment.');
+  };
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'progQ') { S.progQ = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('progQ'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (x) { } } } });
+
+  const prevRoute = routeMain;
+  routeMain = function () { const c = cur() || ''; if (c === 'progList') return vProgList(); if (c.startsWith('prog:')) return vProg(c.slice(5)); return prevRoute(); };
+  Object.assign(TOP_TITLE, { progList: 'Student progress', prog: 'Progress' });
+  const ROW = `<div class="mo-r" data-a="stack" data-v="progList"><div class="mo-ic"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M6 16l4-5 3 3 5-7"/></svg></div><b>Student progress</b><span class="mo-ch">›</span></div>`;
+  const prevMore = vMore;
+  vMore = function () {
+    const h = prevMore.apply(this, arguments);
+    if (h.includes('data-v="progList"')) return h;
+    const m = /<div class="mo-r" data-a="stack" data-v="icpList">[\s\S]*?<span class="mo-ch">›<\/span><\/div>/.exec(h);
+    if (m) return h.slice(0, m.index + m[0].length) + ROW + h.slice(m.index + m[0].length);
+    return h.replace('<div class="mo-card">', '<div class="mo-card">' + ROW);
+  };
+  window.gemsProgress = { load, t2Of, t1Of, overall };
+})();
+</script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
 <script src="icp/icp-curriculum.js" defer></script>
 <script src="icp/icp-thaana-font.js" defer></script>
