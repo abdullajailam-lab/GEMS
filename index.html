@@ -5480,16 +5480,50 @@ function rbRefit(pages) {
     else for (let fs = 12; fs >= RB_MIN_FS; fs -= 0.5) { best = split(fs); if (best.chunks.length <= 2) break; }
     best.chunks.forEach((rows, k) => parts.push(Object.assign({}, p, { rows, feedback: k === best.chunks.length - 1 ? p.feedback : '', fit: best.f })));
   };
+  // subjects flow one after another: the next subject starts under the last one on the same page; when a page is full, the rows continue on the next page
+  const flow = run => {
+    const fit = fitOf(run[0], RB_SIZE || 12), res = [];
+    const label = (p, cont) => p.info.map((x, i) => i === 0 && cont ? [x[0], x[1] + ' (continued)', x[2]] : x);
+    let cur = null;
+    const fresh = (p, cont) => { cur = Object.assign({}, p, { info: label(p, cont), rows: [], blocks: [], feedback: '', fit }); res.push(cur); };
+    const pageFits = () => height(Object.assign({}, cur, { rows: cur.blocks[0].rows }), cur.blocks[0].rows, fit) <= limit;
+    run.forEach(p => {
+      let rows = p.rows.slice(), cont = false;
+      if (!cur) fresh(p, false);
+      while (rows.length) {
+        const blk = { info: label(p, cont), rows: [] }; cur.blocks.push(blk);
+        blk.rows = rows; 
+        if (pageFits()) { rows = []; break; }
+        let lo = 0, hi = rows.length - 1;          // most rows of this subject that still fit on this page
+        while (lo < hi) { const m = Math.ceil((lo + hi) / 2); blk.rows = rows.slice(0, m); if (pageFits()) lo = m; else hi = m - 1; }
+        if (lo === 0) {                              // not even one row fits here: start a new page
+          cur.blocks.pop();
+          if (!cur.blocks.length) { blk.rows = rows.slice(0, 1); cur.blocks.push(blk); rows = rows.slice(1); cont = true; fresh(p, true); continue; }
+          fresh(p, cont); continue;
+        }
+        blk.rows = rows.slice(0, lo); rows = rows.slice(lo); cont = true;
+        fresh(p, true);
+      }
+    });
+    res.forEach(q => { q.rows = (q.blocks[0] || { rows: [] }).rows; });
+    return res.filter(q => q.blocks.length);
+  };
   try {
+    let run = [];
+    const flush = () => { if (run.length) out.push(...flow(run)); run = []; };
     pages.forEach(p => {
+      if (p.kind === 'subject' && !RB_NO_FLOW && Array.isArray(p.rows) && p.rows.length) { run.push(p); return; }
+      flush();
       if ((p.kind !== 'subject' && p.kind !== 'comp') || !Array.isArray(p.rows) || !p.rows.length) { out.push(p); return; }
       const parts = []; place(p, parts);
       if (parts.length > 1 && p.kind === 'subject') parts.forEach((q, k) => { q.info = q.info.map((x, i) => i === 0 ? [x[0], x[1] + ` (${k + 1} of ${parts.length})`, x[2]] : x); });
       out.push(...parts);
     });
+    flush();
   } catch (e) { console.warn('report book fit', e); return pages; }
   return out;
 }
+let RB_NO_FLOW = false;   // the Word file lets Word lay out its own pages
 /* Text size for printed report books: 0 = automatic (fit each subject on one page); a number = that size in points, saved on this device */
 const RB_SIZES = [8, 9, 10, 11, 12, 13, 14, 15, 16];
 let RB_SIZE = (() => { try {
@@ -5601,6 +5635,15 @@ function rbPagesHtml(pages) {
     const rows = p.rows.map(r => `<tr style="height:${rowH(r)}px"><td class="ol${rbIsDv(r.text) ? ' dv' : ''}">${esc(r.text)}</td>${[0, 1, 2].map(k => `<td class="c">${r.mark === k ? RB_TICK : ''}</td>`).join('')}</tr>`).join('');
     const fb = p.feedback ? `<tr><td colspan="4" class="fbk"><b>Teacher's feedback:</b> ${esc(p.feedback)}</td></tr>` : '';
     const st = p.fit ? ` style="--fs:${p.fit.fs}pt;--pad:${p.fit.pad}pt;--lh:${p.fit.lh || 1.2}"` : '';
+    if (p.blocks && p.blocks.length) {
+      const rowsOf = list => list.map(r => `<tr style="height:${rowH(r)}px"><td class="ol${rbIsDv(r.text) ? ' dv' : ''}">${esc(r.text)}</td>${[0, 1, 2].map(k => `<td class="c">${r.mark === k ? RB_TICK : ''}</td>`).join('')}</tr>`).join('');
+      const body = p.blocks.map((b, i) => {
+        if (i === 0) return `<table class="bx ot">${colHead}${rowsOf(b.rows)}</table>`;
+        const l = b.info.filter(x => !x[2]).map(([a, v]) => `<div><b>${esc(a)}</b> ${esc(v)}</div>`).join(''), r = b.info.filter(x => x[2]).map(([a, v]) => `<div class="dv"><b>${esc(a)}</b> ${esc(v)}</div>`).join('');
+        return `<table class="bx info sb2"><tr><td class="il">${l}</td><td class="ir">${r}</td></tr></table><table class="bx ot">${colHead}${rowsOf(b.rows)}</table>`;
+      }).join('');
+      return `<section class="pg"${st}>${hdr}${info}${body}</section>`;
+    }
     return `<section class="pg"${st}>${hdr}${info}<table class="bx ot">${colHead}${rows}${fb}</table></section>`;
   }).join('');
 }
@@ -5611,6 +5654,7 @@ const RB_PRINT_CSS = `
 .rb-doc .pg:last-child{page-break-after:auto}
 .rb-doc .pg{box-sizing:border-box}
 .rb-doc .pg > table.bx + table.bx.gen{margin-top:10px}
+.rb-doc .pg > table.bx.ot + table.bx.sb2{margin-top:14px}
 .rb-doc .cv,.rb-doc .ls{border:1px solid #000;table-layout:fixed}
 .rb-doc .cvp .logo{width:2.35cm}.rb-doc .cvp .hdl{width:2.5cm}
 .rb-doc .cv th,.rb-doc .cv td{height:51px;padding:0 6px;border-bottom:1px dashed #000;vertical-align:middle;box-sizing:border-box}
@@ -5823,7 +5867,7 @@ function rbDocBody(pages) {
   return parts.join('');
 }
 function rbDocx(ids) {
-  const pages = rbPages(ids);
+  RB_NO_FLOW = true; let pages; try { pages = rbPages(ids); } finally { RB_NO_FLOW = false; }
   RB_SIGN_MEDIA = [];
   const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${rbDocBody(pages)}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1440" w:bottom="1080" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
