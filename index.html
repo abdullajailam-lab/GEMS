@@ -5321,12 +5321,70 @@ function rbShortDate(t) { const m = String(t || '').trim().match(/^(\d{1,2})[ -]
 /* Names printed on page 2: typed once on any report book, shared with every teacher */
 /* Teachers on page 2: names split from the list, each with a signing space above; a saved signature picture (DB.rbSigns by name) is shown there */
 function rbTeacherList(t) { return String(t || '').split(',').map(x => x.trim()).filter(Boolean); }
-function rbSignImg(n) { const u = (DB.rbSigns || {})[n]; return u ? `<img alt="" src="${u}">` : ''; }
+/* Signatures are refined before they are shown or printed: enlarged smoothly, strokes smoothed into clean pen lines, one even ink colour, trimmed.
+   The original drawing stays as it is in DB.rbSigns and in the cloud; the refined copy is only kept in memory (RB_SIG_HQ). */
+const RB_SIG_HQ = {};
+function rbSigRefine(u) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onerror = rej;
+    im.onload = () => { try {
+      const w = im.naturalWidth, h = im.naturalHeight; if (!w || !h) return rej(new Error('empty'));
+      const S = Math.max(2, Math.min(5, Math.floor(1200 / Math.max(w, h * 2.5)))), W = w * S, H = h * S;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H);
+      const d = x.getImageData(0, 0, W, H), p = d.data, N = W * H, a = new Float32Array(N);
+      let sr = 0, sg = 0, sb = 0, sn = 0;
+      for (let i = 0; i < N; i++) {
+        const r = p[i * 4], g = p[i * 4 + 1], b = p[i * 4 + 2], al = p[i * 4 + 3] / 255, lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const v = al * Math.max(0, Math.min(1, (0.95 - lum) / 0.32)); a[i] = v;
+        if (v > 0.7) { sr += r; sg += g; sb += b; sn++; }
+      }
+      // two passes of a box blur ~ a soft round pen; then a smooth threshold gives clean, even strokes
+      const rad = Math.max(1, Math.round(S * 0.4)), t = new Float32Array(N);
+      const blur = (src, dst, horiz) => {
+        const L = horiz ? W : H, M = horiz ? H : W, st = horiz ? 1 : W, ln = horiz ? W : 1;
+        for (let m = 0; m < M; m++) { let acc = 0; const o = m * ln;
+          for (let k = -rad; k <= rad; k++) acc += src[o + Math.min(L - 1, Math.max(0, k)) * st];
+          for (let k = 0; k < L; k++) { dst[o + k * st] = acc / (2 * rad + 1); acc += src[o + Math.min(L - 1, k + rad + 1) * st] - src[o + Math.max(0, k - rad) * st]; } }
+      };
+      blur(a, t, true); blur(t, a, false); blur(a, t, true); blur(t, a, false);
+      const lo = 0.24, hi = 0.46; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let i = 0; i < N; i++) { let v = (a[i] - lo) / (hi - lo); v = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); a[i] = v;
+        if (v > 0.02) { const xx = i % W, yy = (i / W) | 0; if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; } }
+      if (x1 < 0) return rej(new Error('blank'));
+      let cr = sn ? sr / sn : 20, cg = sn ? sg / sn : 33, cb = sn ? sb / sn : 61;
+      { const L = (0.299 * cr + 0.587 * cg + 0.114 * cb) / 255, blueish = cb > cr + 12 && cb > cg + 6;   // deep, even ink: blue stays blue, everything else becomes blue-black
+        if (blueish && cb - Math.max(cr, cg) > 40) { const k = Math.min(1, 0.24 / Math.max(0.01, L)); cr *= k; cg *= k; cb = Math.min(255, cb * k * 1.25); } else { cr = 18; cg = 28; cb = 78; } }
+      const pad = S * 3; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+      const OW = x1 - x0 + 1, OH = y1 - y0 + 1, o = document.createElement('canvas'); o.width = OW; o.height = OH;
+      const ox = o.getContext('2d'), od = ox.createImageData(OW, OH), q = od.data;
+      for (let yy = 0; yy < OH; yy++) for (let xx = 0; xx < OW; xx++) { const j = (yy * OW + xx) * 4, v = a[(yy + y0) * W + xx + x0];
+        q[j] = cr; q[j + 1] = cg; q[j + 2] = cb; q[j + 3] = Math.round(v * 255); }
+      ox.putImageData(od, 0, 0);
+      res({ u: o.toDataURL('image/png'), w: OW, h: OH });
+    } catch (e) { rej(e); } };
+    im.src = u;
+  });
+}
+function rbSigHQ(n) {   // the refined picture if it is ready (and starts making it if not)
+  const u = (DB.rbSigns || {})[n]; if (!u) return '';
+  const q = RB_SIG_HQ[n];
+  if (q && q.src === u) return q.u || u;
+  if (!q || q.src !== u) {
+    RB_SIG_HQ[n] = { src: u };
+    rbSigRefine(u).then(r => { if (RB_SIG_HQ[n] && RB_SIG_HQ[n].src === u) { RB_SIG_HQ[n].u = r.u; document.querySelectorAll('img[data-sig]').forEach(el => { if (el.dataset.sig === n) el.src = r.u; }); } }).catch(() => { });
+  }
+  return u;
+}
+function rbSigWarm() { Object.keys(DB.rbSigns || {}).forEach(rbSigHQ); }
+setTimeout(rbSigWarm, 1500); setInterval(rbSigWarm, 20000);
+function rbSignImg(n) { const u = rbSigHQ(n); return u ? `<img alt="" data-sig="${esc(n)}" src="${u}">` : ''; }
 function rbSignRows() {
   const me = typeof tchOf === 'function' ? tchOf(DB.me) : null, mine = me ? String(me.name).trim().replace(/\s+/g, ' ').toLowerCase() : '';
   const st = rbStaff(), names = rbTeacherList(st.teachers); [st.lead, st.principal].map(x => String(x || '').trim()).filter(x => x && !names.includes(x)).forEach(x => names.push(x));
   return names.map(n => { const u = (DB.rbSigns || {})[n], you = n.toLowerCase() === mine;
-    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #EEF1F6"><div style="flex:1;min-width:0"><b style="font-size:13.5px">${esc(n)}${you ? ' <span style="color:#1D4ED8;font-weight:600">(you)</span>' : ''}</b><div style="height:38px;margin-top:4px;display:flex;align-items:center">${u ? `<img alt="Signature" src="${u}" style="max-height:36px;max-width:160px">` : '<span class="sub">Not signed yet</span>'}</div></div><button class="btn ${u ? 'ghost ' : ''}sm" data-a="rbSign" data-v="${esc(n)}">${u ? 'Sign again' : 'Sign'}</button>${u ? `<button class="btn ghost sm" data-a="rbSignDel" data-v="${esc(n)}">Remove</button>` : ''}</div>`; }).join('') || '<div class="sub">Type the teachers\' names above first.</div>';
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #EEF1F6"><div style="flex:1;min-width:0"><b style="font-size:13.5px">${esc(n)}${you ? ' <span style="color:#1D4ED8;font-weight:600">(you)</span>' : ''}</b><div style="height:38px;margin-top:4px;display:flex;align-items:center">${u ? `<img alt="Signature" data-sig="${esc(n)}" src="${rbSigHQ(n)}" style="max-height:36px;max-width:160px">` : '<span class="sub">Not signed yet</span>'}</div></div><button class="btn ${u ? 'ghost ' : ''}sm" data-a="rbSign" data-v="${esc(n)}">${u ? 'Sign again' : 'Sign'}</button>${u ? `<button class="btn ghost sm" data-a="rbSignDel" data-v="${esc(n)}">Remove</button>` : ''}</div>`; }).join('') || '<div class="sub">Type the teachers\' names above first.</div>';
 }
 function rbStaff() { const x = DB.rbStaff || {}; return { lead: x.lead || '', principal: x.principal || '', teachers: x.teachers || DB.teachers.map(t => String(t.name).trim().replace(/\s+/g, ' ')).join(', ') }; }
 function rbIsDv(t) { return /[\u0780-\u07BF]/.test(String(t || '')); }
@@ -5608,7 +5666,7 @@ const RBX = {
 /* signatures in the Word file: each one becomes word/media/signN.png */
 let RB_SIGN_MEDIA = [];
 function rbSignWord(n, wTw) {
-  const u = (DB.rbSigns || {})[n]; if (!u || !/^data:image\/png;base64,/.test(u)) return '';
+  const u = rbSigHQ(n); if (!u || !/^data:image\/png;base64,/.test(u)) return '';
   let k = RB_SIGN_MEDIA.findIndex(m => m.name === n);
   if (k < 0) { const b = Uint8Array.from(atob(u.split(',')[1]), c => c.charCodeAt(0)); const dv = new DataView(b.buffer); RB_SIGN_MEDIA.push({ name: n, bytes: b, w: dv.getUint32(16), h: dv.getUint32(20) }); k = RB_SIGN_MEDIA.length - 1; }
   const m = RB_SIGN_MEDIA[k], maxW = (wTw - 120) * 635, maxH = 400 * 635, sc = Math.min(maxW / m.w, maxH / m.h);   // twips to EMU (635 per twip)
