@@ -5462,7 +5462,10 @@ function rbRefit(pages) {
 }
 /* Text size for printed report books: 0 = automatic (fit each subject on one page); a number = that size in points, saved on this device */
 const RB_SIZES = [8, 9, 10, 11, 12, 13, 14, 15, 16];
-let RB_SIZE = (() => { try { const v = +localStorage.getItem('gems.rbSize'); return RB_SIZES.includes(v) ? v : 0; } catch (e) { return 0; } })();
+let RB_SIZE = (() => { try {
+  // once on every device: back to Auto size (each subject fitted on its page), as the report books were before
+  if (!localStorage.getItem('gems.rbSizeAuto1')) { localStorage.setItem('gems.rbSize', '0'); localStorage.setItem('gems.rbSizeAuto1', '1'); }
+  const v = +localStorage.getItem('gems.rbSize'); return RB_SIZES.includes(v) ? v : 0; } catch (e) { return 0; } })();
 function rbSetSize(v) { RB_SIZE = v; try { localStorage.setItem('gems.rbSize', String(v || 0)); } catch (e) { } }
 function rbSizeCss() { return RB_SIZE ? `.rb-doc .cm,.rb-doc .ls td.cmt,.rb-doc .gen td{font-size:${RB_SIZE + 1}pt!important}` : ''; }
 /* Faruma for every Dhivehi part: uses Faruma if the device has it; a teacher can also add the Faruma font file once (kept on this device) so phones and PDFs use it too */
