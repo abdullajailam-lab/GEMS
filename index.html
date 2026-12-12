@@ -5294,7 +5294,7 @@ function rbPages(ids) {
       const rows = list.map((t, i) => ({ text: t, mark: RB_MARK_SUB[(r.ratings[sb] || {})[i]] }));
       const fbPt = 0;   // feedback is printed on the comments page, not under the table (as in the school's Word file)
       const fitAll = rbFit(rows, fbPt);
-      const parts = fitAll.overflow ? rbSplitRows(rows, fbPt) : [rows];
+      const parts = [rows];   // a long subject is split later (rbRefit): page 1 filled to the bottom, the rest on the next page
       parts.forEach((part, k) => {
         const last = k === parts.length - 1;
         out.push(Object.assign({ kind: 'subject', who, info: [['Subject:', sb + (parts.length > 1 ? ` (${k + 1} of ${parts.length})` : ''), false], ['މާއްދާ:', (DB.subjDv || {})[sb] || '', true]],
@@ -5442,22 +5442,52 @@ function rbFitMeasure(p) {
 function rbRefit(pages) {
   if (typeof document === 'undefined' || !document.body) return pages;
   const limit = 912 * 0.96, out = [];
-  const fitOf = fs => ({ fs, pad: rbPadFor(fs), lh: rbLineFor(fs) });
-  const place = p => {
-    if (p.kind !== 'comp' || !Array.isArray(p.rows) || !p.rows.length) { out.push(p); return; }   // only Key Competencies pages; subject pages stay as they were
-    let fs = (p.fit && p.fit.fs) || 12;
-    if (rbMeasureHeight(Object.assign({}, p, { fit: fitOf(fs) }), fs) <= limit) { out.push(Object.assign({}, p, { fit: Object.assign({}, p.fit || {}, fitOf(fs)) })); return; }
-    if (!RB_SIZE) {   // automatic size: go down half a point at a time
-      for (fs -= 0.5; fs >= RB_MIN_FS; fs -= 0.5) {
-        if (rbMeasureHeight(Object.assign({}, p, { fit: fitOf(fs) }), fs) <= limit) { out.push(Object.assign({}, p, { fit: fitOf(fs) })); return; }
+  // subject pages keep their own look (line 1.3, small padding); Key Competencies pages use the measured look
+  const fitOf = (p, fs) => p.kind === 'subject' ? { fs, pad: rbPadPt(fs), lh: 1.3 } : { fs, pad: rbPadFor(fs), lh: rbLineFor(fs) };
+  const height = (p, rows, fit) => {
+    rbEnsureMeasureCss();
+    const host = document.createElement('div');
+    host.className = 'rb-doc'; host.style.cssText = 'position:fixed;left:-10000px;top:0;width:624px;';
+    host.innerHTML = rbPagesHtml([Object.assign({}, p, { rows, fit })]);
+    document.body.appendChild(host);
+    const el = host.querySelector('.pg'), h = el ? el.getBoundingClientRect().height : 0;
+    host.remove(); return h;
+  };
+  const fits = (p, rows, fit) => height(p, rows, fit) <= limit;
+  // one subject: on one page if it fits (text a little smaller if needed); if not, page 1 is filled to the bottom and the rest goes to the next page
+  const place = (p, parts) => {
+    const fit0 = Object.assign({}, p.fit || {}, p.kind === 'comp' ? fitOf(p, (p.fit && p.fit.fs) || 12) : {});
+    if (fits(p, p.rows, fit0)) { parts.push(Object.assign({}, p, { fit: fit0 })); return; }
+    if (!RB_SIZE) {
+      for (let fs = (fit0.fs || 12) - 0.5; fs >= RB_MIN_FS; fs -= 0.5) {
+        const f = fitOf(p, fs);
+        if (fits(p, p.rows, f)) { parts.push(Object.assign({}, p, { fit: f })); return; }
       }
     }
-    if (p.rows.length < 2) { out.push(Object.assign({}, p, { fit: fitOf(RB_SIZE || RB_MIN_FS) })); return; }
-    const half = Math.ceil(p.rows.length / 2), size = RB_SIZE || 12;   // split the rows over two pages, each fitted again
-    place(Object.assign({}, p, { rows: p.rows.slice(0, half), feedback: '', fit: fitOf(size) }));
-    place(Object.assign({}, p, { rows: p.rows.slice(half), fit: fitOf(size) }));
+    if (p.rows.length < 2) { parts.push(Object.assign({}, p, { fit: fitOf(p, RB_SIZE || RB_MIN_FS) })); return; }
+    // fill each page to the bottom, rest on the next page; the biggest text size (same on every page) that needs only 2 pages
+    const split = fs => {
+      const f = fitOf(p, fs), chunks = []; let i = 0;
+      while (i < p.rows.length) {
+        let n = 1;
+        while (i + n < p.rows.length && fits(p, p.rows.slice(i, i + n + 1), f)) n++;
+        chunks.push(p.rows.slice(i, i + n)); i += n;
+      }
+      return { f, chunks };
+    };
+    let best = null;
+    if (RB_SIZE) best = split(RB_SIZE);
+    else for (let fs = 12; fs >= RB_MIN_FS; fs -= 0.5) { best = split(fs); if (best.chunks.length <= 2) break; }
+    best.chunks.forEach((rows, k) => parts.push(Object.assign({}, p, { rows, feedback: k === best.chunks.length - 1 ? p.feedback : '', fit: best.f })));
   };
-  try { pages.forEach(place); } catch (e) { console.warn('report book fit', e); return pages; }
+  try {
+    pages.forEach(p => {
+      if ((p.kind !== 'subject' && p.kind !== 'comp') || !Array.isArray(p.rows) || !p.rows.length) { out.push(p); return; }
+      const parts = []; place(p, parts);
+      if (parts.length > 1 && p.kind === 'subject') parts.forEach((q, k) => { q.info = q.info.map((x, i) => i === 0 ? [x[0], x[1] + ` (${k + 1} of ${parts.length})`, x[2]] : x); });
+      out.push(...parts);
+    });
+  } catch (e) { console.warn('report book fit', e); return pages; }
   return out;
 }
 /* Text size for printed report books: 0 = automatic (fit each subject on one page); a number = that size in points, saved on this device */
