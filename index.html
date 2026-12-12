@@ -1214,7 +1214,7 @@ body input, body textarea, body select, body [contenteditable="true"] { -webkit-
 .rbx-main{flex:1;min-width:0}.rbx-main b{display:block;font-size:15.5px;color:#0D2B5A;line-height:1.25}
 .rbx-subs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .rbx-s{font-size:11.5px;font-weight:600;border-radius:8px;padding:3px 7px;background:#EEF4FF;color:#1E4FA8}
-.rbx-s.dv{background:#E8F7F4;color:#0F7A63}.rbx-s.ma{background:#FFF4E5;color:#A05A00}.rbx-s.kc{background:#F1ECFB;color:#5B3BA8}.rbx-s.none{background:#F1F3F7;color:#7A869A}
+.rbx-s.dv{background:#E8F7F4;color:#0F7A63}.rbx-s.ma{background:#FFF4E5;color:#A05A00}.rbx-s.kc{background:#F1ECFB;color:#5B3BA8}.rbx-s.nc{background:#FEF2F2;color:#B91C1C;font-weight:700}.rbx-s.none{background:#F1F3F7;color:#7A869A}
 .rbx-bar{height:6px;border-radius:6px;background:#E9EEF6;overflow:hidden}.rbx-bar i{display:block;height:100%;background:linear-gradient(90deg,#22B8E6,#1E4FA8)}
 .rbx-pill{flex:0 0 auto;font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 9px}
 .rbx-pill.saved{background:#E5F6EC;color:#16794A}.rbx-pill.prog{background:#EEF4FF;color:#1E4FA8}.rbx-pill.empty{background:#F1F3F7;color:#7A869A}
@@ -4965,6 +4965,7 @@ function rbStudentCounts(id) {
   const r = rbOf(id); let rated = 0, total = 0;
   RB_SUBJ.forEach(sb => { const l = rbList(r, sb); total += l.length; rated += Object.keys(r.ratings[sb] || {}).length; });
   r.citems.forEach(item => { const l = rbClist(r, item); total += l.length; rated += Object.keys((r.comp || {})[item] || {}).length; });
+  if (total) { total += 1; if (String(r.general || '').trim()) rated += 1; }   // the general comment by the class teacher is needed for a complete report book
   return { rated, total };
 }
 function ixRenameKeys(kind, oldK, newK) {
@@ -8726,6 +8727,8 @@ function rbxCounts(id) {
     out.subs.push({ sb, n, t: l.length }); out.rated += n; out.total += l.length;
   });
   const kc = kcOf(id); if (kc.n) { out.subs.push({ sb: 'Key Competencies', n: kc.rated, t: kc.n }); out.rated += kc.rated; out.total += kc.n; }
+  const gc = String(r.general || '').trim() ? 1 : 0;   // the general comment by the class teacher is needed for a complete report book
+  if (out.subs.length) { out.subs.push({ sb: 'General comment', n: gc, t: 1 }); out.rated += gc; out.total += 1; }
   return out;
 }
 /* A student's key competencies with their ratings (from the report book; nothing is created here) */
@@ -8772,11 +8775,12 @@ function vReportBooksNew() {
     const c = rbxCounts(st.id), r = (DB.rb || {})[st.id] || {}, p = c.total ? Math.round(c.rated * 100 / c.total) : 0;
     const t = tchOf(tmap[st.id]);
     const when = r.savedAt ? new Date(r.savedAt).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
-    const pill = !c.total ? '<span class="rbx-pill empty">No indicators</span>' : r.savedAt ? `<span class="rbx-pill saved">Saved ${esc(when)}</span>` : `<span class="rbx-pill prog">${p}%</span>`;
-    const subs = c.subs.length ? c.subs.map(x => `<span class="rbx-s ${x.sb === 'Dhivehi' ? 'dv' : x.sb === 'Mathematics' ? 'ma' : x.sb === 'Key Competencies' ? 'kc' : ''}">${short[x.sb] || esc(x.sb)} ${x.n}/${x.t}</span>`).join('') : '<span class="rbx-s none">No indicators yet</span>';
+    const noInd = !c.total;
+    const pill = noInd ? '<span class="rbx-pill empty">No indicators</span>' : c.rated < c.total ? `<span class="rbx-pill prog">${p}%</span>` : r.savedAt ? `<span class="rbx-pill saved">Saved ${esc(when)}</span>` : '<span class="rbx-pill prog">100%</span>';
+    const subs = !noInd ? c.subs.map(x => `<span class="rbx-s ${x.sb === 'Dhivehi' ? 'dv' : x.sb === 'Mathematics' ? 'ma' : x.sb === 'Key Competencies' ? 'kc' : x.sb === 'General comment' && !x.n ? 'nc' : ''}">${x.sb === 'General comment' ? (x.n ? 'Comment ✓' : 'No comment') : (short[x.sb] || esc(x.sb)) + ' ' + x.n + '/' + x.t}</span>`).join('') : '<span class="rbx-s none">No indicators yet</span>';
     return `<div class="rbx-row" data-a="stack" data-v="reportbook:${st.id}" data-n="${esc(st.name.toLowerCase())}">
       <div class="rbx-av" style="background:${levelColor(st.level)}">${esc(initials(st.name))}</div>
-      <div class="rbx-main"><b>${esc(st.name)}</b>${t && !tch ? `<div class="sub" style="font-size:12.5px">${esc(t.name)}</div>` : ''}<div class="rbx-subs">${subs}</div>${c.total ? `<div class="rbx-bar"><i style="width:${p}%"></i></div>` : ''}</div>
+      <div class="rbx-main"><b>${esc(st.name)}</b>${t && !tch ? `<div class="sub" style="font-size:12.5px">${esc(t.name)}</div>` : ''}<div class="rbx-subs">${subs}</div>${!noInd ? `<div class="rbx-bar"><i style="width:${p}%"></i></div>` : ''}</div>
       ${pill}</div>`;
   };
   const shown = pick ? [pick] : names;
