@@ -5330,7 +5330,7 @@ function rbSigRefine(u) {
     im.onerror = rej;
     im.onload = () => { try {
       const w = im.naturalWidth, h = im.naturalHeight; if (!w || !h) return rej(new Error('empty'));
-      const S = Math.max(2, Math.min(5, Math.floor(1200 / Math.max(w, h * 2.5)))), W = w * S, H = h * S;
+      const S = 3, W = w * S, H = h * S;
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H);
       const d = x.getImageData(0, 0, W, H), p = d.data, N = W * H, a = new Float32Array(N);
@@ -5362,13 +5362,18 @@ function rbSigRefine(u) {
       for (let yy = 0; yy < OH; yy++) for (let xx = 0; xx < OW; xx++) { const j = (yy * OW + xx) * 4, v = a[(yy + y0) * W + xx + x0];
         q[j] = cr; q[j + 1] = cg; q[j + 2] = cb; q[j + 3] = Math.round(v * 255); }
       ox.putImageData(od, 0, 0);
-      res({ u: o.toDataURL('image/png'), w: OW, h: OH });
+      const FH = 320, FW = Math.max(1, Math.min(1100, Math.round(OW * FH / OH))), f = document.createElement('canvas'); f.width = FW; f.height = FH;
+      const fx = f.getContext('2d'); fx.imageSmoothingEnabled = true; fx.imageSmoothingQuality = 'high'; fx.drawImage(o, 0, 0, FW, FH);
+      res({ u: f.toDataURL('image/png'), w: FW, h: FH });
     } catch (e) { rej(e); } };
     im.src = u;
   });
 }
+function rbPngH(u) { try { const b = atob(String(u).split(',')[1].slice(0, 44)); return (b.charCodeAt(20) << 24 | b.charCodeAt(21) << 16 | b.charCodeAt(22) << 8 | b.charCodeAt(23)) >>> 0; } catch (e) { return 0; } }
+const rbSigDone = u => rbPngH(u) >= 300;   // refined signatures are saved 320 px tall
 function rbSigHQ(n) {   // the refined picture if it is ready (and starts making it if not)
   const u = (DB.rbSigns || {})[n]; if (!u) return '';
+  if (rbSigDone(u)) return u;
   const q = RB_SIG_HQ[n];
   if (q && q.src === u) return q.u || u;
   if (!q || q.src !== u) {
@@ -5377,7 +5382,24 @@ function rbSigHQ(n) {   // the refined picture if it is ready (and starts making
   }
   return u;
 }
-function rbSigWarm() { Object.keys(DB.rbSigns || {}).forEach(rbSigHQ); }
+const rbSigBusy = {};
+async function rbSigUpgrade() {   // once per signature: keep the original in gems_sig_backup, then save the refined one for every phone
+  if (typeof sbActive !== 'function' || !sbActive()) return;
+  let changed = false;
+  for (const n of Object.keys(DB.rbSigns || {})) {
+    const u = DB.rbSigns[n]; if (!u || rbSigDone(u) || rbSigBusy[n]) continue;
+    rbSigBusy[n] = 1;
+    try {
+      await sbReq('/rest/v1/gems_sig_backup?on_conflict=name', { method: 'POST', body: [{ name: n, original: u }], prefer: 'resolution=ignore-duplicates,return=minimal' });
+      const r = await rbSigRefine(u);
+      if (DB.rbSigns[n] !== u || !rbSigDone(r.u)) continue;   // changed meanwhile, or not refined
+      DB.rbSigns = Object.assign({}, DB.rbSigns, { [n]: r.u }); save(); changed = true;
+      document.querySelectorAll('img[data-sig]').forEach(el => { if (el.dataset.sig === n) el.src = r.u; });
+    } catch (e) { console.warn('signature refine', n, e); } finally { delete rbSigBusy[n]; }
+  }
+  if (changed) try { await sbPushAll(); } catch (e) { }
+}
+function rbSigWarm() { Object.keys(DB.rbSigns || {}).forEach(rbSigHQ); rbSigUpgrade(); }
 setTimeout(rbSigWarm, 1500); setInterval(rbSigWarm, 20000);
 function rbSignImg(n) { const u = rbSigHQ(n); return u ? `<img alt="" data-sig="${esc(n)}" src="${u}">` : ''; }
 function rbSignRows() {
