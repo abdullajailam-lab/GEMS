@@ -13607,6 +13607,7 @@ ACT.rbSign = d => {
     ensureKeys(icp);
     let filledNow = false;
     if (icp) filledNow = fromStudent(icp, s, false);
+    let silent = !icp;   // a new ICP is not saved until the teacher changes or saves something
     const t = tchOf(s.tch), tname = (t && t.name) || '';
     const grade = (typeof clsName === 'function' && clsName(s.cls)) || '';
     const opts = {
@@ -13614,7 +13615,7 @@ ACT.rbSign = d => {
       student: { name: s.name, grade, nid: s.nid || '', index: s.indexNo || '', program: s.program || '' },
       school: { name: DB.school || 'Milandhoo School', logo: typeof RB_LOGO_B64 === 'string' ? 'data:image/png;base64,' + RB_LOGO_B64 : '' },
       teacher: { name: tname, role: 'Inclusive education teacher' },
-      onChange: o => { keep(sid, o); drawBar(); },
+      onChange: o => { if (silent) return; keep(sid, o); drawBar(); },
       onSave: async o => { keep(sid, o); const ok = await cloudFlush(); ed && ed.toast(ok ? 'ICP saved' : 'Saved on this device. It will go to the cloud when you are online.'); }
     };
     if (window.IcpShare && typeof sbBase === 'function' && sbBase() && sbKey()) {
@@ -13627,7 +13628,7 @@ ACT.rbSign = d => {
     }
     const kitBox = host.querySelector('.gi-kit'); kitBox.innerHTML = '';
     ed = IcpKit.mount(kitBox, opts);
-    if (!icp) { ed.update(o => fromStudent(o, s, false)); const keys = gemsKeys(s); if (keys.length) ed.addIndicators(keys, tname); keep(sid, ed.get()); }
+    if (!icp) { ed.update(o => fromStudent(o, s, false)); const keys = gemsKeys(s); if (keys.length) ed.addIndicators(keys, tname); setTimeout(() => { silent = false; }, 900); }
     else if (filledNow) keep(sid, ed.get());
     drawBar();
     if (cloudErr) ed.toast('Could not reach the cloud, so this ICP is from this device.');
@@ -13674,32 +13675,49 @@ ACT.rbSign = d => {
   async function loadList() {
     if (typeof sbActive !== 'function' || !sbActive() || Date.now() - listT < 30000) return;
     listT = Date.now();
-    try { const rows = await sbReq('/rest/v1/gems_icps?select=student_id,updated_at'); cloudList = {}; (rows || []).forEach(r => cloudList[r.student_id] = r.updated_at); if ((cur() || '') === 'icpList') render(); } catch (e) { }
+    try { const rows = await sbReq('/rest/v1/gems_icps?select=student_id,updated_at'); cloudList = {}; (rows || []).forEach(r => cloudList[r.student_id] = r.updated_at); if (['icpList', 'icpNew'].includes(cur() || '')) render(); } catch (e) { }
   }
   const madeAt = id => (cloudList && cloudList[id]) || ((cache()[id] || {}).gemsSaved) || '';
+  function icpRow(s, made) {
+    const g = window.gemsGoalStats && window.gemsGoalStats(s), n = g ? Object.values(g).reduce((a, x) => a + x.n, 0) : 0;
+    const ini = esc(String(s.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase());
+    const sub = [clsName(s.cls), (tchOf(s.tch) || {}).name, n ? n + ' goal' + (n === 1 ? '' : 's') : 'No indicators yet'].filter(Boolean).join(' · ');
+    return `<div class="mo-r gi-row"><div class="gi-go" data-a="icpOpen" data-v="${esc(s.id)}"><div class="mo-ic" style="background:${made ? '#1E3A8A' : '#E8EDF7'};color:${made ? '#fff' : '#1E3A8A'};font-size:12px;font-weight:800">${ini}</div><div style="flex:1;min-width:0"><b style="display:block">${esc(s.name)}</b><small style="font-size:12px;color:#64748B">${esc(sub)}</small></div></div>${made ? `<button class="gi-del" data-a="icpDel" data-v="${esc(s.id)}" title="Delete this ICP" aria-label="Delete this ICP"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>` : '<span class="mo-ch">›</span>'}</div>`;
+  }
+  const findBox = (ph) => `<input id="icpQ" placeholder="${ph}" value="${esc(S.icpQ || '')}" style="width:100%;margin-bottom:10px">`;
+  const qMatch = s => { const q = String(S.icpQ || '').toLowerCase().trim(); return !q || (s.name + ' ' + clsName(s.cls) + ' ' + ((tchOf(s.tch) || {}).name || '')).toLowerCase().includes(q); };
+  const byCls = (x, y) => (clsName(x.cls) || '').localeCompare(clsName(y.cls) || '') || x.name.localeCompare(y.name);
   function vIcpList() {
     loadList();
-    const q = String(S.icpQ || '').toLowerCase().trim(), tf = S.icpT || '';
-    let list = DB.students.slice();
-    const made = list.filter(s => madeAt(s.id)).length;
-    if (tf) list = list.filter(s => s.tch === tf);
-    if (q) list = list.filter(s => (s.name + ' ' + clsName(s.cls) + ' ' + ((tchOf(s.tch) || {}).name || '')).toLowerCase().includes(q));
-    list.sort((x, y) => (clsName(x.cls) || '').localeCompare(clsName(y.cls) || '') || x.name.localeCompare(y.name));
-    const groups = {}; list.forEach(s => { const k = clsName(s.cls) || 'No class'; (groups[k] = groups[k] || []).push(s); });
-    const pct = DB.students.length ? Math.round(made / DB.students.length * 100) : 0;
-    const row = s => { const g = window.gemsGoalStats && window.gemsGoalStats(s), n = g ? Object.values(g).reduce((a, x) => a + x.n, 0) : 0, at = madeAt(s.id);
-      return `<div class="mo-r" data-a="icpOpen" data-v="${esc(s.id)}"><div class="mo-ic" style="background:${at ? '#1E3A8A' : '#E8EDF7'};color:${at ? '#fff' : '#1E3A8A'};font-size:12px;font-weight:800">${esc(String(s.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase())}</div><div style="flex:1;min-width:0"><b style="display:block">${esc(s.name)}</b><small style="font-size:12px;color:#64748B">${esc([(tchOf(s.tch) || {}).name, n ? n + ' goal' + (n === 1 ? '' : 's') : 'No indicators yet'].filter(Boolean).join(' · '))}</small></div><span class="mo-ok ${at ? '' : 'off'}">${at ? 'ICP made' : 'Not yet'}</span></div>`; };
-    return `<div class="sp-h3" style="margin-bottom:12px"><div class="sp-h3t"><div><div class="k">Individualized Curriculum Plans · ${esc(typeof yView === 'function' ? yView() : '2026')}</div><div class="m">${made} of ${DB.students.length} students have an ICP</div><div class="d" style="color:#FDE68A;font-size:12.5px;margin-top:2px">Tap a student to make or open their ICP. A new ICP starts with the student’s indicators.</div></div></div></div>
-      <input id="icpQ" placeholder="Search name, class or teacher" value="${esc(S.icpQ || '')}" style="width:100%;margin-bottom:10px">
-      <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px">${[['', 'Everyone']].concat(DB.teachers.map(t => [t.id, t.name])).map(([id, n]) => `<button class="btn ${tf === id ? '' : 'ghost'} sm" style="flex:none" data-a="icpT" data-v="${esc(id)}">${esc(n)}</button>`).join('')}</div>
-      ${Object.keys(groups).map(k => `<div class="mo-sec">${esc(k)} · ${groups[k].length}</div><div class="mo-card">${groups[k].map(row).join('')}</div>`).join('') || '<div class="sd-empty">No students found.</div>'}
-      <div class="sub" style="margin:14px 6px 0">${pct}% of students have an ICP. ICPs are saved in the cloud, so every approved teacher sees the same one.</div>`;
+    const made = DB.students.filter(s => madeAt(s.id)).sort(byCls);
+    const list = made.filter(qMatch);
+    return `<div class="sp-h3" style="margin-bottom:12px"><div class="sp-h3t"><div><div class="k">Individualized Curriculum Plans</div><div class="m">${made.length} ICP${made.length === 1 ? '' : 's'}</div><div class="d" style="color:#FDE68A;font-size:12.5px;margin-top:2px">This year’s ICPs are already done. Create one here only when you need it.</div></div></div></div>
+      <button class="btn full" data-a="stack" data-v="icpNew" style="margin-bottom:12px">${typeof ico === 'function' ? ico('plus', 18) : '+'}Create ICP</button>
+      ${made.length > 6 ? findBox('Search ICPs') : ''}
+      ${list.length ? `<div class="mo-card">${list.map(s => icpRow(s, true)).join('')}</div>` : `<div class="sd-empty">${made.length ? 'No ICP matches.' : 'No ICPs yet. Tap Create ICP when you need one.'}</div>`}`;
   }
+  function vIcpNew() {
+    loadList();
+    const list = DB.students.filter(s => !madeAt(s.id) && qMatch(s)).sort(byCls);
+    return `<div class="sub" style="margin:0 4px 10px">Choose a student. The ICP starts with their details, academic present level and indicators. It is saved when you change something or tap Save.</div>
+      ${findBox('Search name, class or teacher')}
+      ${list.length ? `<div class="mo-card">${list.map(s => icpRow(s, false)).join('')}</div>` : '<div class="sd-empty">No students found.</div>'}`;
+  }
+  ACT.icpDel = async d => {
+    const s = DB.students.find(x => x.id === d.v); if (!s) return;
+    if (!confirm('Delete the ICP of ' + s.name + '? This cannot be undone.')) return;
+    try { if (typeof sbActive === 'function' && sbActive()) await sbReq('/rest/v1/gems_icps?student_id=eq.' + encodeURIComponent(d.v), { method: 'DELETE' }); }
+    catch (e) { return toast('Could not delete: ' + (e.message || 'offline')); }
+    const c = cache(); delete c[d.v]; try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch (e) { }
+    delete pend[d.v]; if (cloudList) delete cloudList[d.v];
+    if (hostSid === d.v) { try { ed && ed.destroy(); } catch (e) { } ed = null; host = null; hostSid = null; }
+    render(); toast('ICP deleted');
+  };
   ACT.icpT = d => { S.icpT = d.v; render(); };
   document.addEventListener('input', e => { if (e.target && e.target.id === 'icpQ') { S.icpQ = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('icpQ'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (x) { } } } });
   const prevRoute2 = routeMain;
-  routeMain = function () { if ((cur() || '') === 'icpList' && sbSession()) return vIcpList(); return prevRoute2(); };
-  Object.assign(TOP_TITLE, { icpList: 'ICP' });
+  routeMain = function () { const c = cur() || ''; if (c === 'icpList' && sbSession()) return vIcpList(); if (c === 'icpNew' && sbSession()) return vIcpNew(); return prevRoute2(); };
+  Object.assign(TOP_TITLE, { icpList: 'ICP', icpNew: 'Create ICP' });
   const ICP_ROW = `<div class="mo-r" data-a="stack" data-v="icpList"><div class="mo-ic"><svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M8 12l2.5 2.5L16 9"/></svg></div><b>ICP</b><span class="mo-ch">›</span></div>`;
   const prevMore = vMore;
   vMore = function () {
@@ -13713,7 +13731,7 @@ ACT.rbSign = d => {
   const st = document.createElement('style');
   st.textContent = `.gicp{display:block;width:100%;min-width:0}#gems-icp-slot{display:block;width:100%;min-width:0}.gi-bar{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:10px 12px;margin:0 0 10px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.07)}
 .gi-t{flex:1;min-width:0}.gi-t b{display:block;font-size:15px}.gi-t small{font-size:12px;color:#64748B}
-.gi-b{border:0;background:#1E3A8A;color:#fff;border-radius:12px;padding:9px 12px;font-weight:700;font-size:12.5px;font-family:inherit;flex:none}.gi-b:disabled{background:#E2E8F0;color:#64748B}.gi-b.g{background:#EEF2FA;color:#1E3A8A}.gi-bar{flex-wrap:wrap}.apr-terms{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}.apr-terms button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-weight:800;font-size:13px;color:var(--muted)}.apr-terms button.on{border-color:#1E3A8A;background:#1E3A8A;color:#fff}
+.gi-b{border:0;background:#1E3A8A;color:#fff;border-radius:12px;padding:9px 12px;font-weight:700;font-size:12.5px;font-family:inherit;flex:none}.gi-b:disabled{background:#E2E8F0;color:#64748B}.gi-b.g{background:#EEF2FA;color:#1E3A8A}.gi-row{gap:6px}.gi-go{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}.gi-del{border:0;background:#FEF2F2;border-radius:10px;width:36px;height:36px;display:grid;place-items:center;flex:none}.gi-del svg{width:18px;height:18px;fill:none;stroke:#DC2626;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.gi-bar{flex-wrap:wrap}.apr-terms{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}.apr-terms button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-weight:800;font-size:13px;color:var(--muted)}.apr-terms button.on{border-color:#1E3A8A;background:#1E3A8A;color:#fff}
 .gi-open{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;margin-bottom:12px}.gi-open .t{flex:1}.gi-open b{font-size:14px;display:block}.gi-open small{font-size:11.5px;color:#64748B}`;
   document.head.appendChild(st);
 
