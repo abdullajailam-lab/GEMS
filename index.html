@@ -5413,7 +5413,10 @@ function rbIsDv(t) { return /[\u0780-\u07BF]/.test(String(t || '')); }
 /* Fit one subject on one page: largest text size (pt) that fits the page height. Same numbers are used for the screen/PDF and the Word file. */
 /* Measure a real rendered subject page in the browser and pick the largest text size that fits one page (Letter, 0.75 in top and bottom margins). */
 function rbEnsureMeasureCss() {
-  if (!document.getElementById('rbMeasureCss')) { const st = document.createElement('style'); st.id = 'rbMeasureCss'; st.textContent = RB_PRINT_CSS; document.head.appendChild(st); }
+  let st = document.getElementById('rbMeasureCss');
+  if (!st) { st = document.createElement('style'); st.id = 'rbMeasureCss'; document.head.appendChild(st); }
+  const css = (typeof rbFontCss === 'function' ? rbFontCss() : '') + RB_PRINT_CSS + (typeof rbSizeCss === 'function' ? rbSizeCss() : '');
+  if (st.textContent !== css) st.textContent = css;
 }
 function rbLineFor(fs) { return fs < 7 ? 1.0 : 1.2; }
 function rbPadFor(fs) { return fs >= 10 ? 3 : (fs >= 7 ? 1.5 : 0.3); }
@@ -5435,6 +5438,30 @@ function rbFitMeasure(p) {
     if (rbMeasureHeight(p, fs) <= limit) return { fs, pad: rbPadFor(fs), lh: rbLineFor(fs) };
   }
   return { fs: 5, pad: rbPadFor(5), lh: rbLineFor(5) };
+}
+/* Every subject and Key Competencies page is measured as this device really draws it (its fonts, its line heights),
+   so nothing is cut at the bottom of a page: the text gets smaller until the page fits, and if it still does not fit
+   at the smallest size, the rows continue on another page. */
+function rbRefit(pages) {
+  if (typeof document === 'undefined' || !document.body) return pages;
+  const limit = 912 * 0.96, out = [];
+  const fitOf = fs => ({ fs, pad: rbPadFor(fs), lh: rbLineFor(fs) });
+  const place = p => {
+    if (!(p.kind === 'subject' || p.kind === 'comp') || !Array.isArray(p.rows) || !p.rows.length) { out.push(p); return; }
+    let fs = (p.fit && p.fit.fs) || 12;
+    if (rbMeasureHeight(Object.assign({}, p, { fit: fitOf(fs) }), fs) <= limit) { out.push(Object.assign({}, p, { fit: Object.assign({}, p.fit || {}, fitOf(fs)) })); return; }
+    if (!RB_SIZE) {   // automatic size: go down half a point at a time
+      for (fs -= 0.5; fs >= RB_MIN_FS; fs -= 0.5) {
+        if (rbMeasureHeight(Object.assign({}, p, { fit: fitOf(fs) }), fs) <= limit) { out.push(Object.assign({}, p, { fit: fitOf(fs) })); return; }
+      }
+    }
+    if (p.rows.length < 2) { out.push(Object.assign({}, p, { fit: fitOf(RB_SIZE || RB_MIN_FS) })); return; }
+    const half = Math.ceil(p.rows.length / 2), size = RB_SIZE || 12;   // split the rows over two pages, each fitted again
+    place(Object.assign({}, p, { rows: p.rows.slice(0, half), feedback: '', fit: fitOf(size) }));
+    place(Object.assign({}, p, { rows: p.rows.slice(half), fit: fitOf(size) }));
+  };
+  try { pages.forEach(place); } catch (e) { console.warn('report book fit', e); return pages; }
+  return out;
 }
 /* Text size for printed report books: 0 = automatic (fit each subject on one page); a number = that size in points, saved on this device */
 const RB_SIZES = [8, 9, 10, 11, 12, 13, 14, 15, 16];
@@ -5816,6 +5843,7 @@ function rbZip(files) {
   const prevRoute = routeMain;
   routeMain = prevRoute; // unchanged
 })();
+(function () { const basePages = rbPages; rbPages = function (ids) { return rbRefit(basePages.apply(this, arguments)); }; })();
 /* rbHtml now uses the same page model as the Word file and the screen view */
 function rbHtml(ids) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report book</title><style>${rbFontCss()}${RB_PRINT_CSS}${rbSizeCss()}</style></head><body><div class="rb-doc">${rbPagesHtml(rbPages(ids))}</div></body></html>`;
