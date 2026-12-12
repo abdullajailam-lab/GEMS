@@ -5324,7 +5324,8 @@ function rbTeacherList(t) { return String(t || '').split(',').map(x => x.trim())
 function rbSignImg(n) { const u = (DB.rbSigns || {})[n]; return u ? `<img alt="" src="${u}">` : ''; }
 function rbSignRows() {
   const me = typeof tchOf === 'function' ? tchOf(DB.me) : null, mine = me ? String(me.name).trim().replace(/\s+/g, ' ').toLowerCase() : '';
-  return rbTeacherList(rbStaff().teachers).map(n => { const u = (DB.rbSigns || {})[n], you = n.toLowerCase() === mine;
+  const st = rbStaff(), names = rbTeacherList(st.teachers); [st.lead, st.principal].map(x => String(x || '').trim()).filter(x => x && !names.includes(x)).forEach(x => names.push(x));
+  return names.map(n => { const u = (DB.rbSigns || {})[n], you = n.toLowerCase() === mine;
     return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #EEF1F6"><div style="flex:1;min-width:0"><b style="font-size:13.5px">${esc(n)}${you ? ' <span style="color:#1D4ED8;font-weight:600">(you)</span>' : ''}</b><div style="height:38px;margin-top:4px;display:flex;align-items:center">${u ? `<img alt="Signature" src="${u}" style="max-height:36px;max-width:160px">` : '<span class="sub">Not signed yet</span>'}</div></div><button class="btn ${u ? 'ghost ' : ''}sm" data-a="rbSign" data-v="${esc(n)}">${u ? 'Sign again' : 'Sign'}</button>${u ? `<button class="btn ghost sm" data-a="rbSignDel" data-v="${esc(n)}">Remove</button>` : ''}</div>`; }).join('') || '<div class="sub">Type the teachers\' names above first.</div>';
 }
 function rbStaff() { const x = DB.rbStaff || {}; return { lead: x.lead || '', principal: x.principal || '', teachers: x.teachers || DB.teachers.map(t => String(t.name).trim().replace(/\s+/g, ' ')).join(', ') }; }
@@ -5450,7 +5451,7 @@ function rbPagesHtml(pages) {
       return `<section class="pg">${hdr}<table class="ls"><tr><td style="width:20%"><b>Student’s Name:</b></td><td><b>${esc(c.name)}</b></td><td class="dv" style="width:36%"><b>ދަރިވަރުގެ ނަން:</b> ${esc(c.dvName)}</td></tr><tr><td><b>NIC Number:</b></td><td><b>${esc(c.nid)}</b></td><td class="dv"><b>ކުލާސް:</b> ${esc(c.cls)}</td></tr></table>
       <table class="ls"><tr class="g"><td style="text-align:center"><b>General Comment by the Class Teacher:</b> <b class="dv">ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން</b></td></tr><tr><td class="cmt">${rbCmtHtml(c.general)}${fb ? '<div style="margin-top:10px"><b>Subject feedback</b></div>' + fb : ''}</td></tr><tr class="tch"><td><b>Teachers:</b><table class="tsg"><tr>${rbTeacherList(c.teachers).map(n => `<td><div class="sg">${rbSignImg(n)}</div><div class="nm">${esc(n)}</div></td>`).join('')}</tr></table></td></tr></table>
       <table class="ls sg"><tr class="g"><td style="width:18%"><b>Leading Teacher</b></td><td class="dv" style="width:26%"><b>ލީޑިންގ ޓީޗަރ</b></td><td class="p" style="width:26%"><b>Principal</b></td><td class="dv" style="width:30%"><b>ސްކޫލުގެ ޕްރިންސިޕަލް</b></td></tr>
-      <tr><td>Name:</td><td>${esc(c.lead)}</td><td class="p">${esc(c.principal)}</td><td class="dv">ނަން:</td></tr><tr class="s"><td>Signature:</td><td></td><td class="p"></td><td class="dv">ސޮއި:</td></tr><tr><td>Date:</td><td>${esc(c.date)}</td><td class="p">${esc(c.date)}</td><td class="dv">ތާރީޚް:</td></tr></table>
+      <tr><td>Name:</td><td>${esc(c.lead)}</td><td class="p">${esc(c.principal)}</td><td class="dv">ނަން:</td></tr><tr class="s"><td>Signature:</td><td class="si">${rbSignImg(c.lead)}</td><td class="p si">${rbSignImg(c.principal)}</td><td class="dv">ސޮއި:</td></tr><tr><td>Date:</td><td>${esc(c.date)}</td><td class="p">${esc(c.date)}</td><td class="dv">ތާރީޚް:</td></tr></table>
       <table class="ls pr"><tr class="s"><td style="width:46%"><b>Parent Name:</b> ${esc(c.parent)}</td><td style="width:32%"><b>Signature:</b></td><td><b>Date:</b></td></tr><tr class="ft"><td colspan="3">${esc(c.footer)}</td></tr></table></section>`;
     }
     if (p.kind === 'empty') return `<section class="pg">${hdr}${info}<p>No indicators chosen for this student.</p></section>`;
@@ -5492,6 +5493,7 @@ const RB_PRINT_CSS = `
 .rb-doc .ls .tsg td{border:0;padding:0 4px;text-align:center;vertical-align:bottom;font-size:11px}
 .rb-doc .ls .tsg .sg{height:42px;display:flex;align-items:flex-end;justify-content:center}
 .rb-doc .ls .tsg .sg img{max-height:40px;max-width:100%}
+.ls.sg td.si{padding-top:2px;padding-bottom:2px}.ls.sg td.si img{display:block;max-height:44px;max-width:100%}.ls.sg td.p.si img{margin-left:auto}
 .rb-doc .ls .tsg .nm{border-top:1px dotted #000;padding-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rb-doc .ls td.p{border-left:1px solid #000}
 .rb-doc .ls tr.s td{height:38px}
@@ -5652,7 +5654,7 @@ function rbDocBody(pages) {
       parts.push(RBX.table(tr(420, en('General Comment by the Class Teacher:', 4680, { b: true, jc: 'right', fill: G, bd: 'sssn' }) + RBX.cell(RBX.para(RBX.run('ކުލާސް ޓީޗަރުގެ ތަފްސީލީ ބަޔާން', { b: true, rtl: true, sz: 22 }), { after: 0 }), 4680, { fill: G, bd: 'snss' })) + `<w:tr><w:trPr><w:trHeight w:val="2200" w:hRule="atLeast"/></w:trPr>${RBX.cell(body || RBX.para(''), 9360, { span: 2, valign: 'top', pad: 100, bd: 'ssss' })}</w:tr>` + tr(1000, RBX.cell(RBX.para(RBX.run('Teachers:', { b: true, sz: 20 }), { after: 0 }) + rbTeachersWord(c.teachers) + RBX.para('', { after: 0 }), 9360, { span: 2, valign: 'top', bd: 'ssss' })), [4680, 4680]), gap());
       const W4 = [1300, 2800, 3900, 1360], row = (l, a, b, d, h, e) => tr(h, en(l, W4[0], { bd: 'ns' + e + 'n' }) + en(a, W4[1], { bd: 'nn' + e + 's' }) + en(b, W4[2], { bd: 'ns' + e + 'n' }) + dv(d, W4[3], { bd: 'nn' + e + 's' }));
       parts.push(RBX.table(tr(420, en('Leading Teacher', 1900, { b: true, fill: G, bd: 'sssn' }) + dv('ލީޑިންގ ޓީޗަރ', 2200, { b: true, fill: G, bd: 'snss' }) + en('Principal', 2200, { b: true, fill: G, bd: 'sssn' }) + dv('ސްކޫލުގެ ޕްރިންސިޕަލް', 3060, { b: true, fill: G, bd: 'snss' })), [1900, 2200, 2200, 3060]));
-      parts.push(RBX.para('', { after: 0, line: 20, exact: true, sz: 2 }), RBX.table(row('Name:', c.lead, c.principal, 'ނަން:', 420, 'n') + row('Signature:', '', '', 'ސޮއި:', 600, 'n') + row('Date:', c.date, c.date, 'ތާރީޚް:', 420, 's'), W4), gap());
+      parts.push(RBX.para('', { after: 0, line: 20, exact: true, sz: 2 }), RBX.table(row('Name:', c.lead, c.principal, 'ނަން:', 420, 'n') + tr(700, en('Signature:', W4[0], { bd: 'nsnn' }) + RBX.cell(RBX.para(rbSignWord(c.lead, W4[1]), { after: 0 }), W4[1], { bd: 'nnns', valign: 'bottom' }) + RBX.cell(RBX.para(rbSignWord(c.principal, W4[2]), { jc: 'right', after: 0 }), W4[2], { bd: 'nsnn', valign: 'bottom' }) + dv('ސޮއި:', W4[3], { bd: 'nnns' })) + row('Date:', c.date, c.date, 'ތާރީޚް:', 420, 's'), W4), gap());
       parts.push(RBX.table(tr(600, en(c.parent, 4300, { l: 'Parent Name:', bd: 'sssn' }) + en('', 3000, { l: 'Signature:', bd: 'snsn' }) + en('', 2060, { l: 'Date:', bd: 'snss' })) + tr(260, RBX.cell(RBX.para(RBX.run(c.footer, { sz: 16 }), { jc: 'center', after: 0 }), 9360, { span: 3, fill: G, bd: 'ssss' })), [4300, 3000, 2060]), gap());
       return;
     }
