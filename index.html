@@ -5413,10 +5413,7 @@ function rbIsDv(t) { return /[\u0780-\u07BF]/.test(String(t || '')); }
 /* Fit one subject on one page: largest text size (pt) that fits the page height. Same numbers are used for the screen/PDF and the Word file. */
 /* Measure a real rendered subject page in the browser and pick the largest text size that fits one page (Letter, 0.75 in top and bottom margins). */
 function rbEnsureMeasureCss() {
-  let st = document.getElementById('rbMeasureCss');
-  if (!st) { st = document.createElement('style'); st.id = 'rbMeasureCss'; document.head.appendChild(st); }
-  const css = (typeof rbFontCss === 'function' ? rbFontCss() : '') + RB_PRINT_CSS + (typeof rbSizeCss === 'function' ? rbSizeCss() : '');
-  if (st.textContent !== css) st.textContent = css;
+  if (!document.getElementById('rbMeasureCss')) { const st = document.createElement('style'); st.id = 'rbMeasureCss'; st.textContent = RB_PRINT_CSS; document.head.appendChild(st); }
 }
 function rbLineFor(fs) { return fs < 7 ? 1.0 : 1.2; }
 function rbPadFor(fs) { return fs >= 10 ? 3 : (fs >= 7 ? 1.5 : 0.3); }
@@ -5439,7 +5436,7 @@ function rbFitMeasure(p) {
   }
   return { fs: 5, pad: rbPadFor(5), lh: rbLineFor(5) };
 }
-/* Every subject and Key Competencies page is measured as this device really draws it (its fonts, its line heights),
+/* Key Competencies pages are measured as this device really draws it (its fonts, its line heights),
    so nothing is cut at the bottom of a page: the text gets smaller until the page fits, and if it still does not fit
    at the smallest size, the rows continue on another page. */
 function rbRefit(pages) {
@@ -5447,7 +5444,7 @@ function rbRefit(pages) {
   const limit = 912 * 0.96, out = [];
   const fitOf = fs => ({ fs, pad: rbPadFor(fs), lh: rbLineFor(fs) });
   const place = p => {
-    if (!(p.kind === 'subject' || p.kind === 'comp') || !Array.isArray(p.rows) || !p.rows.length) { out.push(p); return; }
+    if (p.kind !== 'comp' || !Array.isArray(p.rows) || !p.rows.length) { out.push(p); return; }   // only Key Competencies pages; subject pages stay as they were
     let fs = (p.fit && p.fit.fs) || 12;
     if (rbMeasureHeight(Object.assign({}, p, { fit: fitOf(fs) }), fs) <= limit) { out.push(Object.assign({}, p, { fit: Object.assign({}, p.fit || {}, fitOf(fs)) })); return; }
     if (!RB_SIZE) {   // automatic size: go down half a point at a time
