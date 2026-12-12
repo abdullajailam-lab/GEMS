@@ -13251,11 +13251,13 @@ setTimeout(() => replaceFromCloud(0), 1000);
     let again = false;
     Object.keys(lost).forEach(k => {
       if (k === 'val' || (lost[k].length === count[k] && count[k] > 5)) { lost[k].forEach(id => delete base[id]); again = true; return; }   // a whole list vanished: not a real delete, get it back
-      if (k === 'sig') {   // a signature is deleted for everyone only when someone tapped Remove on it; a phone that lost its copy gets it back instead
-        lost[k].forEach(id => { const n = id.slice(4); if ((DB.sigRemoved || {})[n]) { out.push({ id, deleted: true }); delete DB.sigRemoved[n]; } else { delete base[id]; again = true; } });
-        return;
-      }
-      lost[k].forEach(id => out.push({ id, deleted: true }));
+      // nothing is deleted for everyone just because it is missing here: only what a person deleted with a button on this device (remembered in DB.shRemoved).
+      // Anything else that is missing is downloaded again with its same id, so it is never added twice.
+      lost[k].forEach(id => {
+        const sigName = k === 'sig' ? id.slice(4) : null;
+        if ((DB.shRemoved || {})[id] || (sigName && (DB.sigRemoved || {})[sigName])) { out.push({ id, deleted: true }); if (DB.shRemoved) delete DB.shRemoved[id]; if (sigName && DB.sigRemoved) delete DB.sigRemoved[sigName]; }
+        else { delete base[id]; again = true; }
+      });
     });
     // a delete keeps the last content in the database row, so it can be brought back
     const live = out.filter(r => !r.deleted), dead = out.filter(r => r.deleted).map(r => r.id);
@@ -13278,6 +13280,19 @@ setTimeout(() => replaceFromCloud(0), 1000);
       r.savedAt = new Date().toISOString(); (DB.rbPending = DB.rbPending || {})[id] = 1; sbSaveLocal();
       clearTimeout(rbT); rbT = setTimeout(() => { if (sbActive()) rbSend().catch(() => { }); }, 1500);
     }, 0);
+  }, true));
+  let snapIds = null, snapT = 0;
+  const snapNow = () => { try { return new Set(local().keys()); } catch (e) { return null; } };
+  function markRemoved() {
+    if (!snapIds) return;
+    const now = snapNow(); if (!now) return;
+    snapIds.forEach(id => { if (!now.has(id) && !id.startsWith('val:')) (DB.shRemoved = DB.shRemoved || {})[id] = Date.now(); });
+    snapIds = now;
+  }
+  ['click', 'change'].forEach(ev => document.addEventListener(ev, e => {
+    if (ev === 'click' && !(e.target.closest && e.target.closest('[data-a],button'))) return;
+    snapIds = snapNow(); clearTimeout(snapT);
+    setTimeout(markRemoved, 0); snapT = setTimeout(() => { markRemoved(); snapIds = null; try { sbSaveLocal(); } catch (x) { } }, 2500);
   }, true));
   const sh = () => sbTurn(shNow).catch(e => { console.warn('shared', e); });
   const pull0 = sbPullAll, push0 = sbPushAll;
