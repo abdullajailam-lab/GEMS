@@ -5517,7 +5517,6 @@ function rbRefit(pages) {
       if ((p.kind !== 'subject' && p.kind !== 'comp') || !Array.isArray(p.rows) || !p.rows.length) { out.push(p); return; }
       const parts = []; place(p, parts);
       // each subject on its own page, and its table stretched to the bottom of the page (no empty space)
-      if (p.kind === 'subject') parts.forEach(q => { const h = height(q, q.rows, q.fit), extra = Math.floor(limit - h - 4); if (extra > 0) q.stretch = extra; });
       if (parts.length > 1 && p.kind === 'subject') parts.forEach((q, k) => { q.info = q.info.map((x, i) => i === 0 ? [x[0], x[1] + ` (${k + 1} of ${parts.length})`, x[2]] : x); });
       out.push(...parts);
     });
