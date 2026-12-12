@@ -5512,10 +5512,12 @@ function rbRefit(pages) {
     let run = [];
     const flush = () => { if (run.length) out.push(...flow(run)); run = []; };
     pages.forEach(p => {
-      if (p.kind === 'subject' && !RB_NO_FLOW && Array.isArray(p.rows) && p.rows.length) { run.push(p); return; }
+      if (p.kind === 'subject' && RB_FLOW_SUBJECTS && !RB_NO_FLOW && Array.isArray(p.rows) && p.rows.length) { run.push(p); return; }
       flush();
       if ((p.kind !== 'subject' && p.kind !== 'comp') || !Array.isArray(p.rows) || !p.rows.length) { out.push(p); return; }
       const parts = []; place(p, parts);
+      // each subject on its own page, and its table stretched to the bottom of the page (no empty space)
+      if (p.kind === 'subject') parts.forEach(q => { const h = height(q, q.rows, q.fit), extra = Math.floor(limit - h - 4); if (extra > 0) q.stretch = extra; });
       if (parts.length > 1 && p.kind === 'subject') parts.forEach((q, k) => { q.info = q.info.map((x, i) => i === 0 ? [x[0], x[1] + ` (${k + 1} of ${parts.length})`, x[2]] : x); });
       out.push(...parts);
     });
@@ -5523,7 +5525,7 @@ function rbRefit(pages) {
   } catch (e) { console.warn('report book fit', e); return pages; }
   return out;
 }
-let RB_NO_FLOW = false;   // the Word file lets Word lay out its own pages
+let RB_NO_FLOW = false; const RB_FLOW_SUBJECTS = false;   // subjects each start on their own page   // the Word file lets Word lay out its own pages
 /* Text size for printed report books: 0 = automatic (fit each subject on one page); a number = that size in points, saved on this device */
 const RB_SIZES = [8, 9, 10, 11, 12, 13, 14, 15, 16];
 let RB_SIZE = (() => { try {
@@ -5631,7 +5633,8 @@ function rbPagesHtml(pages) {
       return `<section class="pg">${hdr}${info}<table class="bx gen"><tr><td>${fb ? '<b>Teacher’s feedback by subject</b><br>' + fb : ''}${p.general ? '<b>General comment by the class teacher</b>' + rbCmtHtml(p.general) : ''}</td></tr></table></section>`;
     }
     const colHead = `<tr><th class="ol">${esc(p.cols[0])}</th>${[1, 2, 3].map(i => { const c = p.cols[i]; return `<th class="rc"><span class="v">${esc(c[0])}${c[1] ? '<br><span class="dv">' + esc(c[1]) + '</span>' : ''}</span></th>`; }).join('')}</tr>`;
-    const rowH = r => (p.fit ? Math.round(rbRowPt(r, p.fit.fs) * 1.333) : 20);   // same row heights as the Word file (points to pixels)
+    const addH = p.stretch && p.rows && p.rows.length ? p.stretch / p.rows.length : 0;   // rows made taller so the table reaches the bottom of the page
+    const rowH = r => (p.fit ? Math.round(rbRowPt(r, p.fit.fs) * 1.333 + addH) : 20);   // same row heights as the Word file (points to pixels)
     const rows = p.rows.map(r => `<tr style="height:${rowH(r)}px"><td class="ol${rbIsDv(r.text) ? ' dv' : ''}">${esc(r.text)}</td>${[0, 1, 2].map(k => `<td class="c">${r.mark === k ? RB_TICK : ''}</td>`).join('')}</tr>`).join('');
     const fb = p.feedback ? `<tr><td colspan="4" class="fbk"><b>Teacher's feedback:</b> ${esc(p.feedback)}</td></tr>` : '';
     const st = p.fit ? ` style="--fs:${p.fit.fs}pt;--pad:${p.fit.pad}pt;--lh:${p.fit.lh || 1.2}"` : '';
