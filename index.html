@@ -5457,9 +5457,9 @@ function rbRefit(pages) {
   // one subject: on one page if it fits (text a little smaller if needed); if not, page 1 is filled to the bottom and the rest goes to the next page
   const place = (p, parts) => {
     // subjects: start at full size (12, or the size the teacher chose) and measure; the biggest text that fits one page is used
-    const fit0 = Object.assign({}, p.fit || {}, p.kind === 'comp' ? fitOf(p, (p.fit && p.fit.fs) || 12) : fitOf(p, RB_SIZE || 12));
+    const fit0 = Object.assign({}, p.fit || {}, p.kind === 'comp' ? fitOf(p, (p.fit && p.fit.fs) || 12) : fitOf(p, 12));   // subject tables always use automatic size
     if (fits(p, p.rows, fit0)) { parts.push(Object.assign({}, p, { fit: fit0 })); return; }
-    if (!RB_SIZE) {
+    if (!RB_SIZE || p.kind === 'subject') {
       for (let fs = (fit0.fs || 12) - 0.5; fs >= RB_MIN_FS; fs -= 0.5) {
         const f = fitOf(p, fs);
         if (fits(p, p.rows, f)) { parts.push(Object.assign({}, p, { fit: f })); return; }
@@ -5533,7 +5533,7 @@ let RB_NO_FLOW = false; const RB_FLOW_SUBJECTS = false;   // subjects each start
 const RB_SIZES = [8, 9, 10, 11, 12, 13, 14, 15, 16];
 let RB_SIZE = (() => { try {
   // once on every device: back to Auto size (each subject fitted on its page), as the report books were before
-  if (!localStorage.getItem('gems.rbSizeAuto1')) { localStorage.setItem('gems.rbSize', '0'); localStorage.setItem('gems.rbSizeAuto1', '1'); }
+  if (!localStorage.getItem('gems.rbSizeAuto2')) { localStorage.setItem('gems.rbSize', '0'); localStorage.setItem('gems.rbSizeAuto1', '1'); localStorage.setItem('gems.rbSizeAuto2', '1'); }
   const v = +localStorage.getItem('gems.rbSize'); return RB_SIZES.includes(v) ? v : 0; } catch (e) { return 0; } })();
 function rbSetSize(v) { RB_SIZE = v; try { localStorage.setItem('gems.rbSize', String(v || 0)); } catch (e) { } }
 function rbSizeCss() { return RB_SIZE ? `.rb-doc .cm,.rb-doc .ls td.cmt,.rb-doc .gen td{font-size:${RB_SIZE + 1}pt!important}` : ''; }
