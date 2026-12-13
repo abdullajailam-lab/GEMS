@@ -5945,7 +5945,15 @@ function rbZip(files) {
   const prevRoute = routeMain;
   routeMain = prevRoute; // unchanged
 })();
-(function () { const basePages = rbPages; rbPages = function (ids) { return rbRefit(basePages.apply(this, arguments)); }; })();
+(function () { const basePages = rbPages; rbPages = function (ids) {
+    const pages = rbRefit(basePages.apply(this, arguments)), out = [];
+    // the general comment page (with signatures) is the last page of each student's book
+    for (let i = 0; i < pages.length;) {
+      let j = i; while (j < pages.length && pages[j].who === pages[i].who) j++;
+      const grp = pages.slice(i, j); out.push(...grp.filter(p => p.kind !== 'last'), ...grp.filter(p => p.kind === 'last')); i = j;
+    }
+    return out;
+  }; })();
 /* rbHtml now uses the same page model as the Word file and the screen view */
 function rbHtml(ids) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report book</title><style>${rbFontCss()}${RB_PRINT_CSS}${rbSizeCss()}</style></head><body><div class="rb-doc">${rbPagesHtml(rbPages(ids))}</div></body></html>`;
