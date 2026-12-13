@@ -5460,13 +5460,11 @@ function rbRefit(pages) {
     const fit0 = Object.assign({}, p.fit || {}, p.kind === 'comp' ? fitOf(p, (p.fit && p.fit.fs) || 12) : fitOf(p, 12));   // subject tables always use automatic size
     if (fits(p, p.rows, fit0)) { parts.push(Object.assign({}, p, { fit: fit0 })); return; }
     if (!RB_SIZE || p.kind === 'subject') {
-      for (let fs = (fit0.fs || 12) - 0.5; fs >= RB_MIN_FS; fs -= 0.5) {
+      const floor = p.kind === 'subject' ? 10 : RB_MIN_FS;   // a subject's text never gets smaller than 10; if it still does not fit, it goes onto 2 pages
+      for (let fs = (fit0.fs || 12) - 0.5; fs >= floor; fs -= 0.5) {
         const f = fitOf(p, fs);
         if (fits(p, p.rows, f)) { parts.push(Object.assign({}, p, { fit: f })); return; }
       }
-    }
-    if (p.kind === 'subject') {   // a subject always stays on one page: the text gets smaller until the whole table fits
-      for (let fs = Math.min(fit0.fs || 12, RB_MIN_FS) - 0.25; fs >= 3; fs -= 0.25) { const f = fitOf(p, fs); if (fits(p, p.rows, f) || fs < 3.25) { parts.push(Object.assign({}, p, { fit: f })); return; } }
     }
     if (p.rows.length < 2) { parts.push(Object.assign({}, p, { fit: fitOf(p, RB_SIZE || RB_MIN_FS) })); return; }
     // fill each page to the bottom, rest on the next page; the biggest text size (same on every page) that needs only 2 pages
@@ -5480,8 +5478,8 @@ function rbRefit(pages) {
       return { f, chunks };
     };
     let best = null;
-    if (RB_SIZE) best = split(RB_SIZE);
-    else for (let fs = 12; fs >= RB_MIN_FS; fs -= 0.5) { best = split(fs); if (best.chunks.length <= 2) break; }
+    if (RB_SIZE && p.kind !== 'subject') best = split(RB_SIZE);
+    else for (let fs = 12, lo = p.kind === 'subject' ? 10 : RB_MIN_FS; fs >= lo; fs -= 0.5) { best = split(fs); if (best.chunks.length <= 2) break; }   // subjects: text 10 or bigger, page 1 filled first
     best.chunks.forEach((rows, k) => parts.push(Object.assign({}, p, { rows, feedback: k === best.chunks.length - 1 ? p.feedback : '', fit: best.f })));
   };
   // subjects flow one after another: the next subject starts under the last one on the same page; when a page is full, the rows continue on the next page
