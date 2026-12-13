@@ -14152,42 +14152,103 @@ ACT.rbSign = d => {
     }).join('')}</table><div style="font-size:11px;color:#64748B;margin-top:6px">FA = Fully Achieved, MA = Mostly Achieved, A = Achieving. Key Competencies: Consistently / Mostly / Occasionally.</div>`;
   }
 
-  const card = (title, body, extra) => `<div class="card" style="padding:14px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1;font-size:15px">${title}</b>${extra || ''}</div>${body}</div>`;
-  const btn = (a, v, t, ghost) => `<button class="${ghost ? 'ghost' : ''}" data-a="${a}" data-v="${esc(v)}" style="border:0;border-radius:10px;padding:7px 11px;font-weight:700;font-size:12px;font-family:inherit;${ghost ? 'background:#EEF2FA;color:#1E3A8A' : 'background:#1E3A8A;color:#fff'}">${t}</button>`;
+  const card = (title, body, extra, sub) => `<div class="pg-card"><div class="pg-ch"><div style="flex:1;min-width:0"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>${extra || ''}</div>${body}</div>`;
+  const btn = (a, v, t, ghost) => `<button class="pg-btn${ghost ? ' g' : ''}" data-a="${a}" data-v="${esc(v)}">${t}</button>`;
+  const fmt = v => v == null ? '—' : v + '%';
+  const chg = (p1, p2) => p1 == null || p2 == null ? '' : p2 > p1 ? `<span class="pg-up">▲ ${p2 - p1}</span>` : p2 < p1 ? `<span class="pg-dn">▼ ${p1 - p2}</span>` : '<span class="pg-eq">= 0</span>';
+  const tile = (k, v, d) => `<div class="pg-tile"><small>${k}</small><b>${v}</b>${d ? `<span>${d}</span>` : ''}</div>`;
 
+  /* students in view (teacher filter) and the numbers for the whole group */
+  function group() {
+    const t = S.progTch || '';
+    return DB.students.filter(s => !t || s.tch === t);
+  }
+  function stats(list) {
+    const rows = list.map(s => Object.assign({ s }, overall(s.id))), both = rows.filter(r => r.p1 != null && r.p2 != null);
+    const avg = k => { const v = rows.filter(r => r[k] != null); return v.length ? Math.round(v.reduce((a, r) => a + r[k], 0) / v.length) : null; };
+    const sub = {};
+    [...SUBJ, KC].forEach(sb => { const a1 = [], a2 = []; list.forEach(s => { const x = pct(t1Of(s.id)[sb] || null), y = pct(t2Of(s.id)[sb] || null); if (x != null) a1.push(x); if (y != null) a2.push(y); }); if (a1.length || a2.length) sub[sb] = { p1: a1.length ? Math.round(a1.reduce((a, b) => a + b, 0) / a1.length) : null, p2: a2.length ? Math.round(a2.reduce((a, b) => a + b, 0) / a2.length) : null, n: Math.max(a1.length, a2.length) }; });
+    return { rows, both, p1: avg('p1'), p2: avg('p2'), up: both.filter(r => r.p2 > r.p1).length, down: both.filter(r => r.p2 < r.p1).length, sub };
+  }
+  /* subject averages: grouped bars, one axis 0-100% */
+  function subjBars(sub, w) {
+    const list = Object.keys(sub); if (!list.length) return '<div class="sd-empty">No results yet.</div>';
+    const W = w || 340, H = 146, L = 28, B = 128, gap = (W - L - 6) / list.length, bw = Math.min(30, gap / 2.8);
+    const y = v => B - v * 1.0;
+    let g = [0, 25, 50, 75, 100].map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? '#EEF2F7' : '#CBD5E1'}"/><text x="${L - 5}" y="${y(v) + 3}" font-size="8" text-anchor="end" fill="#64748B">${v}</text>`).join('');
+    list.forEach((sb, i) => {
+      const x = L + (gap - bw * 2 - 2) / 2 + i * gap, o = sub[sb];
+      [[o.p1, '#8FB3EE', 'Term 1', 0], [o.p2, '#1E3A8A', 'Term 2', bw + 2]].forEach(([v, c, nm, dx]) => {
+        if (v == null) return;
+        const h = Math.max(1, B - y(v));
+        g += `<path d="M${x + dx},${B} V${B - h + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${B} Z" fill="${c}" data-tip="${esc(sb)} · ${nm}: ${v}% fully achieved (${o.n} students)"/><text x="${x + dx + bw / 2}" y="${B - h - 4}" font-size="9" font-weight="700" text-anchor="middle" fill="#0F172A">${v}</text>`;
+      });
+      g += `<text x="${x + bw + 1}" y="${B + 13}" font-size="9.5" text-anchor="middle" fill="#334155">${esc(sb === KC ? 'Key Comp.' : sb === 'Mathematics' ? 'Maths' : sb)}</text>`;
+    });
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${g}</svg>`;
+  }
+  const legend = `<div class="pg-leg"><i style="background:#8FB3EE"></i>Term 1<i style="background:#1E3A8A"></i>Term 2<span>% of indicators fully achieved</span></div>`;
+  /* every student: Term 1 dot → Term 2 dot on one 0-100% track */
+  function dumbbell(rows, opts) {
+    opts = opts || {};
+    if (!rows.length) return '<div class="sd-empty">No students with results yet.</div>';
+    const short = n => { const w = String(n).trim().split(/\s+/); return w.length > 2 ? w[0] + ' ' + w[w.length - 1] : w.join(' '); };
+    const axis = `<div class="db-r db-ax"><span></span><div class="db-t">${[0, 25, 50, 75, 100].map(v => `<em style="left:${v}%">${v}</em>`).join('')}</div><span></span></div>`;
+    return axis + rows.map(r => {
+      const { p1, p2, s } = r, lo = Math.min(p1 ?? p2, p2 ?? p1), hi = Math.max(p1 ?? p2, p2 ?? p1);
+      const tip = `${s.name} · Term 1: ${fmt(p1)} · Term 2: ${fmt(p2)}`;
+      return `<div class="db-r"${opts.pdf ? '' : ` data-a="stack" data-v="prog:${esc(s.id)}"`} data-tip="${esc(tip)}"><span class="db-n">${esc(short(s.name))}</span><div class="db-t">${[25, 50, 75].map(v => `<b style="left:${v}%"></b>`).join('')}${p1 != null && p2 != null ? `<i class="db-l" style="left:${lo}%;width:${hi - lo}%"></i>` : ''}${p1 != null ? `<u class="db-a" style="left:${p1}%"></u>` : ''}${p2 != null ? `<u class="db-b" style="left:${p2}%"></u>` : ''}</div><span class="db-v">${fmt(p2)} ${chg(p1, p2)}</span></div>`;
+    }).join('');
+  }
+  const sortRows = rows => {
+    const k = S.progSort || 'change', d = r => (r.p2 ?? -1) - (r.p1 ?? (r.p2 ?? -1));
+    return rows.slice().sort((a, b) => k === 'name' ? a.s.name.localeCompare(b.s.name) : k === 'term2' ? (b.p2 ?? -1) - (a.p2 ?? -1) : d(b) - d(a) || (b.p2 ?? -1) - (a.p2 ?? -1));
+  };
+
+  function byTeacher(pdf) {
+    const tchs = DB.teachers.filter(t => DB.students.some(s => s.tch === t.id));
+    const rows = tchs.map(t => { const st = stats(DB.students.filter(s => s.tch === t.id)); return { t, st }; }).filter(r => r.st.both.length || r.st.p2 != null);
+    if (!rows.length) return '';
+    const th = `style="text-align:left;padding:${pdf ? 5 : 7}px 6px;font-size:11px;color:#64748B;font-weight:700;border-bottom:1px solid #CBD5E1"`, td = `style="padding:${pdf ? 5 : 8}px 6px;border-bottom:1px solid #EEF2F7;font-size:12.5px;font-variant-numeric:tabular-nums"`;
+    return `<table style="width:100%;border-collapse:collapse"><tr><th ${th}>Teacher</th><th ${th}>Students</th><th ${th}>Term 1</th><th ${th}>Term 2</th><th ${th}>Change</th><th ${th}>Improved</th></tr>${rows.map(({ t, st }) => `<tr${pdf ? '' : ` data-a="progTch" data-v="${esc(t.id)}" style="cursor:pointer"`}><td ${td}><b>${esc(t.name)}</b></td><td ${td}>${st.rows.length}</td><td ${td}>${fmt(st.p1)}</td><td ${td}>${fmt(st.p2)}</td><td ${td}>${chg(st.p1, st.p2)}</td><td ${td}>${st.up} of ${st.both.length}</td></tr>`).join('')}</table>`;
+  }
   function vProg(sid) {
     load();
     const s = DB.students.find(x => x.id === sid);
     if (!s) return '<div class="sd-empty">Student not found.</div>';
     const st = startOf(sid), ed = S.progEdit === sid, o = overall(sid), d = P[sid] || {};
     const startBody = ed
-      ? SUBJ.map(sb => `<label style="display:block;font-size:12px;font-weight:700;color:#334155;margin:8px 0 4px">${sb} <small style="font-weight:500;color:#64748B">(one point on each line)</small></label><textarea id="pg_${sb}" rows="5" style="width:100%;font-size:13px">${esc((st[sb] || []).join('\n'))}</textarea>`).join('') + `<div style="display:flex;gap:8px;margin-top:10px">${btn('progStartSave', sid, 'Save')}${btn('progStartCancel', sid, 'Cancel', true)}</div>`
-      : (Object.keys(st).length ? Object.keys(st).map(sb => `<div style="margin-bottom:8px"><div style="font-size:12px;font-weight:800;color:#1E3A8A;margin-bottom:3px">${esc(sb)}</div><ul style="margin:0;padding-left:18px">${st[sb].map(t => `<li style="font-size:12.5px;line-height:1.45;margin-bottom:2px;unicode-bidi:plaintext">${esc(t)}</li>`).join('')}</ul></div>`).join('') : '<div class="sd-empty">No start-of-year level found. Tap Edit to add it.</div>');
-    const cm = d.comment || '';
-    return `<div class="sp-h3" style="margin-bottom:12px"><div class="sp-h3t"><div><div class="k">Progress · 2026</div><div class="m">${esc(s.name)}</div><div class="d" style="color:#FDE68A;font-size:12.5px;margin-top:2px">${esc([clsName(s.cls), (tchOf(s.tch) || {}).name].filter(Boolean).join(' · '))}${o.p1 != null || o.p2 != null ? ` · Fully achieved: ${o.p1 == null ? '—' : o.p1 + '%'} → ${o.p2 == null ? '—' : o.p2 + '%'}` : ''}</div></div></div></div>
-      <div style="display:flex;gap:8px;margin-bottom:12px">${btn('progPdf', sid, 'Save PDF')}</div>
-      ${card('Start of the year (February 2026)', startBody, ed ? '' : btn('progStartEdit', sid, 'Edit', true))}
-      ${card('Term 1 and Term 2 results', table(sid))}
-      ${card('Progress chart', chart(sid))}
-      ${card('Progress comment', `<textarea id="pg_cm" rows="6" style="width:100%;font-size:13px;unicode-bidi:plaintext" placeholder="Write how the student has progressed this year">${esc(cm)}</textarea><div style="display:flex;gap:8px;margin-top:8px">${btn('progCmSave', sid, 'Save comment')}${btn('progCmSuggest', sid, 'Write a draft for me', true)}</div>`)}`;
+      ? SUBJ.map(sb => `<label class="pg-lb">${sb} <small>(one point on each line)</small></label><textarea id="pg_${sb}" rows="5" class="pg-ta">${esc((st[sb] || []).join('\n'))}</textarea>`).join('') + `<div class="pg-row">${btn('progStartSave', sid, 'Save')}${btn('progStartCancel', sid, 'Cancel', true)}</div>`
+      : (Object.keys(st).length ? `<div class="pg-start">${Object.keys(st).map(sb => `<div><div class="pg-sb">${esc(sb)}</div><ul>${st[sb].map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`).join('')}</div>` : '<div class="sd-empty">No start-of-year level found. Tap Edit to add it.</div>');
+    return `<div class="sp-h3" style="margin-bottom:12px"><div class="sp-h3t"><div style="flex:1"><div class="k">Student progress · 2026</div><div class="m">${esc(s.name)}</div><div class="d" style="color:#C7D2FE;font-size:12.5px;margin-top:2px">${esc([clsName(s.cls), (tchOf(s.tch) || {}).name].filter(Boolean).join(' · '))}</div></div></div></div>
+      <div class="pg-kpi k3">${tile('Term 1', fmt(o.p1), 'fully achieved')}${tile('Term 2', fmt(o.p2), 'fully achieved')}${tile('Change', o.p1 != null && o.p2 != null ? (o.p2 - o.p1 > 0 ? '+' : '') + (o.p2 - o.p1) : '—', 'points')}</div>
+      <div class="pg-row" style="margin:0 0 12px">${btn('progPdf', sid, 'Save PDF')}</div>
+      ${card('Start of the year', startBody, ed ? '' : btn('progStartEdit', sid, 'Edit', true), 'Present level, February 2026')}
+      ${card('Results by subject', `${subjBars(Object.fromEntries(subjects(sid).map(sb => [sb, { p1: pct(t1Of(sid)[sb] || null), p2: pct(t2Of(sid)[sb] || null), n: 1 }])))}${legend}${table(sid)}`, '', 'Term 1 and Term 2 report books')}
+      ${card('Progress comment', `<textarea id="pg_cm" rows="6" class="pg-ta" placeholder="Write how the student has progressed this year">${esc(d.comment || '')}</textarea><div class="pg-row">${btn('progCmSave', sid, 'Save comment')}${btn('progCmSuggest', sid, 'Write a draft for me', true)}</div>`)}`;
   }
 
   function vProgList() {
     load();
+    const g = group(), st = stats(g), rows = sortRows(st.rows.filter(r => r.p1 != null || r.p2 != null));
+    const tchs = DB.teachers.filter(t => DB.students.some(s => s.tch === t.id));
+    const chip = (v, t) => `<button class="pg-chip${(S.progTch || '') === v ? ' on' : ''}" data-a="progTch" data-v="${esc(v)}">${esc(t)}</button>`;
+    const sortB = (v, t) => `<button class="pg-chip sm${(S.progSort || 'change') === v ? ' on' : ''}" data-a="progSort" data-v="${v}">${t}</button>`;
     const q = String(S.progQ || '').toLowerCase().trim();
-    const list = DB.students.filter(s => !q || (s.name + ' ' + clsName(s.cls) + ' ' + ((tchOf(s.tch) || {}).name || '')).toLowerCase().includes(q))
-      .sort((x, y) => (clsName(x.cls) || '').localeCompare(clsName(y.cls) || '') || x.name.localeCompare(y.name));
-    const rows = list.map(s => {
-      const o = overall(s.id), has = P[s.id] && (Object.keys(P[s.id].start || {}).length || Object.keys(P[s.id].t1 || {}).length);
-      const ini = esc(String(s.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase());
-      const sub = [clsName(s.cls), (tchOf(s.tch) || {}).name].filter(Boolean).join(' · ');
-      return `<div class="mo-r" data-a="stack" data-v="prog:${esc(s.id)}"><div class="mo-ic" style="background:${has ? '#1E3A8A' : '#E8EDF7'};color:${has ? '#fff' : '#1E3A8A'};font-size:12px;font-weight:800">${ini}</div><div style="flex:1;min-width:0"><b style="display:block">${esc(s.name)}</b><small style="color:#64748B">${esc(sub)}</small></div><div style="text-align:right;font-size:12px;white-space:nowrap">${o.p1 == null ? '—' : o.p1 + '%'} → ${o.p2 == null ? '—' : o.p2 + '%'}<br>${delta(o.p1, o.p2)}</div><span class="mo-ch">›</span></div>`;
+    const list = g.filter(s => !q || (s.name + ' ' + clsName(s.cls) + ' ' + ((tchOf(s.tch) || {}).name || '')).toLowerCase().includes(q)).sort((x, y) => (clsName(x.cls) || '').localeCompare(clsName(y.cls) || '') || x.name.localeCompare(y.name));
+    const lrows = list.map(s => {
+      const o = overall(s.id), ini = esc(String(s.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase());
+      return `<div class="mo-r" data-a="stack" data-v="prog:${esc(s.id)}"><div class="mo-ic" style="background:#EEF2FA;color:#1E3A8A;font-size:12px;font-weight:800">${ini}</div><div style="flex:1;min-width:0"><b style="display:block">${esc(s.name)}</b><small style="color:#64748B">${esc([clsName(s.cls), (tchOf(s.tch) || {}).name].filter(Boolean).join(' · '))}</small></div><div style="text-align:right;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums">${fmt(o.p1)} → ${fmt(o.p2)}<br>${chg(o.p1, o.p2)}</div><span class="mo-ch">›</span></div>`;
     }).join('');
-    return `<div class="sp-h3" style="margin-bottom:12px"><div class="sp-h3t"><div><div class="k">Student progress · 2026</div><div class="m">${DB.students.length} students</div><div class="d" style="color:#FDE68A;font-size:12.5px;margin-top:2px">Start of the year, Term 1 and Term 2. The numbers show fully achieved indicators: Term 1 → Term 2.</div></div></div></div>
-      <input id="progQ" placeholder="Search name, class or teacher" value="${esc(S.progQ || '')}" style="width:100%;margin-bottom:10px">
-      ${rows ? `<div class="mo-card">${rows}</div>` : '<div class="sd-empty">No students found.</div>'}`;
+    return `<div class="sp-h3" style="margin-bottom:12px"><div class="sp-h3t"><div style="flex:1"><div class="k">Student progress · 2026</div><div class="m">${S.progTch ? esc((tchOf(S.progTch) || {}).name || '') : 'All GEMS students'}</div><div class="d" style="color:#C7D2FE;font-size:12.5px;margin-top:2px">Fully achieved indicators in the Term 1 and Term 2 report books</div></div></div></div>
+      <div class="pg-chips">${chip('', 'All teachers')}${tchs.map(t => chip(t.id, t.name)).join('')}</div>
+      <div class="pg-kpi">${tile('Term 1 average', fmt(st.p1), 'fully achieved')}${tile('Term 2 average', fmt(st.p2), chg(st.p1, st.p2) || '&nbsp;')}${tile('Improved', st.up, `of ${st.both.length} students`)}${tile('Went down', st.down, 'need support')}</div>
+      <div class="pg-row" style="margin:0 0 12px">${btn('progAllPdf', '', 'Save PDF of all students')}</div>
+      ${card('Subject averages', subjBars(st.sub) + legend, '', 'Average of each student’s % fully achieved')}
+      ${S.progTch ? '' : card('By teacher', byTeacher(), '', 'Averages for each teacher’s students · tap a row to filter')}
+      ${card('Every student: Term 1 → Term 2', `<div class="pg-row" style="margin:0 0 8px">${sortB('change', 'Most improved')}${sortB('term2', 'Highest Term 2')}${sortB('name', 'Name')}</div>${legend}<div class="db">${dumbbell(rows)}</div>`, '', `${rows.length} students · tap a name to open`)}
+      ${card('All students', `<input id="progQ" placeholder="Search name, class or teacher" value="${esc(S.progQ || '')}" class="pg-in">${lrows ? `<div class="mo-card" style="box-shadow:none;margin:0">${lrows}</div>` : '<div class="sd-empty">No students found.</div>'}`)}`;
   }
-
   /* PDF: two A4 pages drawn in the browser, the same way as the report book PDF */
   function pdfPages(s) {
     const sid = s.id, st = startOf(sid), d = P[sid] || {}, o = overall(sid);
@@ -14196,13 +14257,13 @@ ACT.rbSign = d => {
     const startHtml = Object.keys(st).length ? Object.keys(st).map(sb => `<div style="font-size:12.5px;font-weight:bold;margin:8px 0 3px">${esc(sb)}</div><ul style="margin:0;padding-left:18px">${st[sb].map(t => `<li style="font-size:11px;line-height:1.4;margin-bottom:1px">${esc(t)}</li>`).join('')}</ul>`).join('') : '<p style="font-size:11px">No start-of-year level recorded.</p>';
     const p1 = `<section class="pg">${head}<div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin-bottom:4px">Start of the year (February 2026)</div>${startHtml}</section>`;
     const comment = d.comment ? `<div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin:14px 0 6px">Progress comment</div><div style="font-size:12px;line-height:1.6;unicode-bidi:plaintext;text-align:justify">${esc(d.comment).replace(/\n/g, '<br>')}</div>` : '';
-    const p2 = `<section class="pg">${head}<div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin-bottom:6px">Term 1 and Term 2 results${o.p1 != null && o.p2 != null ? ` · fully achieved ${o.p1}% → ${o.p2}%` : ''}</div><div style="font-size:12px">${table(sid)}</div><div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin:14px 0 6px">Progress chart</div><div style="width:460px;margin:0 auto">${chart(sid)}</div>${comment}</section>`;
+    const p2 = `<section class="pg">${head}<div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin-bottom:6px">Term 1 and Term 2 results${o.p1 != null && o.p2 != null ? ` · fully achieved ${o.p1}% → ${o.p2}%` : ''}</div><div style="font-size:12px">${table(sid)}</div><div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin:14px 0 6px">Progress chart</div><div style="width:460px;margin:0 auto">${subjBars(Object.fromEntries(subjects(sid).map(sb => [sb, { p1: pct(t1Of(sid)[sb] || null), p2: pct(t2Of(sid)[sb] || null), n: 1 }])), 420)}</div>${legend}${comment}</section>`;
     return [p1, p2];
   }
   ACT.progPdf = async d => {
     const s = DB.students.find(x => x.id === d.v); if (!s) return;
     toast('Creating PDF…');
-    try { const imgs = []; for (const h of pdfPages(s)) imgs.push(await rbPageJpeg(h)); exportBlob('Progress 2026 - ' + s.name, rbBuildPdf(imgs), 'pdf'); }
+    try { const imgs = []; for (const h of pdfPages(s)) imgs.push(await rbPageJpeg(`<style>${PG_CSS}</style>` + h)); exportBlob('Progress 2026 - ' + s.name, rbBuildPdf(imgs), 'pdf'); }
     catch (e) { toast('Could not create the PDF on this device.'); }
   };
   ACT.progStartEdit = d => { S.progEdit = d.v; render(); };
@@ -14232,6 +14293,46 @@ ACT.rbSign = d => {
     if (m) return h.slice(0, m.index + m[0].length) + ROW + h.slice(m.index + m[0].length);
     return h.replace('<div class="mo-card">', '<div class="mo-card">' + ROW);
   };
+
+  /* whole-school PDF: summary page + every student (about 30 on a page) */
+  ACT.progAllPdf = async () => {
+    const g = group(), st = stats(g), rows = sortRows(st.rows.filter(r => r.p1 != null || r.p2 != null));
+    const head = (t) => `<table style="width:100%;border-collapse:collapse;margin-bottom:10px"><tr><td><div style="font-size:16px;font-weight:bold">Milandhoo School</div><div style="font-size:13px;font-weight:bold">GEMS [Inclusive Department]</div><div style="font-size:13px">${t}</div></td><td style="text-align:right;width:80px"><img alt="" src="data:image/png;base64,${RB_LOGO_B64}" style="width:66px;height:66px"></td></tr></table>`;
+    const who = S.progTch ? (tchOf(S.progTch) || {}).name : 'All GEMS students';
+    const kp = (k, v, d) => `<td style="border:1px solid #CBD5E1;padding:8px;text-align:center"><div style="font-size:10px;color:#475569">${k}</div><div style="font-size:22px;font-weight:bold">${v}</div><div style="font-size:9.5px;color:#475569">${d}</div></td>`;
+    const pages = [`<section class="pg">${head('Student Progress 2026 · ' + esc(who))}<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr>${kp('Term 1 average', fmt(st.p1), 'fully achieved')}${kp('Term 2 average', fmt(st.p2), 'fully achieved')}${kp('Improved', st.up, 'of ' + st.both.length + ' students')}${kp('Went down', st.down, 'need support')}</tr></table><div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin-bottom:8px">Subject averages</div><div style="width:520px;margin:0 auto">${subjBars(st.sub, 420)}</div>${legend}${S.progTch ? '' : `<div style="font-size:14px;font-weight:bold;border-bottom:2px solid #000;margin:16px 0 6px">By teacher</div>${byTeacher(true)}`}</section>`];
+    for (let i = 0; i < rows.length; i += 28) pages.push(`<section class="pg">${head('Every student: Term 1 → Term 2 · ' + esc(who))}${legend}<div class="db pdf">${dumbbell(rows.slice(i, i + 28), { pdf: true })}</div></section>`);
+    toast('Creating PDF…');
+    try { const imgs = []; for (const h of pages) imgs.push(await rbPageJpeg(`<style>${PG_CSS}</style>` + h)); exportBlob('Student progress 2026 - ' + who, rbBuildPdf(imgs), 'pdf'); }
+    catch (e) { toast('Could not create the PDF on this device.'); }
+  };
+  ACT.progTch = d => { S.progTch = d.v || ''; render(); };
+  ACT.progSort = d => { S.progSort = d.v; render(); };
+
+  const PG_CSS = `.pg-card{background:#fff;border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 18px rgba(15,23,42,.06)}
+.pg-ch{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}.pg-ch b{display:block;font-size:15px;color:#0F172A}.pg-ch small{display:block;font-size:11.5px;color:#64748B;margin-top:1px}
+.pg-btn{border:0;border-radius:11px;padding:9px 13px;font-weight:700;font-size:12.5px;font-family:inherit;background:#1E3A8A;color:#fff;cursor:pointer}.pg-btn.g{background:#EEF2FA;color:#1E3A8A}
+.pg-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pg-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
+.pg-kpi.k3{grid-template-columns:repeat(3,1fr)}.pg-kpi.k3 .pg-tile{padding:10px 11px}.pg-kpi.k3 .pg-tile b{font-size:22px}
+.pg-tile{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 1px 2px rgba(15,23,42,.05),0 6px 18px rgba(15,23,42,.06)}.pg-tile small{display:block;font-size:11px;color:#64748B;font-weight:600}.pg-tile b{display:block;font-size:26px;line-height:1.15;color:#0F172A;font-variant-numeric:tabular-nums;margin:2px 0}.pg-tile span{font-size:11px;color:#64748B}
+.pg-up{color:#15803D;font-weight:800}.pg-dn{color:#B91C1C;font-weight:800}.pg-eq{color:#64748B;font-weight:700}
+.pg-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;-webkit-overflow-scrolling:touch}.pg-chip{flex:none;border:1px solid #CBD5E1;background:#fff;color:#334155;border-radius:999px;padding:7px 12px;font:600 12.5px inherit;font-family:inherit;cursor:pointer}.pg-chip.on{background:#1E3A8A;border-color:#1E3A8A;color:#fff}.pg-chip.sm{padding:5px 10px;font-size:11.5px}
+.pg-leg{display:flex;align-items:center;gap:6px;font-size:11px;color:#334155;margin:6px 0 8px;flex-wrap:wrap}.pg-leg i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-left:6px}.pg-leg i:first-child{margin-left:0}.pg-leg span{margin-left:auto;color:#64748B}
+.pg-in{width:100%;margin-bottom:10px}.pg-ta{width:100%;font-size:13px;unicode-bidi:plaintext}.pg-lb{display:block;font-size:12px;font-weight:700;color:#334155;margin:8px 0 4px}.pg-lb small{font-weight:500;color:#64748B}
+.pg-start{display:grid;gap:10px}.pg-sb{font-size:11.5px;font-weight:800;color:#1E3A8A;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}.pg-start ul{margin:0;padding-left:18px}.pg-start li{font-size:12.5px;line-height:1.45;margin-bottom:2px;unicode-bidi:plaintext}
+.db{margin-top:2px}.db-r{display:grid;grid-template-columns:96px 1fr 70px;align-items:center;gap:8px;height:24px;cursor:pointer}.db-r:not(.db-ax):hover{background:#F8FAFC}.db-ax{height:16px;cursor:default}
+.db-n{font-size:11.5px;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.db-v{font-size:11px;color:#0F172A;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.db-t{position:relative;height:100%;border-left:1px solid #CBD5E1}.db-t b{position:absolute;top:0;bottom:0;width:1px;background:#EEF2F7}.db-ax .db-t{border-left:0}.db-ax em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:9px;color:#64748B;top:2px}
+.db-l{position:absolute;top:50%;height:2px;margin-top:-1px;background:#94A3B8;border-radius:2px}.db-a,.db-b{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;box-shadow:0 0 0 2px #fff;text-decoration:none}.db-a{background:#8FB3EE}.db-b{background:#1E3A8A}
+.db.pdf .db-r{height:26px;grid-template-columns:150px 1fr 80px}.db.pdf .db-n{font-size:11px}
+#pgTip{position:fixed;z-index:9999;pointer-events:none;background:#0F172A;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;max-width:260px;box-shadow:0 6px 18px rgba(0,0,0,.25);display:none}`;
+  const stEl = document.createElement('style'); stEl.textContent = PG_CSS; document.head.appendChild(stEl);
+  /* hover / touch details */
+  const tipEl = document.createElement('div'); tipEl.id = 'pgTip'; document.body.appendChild(tipEl);
+  const showTip = (e, t) => { tipEl.textContent = t; tipEl.style.display = 'block'; const x = Math.min(e.clientX + 12, innerWidth - tipEl.offsetWidth - 8), y = e.clientY - tipEl.offsetHeight - 10; tipEl.style.left = x + 'px'; tipEl.style.top = (y < 8 ? e.clientY + 14 : y) + 'px'; };
+  document.addEventListener('mousemove', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && (el.closest('.db') || el.closest('.pg-card'))) showTip(e, el.getAttribute('data-tip')); else tipEl.style.display = 'none'; });
+  document.addEventListener('touchstart', e => { const el = e.target.closest && e.target.closest('svg [data-tip]'); if (el) { const t = e.touches[0]; showTip({ clientX: t.clientX, clientY: t.clientY }, el.getAttribute('data-tip')); setTimeout(() => tipEl.style.display = 'none', 2200); } }, { passive: true });
   window.gemsProgress = { load, t2Of, t1Of, overall };
 })();
 </script>
