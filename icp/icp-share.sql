@@ -112,6 +112,7 @@ create or replace function icpkit_private.subj_idx(subject text) returns integer
 -- 1. the inclusive education teacher keeps a copy of each shared ICP in the cloud ---------------------
 create or replace function icpkit_private.icp_put(student_id text, student_name text, grade text, data jsonb) returns boolean
 language plpgsql security definer set search_path to '' as $$
+#variable_conflict use_column
 declare uid uuid := auth.uid();
 begin
   if uid is null then raise exception 'Please sign in again.'; end if;
