@@ -102,7 +102,7 @@
       const waiting = U.items.filter(i => i.status === 'new');
       slot.innerHTML = `<div class="icks"><h3>Share with a class teacher</h3><div class="mu">They need no account. Give them the code and the PIN separately. They see only this student's ICP and only their own goals. Everything they send waits for you.</div>
         ${U.err ? `<div class="ick-note" style="background:#FDECEC;border-color:#F5C2C2;color:#991B1B">${E(U.err)}</div>` : ''}
-        ${U.NEW ? `<div class="new"><b>Code for ${E(U.NEW.label)}</b><div class="big">${E(U.NEW.code)}</div><div>PIN: <span class="big" style="font-size:22px">${E(U.NEW.pin)}</span></div><div class="mu">Shown only now. Valid until ${E(fmt(U.NEW.expires_at))}.${cfg.classTeacherPage ? ` Link: ${E(cfg.classTeacherPage)}?code=${E(U.NEW.code)}` : ''}</div><div class="btns"><button class="ick-btn sm" data-s="copy">Copy code and link</button><button class="ick-btn g sm" data-s="done">Done</button></div></div>` : ''}
+        ${U.NEW ? `<div class="new"><b>Code for ${E(U.NEW.label)}</b><div class="big">${E(U.NEW.code)}</div><div>PIN: <span class="big" style="font-size:22px">${E(U.NEW.pin)}</span></div><div class="mu">Shown only now. Valid until ${E(fmt(U.NEW.expires_at))}.${cfg.classTeacherPage ? ` Link: ${E(cfg.classTeacherPage)}?code=${E(U.NEW.code)}` : ''}</div><div class="btns"><button class="ick-btn sm" data-s="share">Share code and link</button><button class="ick-btn sm" data-s="sharepin">Share PIN</button><button class="ick-btn g sm" data-s="copy">Copy code and link</button><button class="ick-btn g sm" data-s="done">Done</button></div></div>` : ''}
         <div class="ick-g2" style="grid-template-columns:1fr 1fr;margin-top:6px"><label class="ick-f"><span>Class teacher's name</span><input id="icksL" value="${E(U.f.icksL||'')}" placeholder="e.g. Ms Lamha"></label>
         <label class="ick-f"><span>Subject they teach</span><select id="icksS"><option value="">All subjects (class teacher)</option>${SUBJ.map(s => `<option ${U.subj === s ? 'selected' : ''}>${s}</option>`).join('')}<option value="_o">Other subject…</option></select></label></div>
         <div class="ick-g2"><label class="ick-f" id="icksOw" style="display:${U.subj === '_o' ? 'block' : 'none'}"><span>Subject name</span><input id="icksO" value="${E(U.f.icksO||'')}" placeholder="e.g. Social Studies"></label><label class="ick-f"><span>Days the code works</span><input id="icksD" type="number" min="1" max="180" value="${E(U.f.icksD||30)}"></label><label class="ick-f"><span>PIN (optional, 4–8 numbers)</span><input id="icksP" value="${E(U.f.icksP||'')}" inputmode="numeric" placeholder="made for you"></label></div>
@@ -123,6 +123,15 @@
       try {
         if (a === 'reload') return load();
         if (a === 'done') { U.NEW = null; return draw(); }
+        if (a === 'share' || a === 'sharepin') {
+          const link = cfg.classTeacherPage ? cfg.classTeacherPage + '?code=' + U.NEW.code : '';
+          const t = a === 'share'
+            ? `ICP for ${st().name}\nCode: ${U.NEW.code}${link ? '\nOpen: ' + link : ''}\n(I will send the PIN separately.)`
+            : `PIN for the ICP code ${U.NEW.code}: ${U.NEW.pin}`;
+          if (navigator.share) { try { await navigator.share({ text: t }); } catch (x) { if (x && x.name !== 'AbortError') { try { await navigator.clipboard.writeText(t); api.toast('Copied. Paste it in Viber or Telegram.'); } catch (y) { prompt('Copy this:', t); } } } }
+          else { try { await navigator.clipboard.writeText(t); api.toast('Copied. Paste it in Viber or Telegram.'); } catch (y) { prompt('Copy this:', t); } }
+          return;
+        }
         if (a === 'copy') { const t = `ICP code: ${U.NEW.code}${cfg.classTeacherPage ? '\nOpen: ' + cfg.classTeacherPage + '?code=' + U.NEW.code : ''}\n(The PIN is sent separately.)`; try { await navigator.clipboard.writeText(t); api.toast('Copied. Send the PIN separately.'); } catch (x) { prompt('Copy this:', t); } return; }
         if (a === 'create') {
           const label = val('icksL'); let subj = val('icksS'); if (subj === '_o') subj = val('icksO');
