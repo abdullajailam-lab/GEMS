@@ -138,7 +138,7 @@
       if (!slot) return;
       const active = U.list.filter(s => s.status === 'active' || s.status === 'locked'), old = U.list.filter(s => !(s.status === 'active' || s.status === 'locked'));
       const waiting = U.items.filter(i => i.status === 'new');
-      slot.innerHTML = `<div class="icks"><h3>Share with a class teacher</h3><div class="mu">They need no account. Give them the code and the PIN separately. They can fill in every part of this student's ICP and choose or edit indicators for their subject only. Their changes save straight into this ICP, and you see a list of what they changed below.</div>
+      slot.innerHTML = `<div class="icks"><h3>Share with a class teacher</h3><div class="mu">They need no account. Give them the code and the PIN separately. They can fill in any part of this student's ICP, and choose or edit indicators for their subject only. They see only what they fill themselves. Their entries go straight into this ICP under their name, and you see a list of what they changed below.</div>
         ${U.err ? `<div class="ick-note" style="background:#FDECEC;border-color:#F5C2C2;color:#991B1B">${E(U.err)}</div>` : ''}
         ${U.NEW ? `<div class="new"><b>Code for ${E(U.NEW.label)}</b><div class="big">${E(U.NEW.code)}</div><div>PIN: <span class="big" style="font-size:22px">${E(U.NEW.pin)}</span></div><div class="mu">Shown only now. Valid until ${E(fmt(U.NEW.expires_at))}.${cfg.classTeacherPage ? ` Link: ${E(cfg.classTeacherPage)}?code=${E(U.NEW.code)}` : ''}</div><div class="btns"><button class="ick-btn sm" data-s="share">Share code and link</button><button class="ick-btn sm" data-s="sharepin">Share PIN</button><button class="ick-btn g sm" data-s="copy">Copy code and link</button><button class="ick-btn g sm" data-s="done">Done</button></div></div>` : ''}
         <div class="ick-g2" style="grid-template-columns:1fr 1fr;margin-top:6px"><label class="ick-f"><span>Class teacher's name</span><input id="icksL" value="${E(U.f.icksL||'')}" placeholder="e.g. Ms Lamha"></label>
@@ -248,7 +248,7 @@
       const d = M.d, box = el.querySelector('#ctKit'); if (!box) return;
       if (ed) { try { ed.destroy(); } catch (e) { } }
       ed = K().mount(box, {
-        icp: clone(d.icp), school: { name: d.school || (d.icp || {})._school || 'Milandhoo School' }, teacher: { name: who(), role: 'Class teacher' },
+        icp: clone(d.icp), school: { name: d.school || (d.icp || {})._school || 'Milandhoo School' }, teacher: { name: d.teacher_label || who(), role: 'Class teacher' },
         student: { name: (d.student || {}).name || '', grade: (d.student || {}).grade || '' }, subject: d.subject || null,
         onChange: () => { M.dirty = true; M.err = ''; status(); clearTimeout(saveT); saveT = setTimeout(() => save(), 3000); },
         onSave: () => { M.dirty = true; save(); }
@@ -270,9 +270,9 @@
       return `<div class="ct-top"><div><small>Shared ICP · shared by ${E(d.owner_name || 'the inclusive education teacher')}</small><div class="nm">${E((d.student || {}).name || '')}</div><small>${E((d.student || {}).grade || '')}</small></div>
           <div class="ct-sj">${sj ? E(sj) : 'All subjects'}</div></div>
         <div class="ct-help"><b>What you can do</b><ul>
-          <li>Fill in or edit <b>every part</b> of this ICP (parts 1–12).</li>
-          <li>In part 7, choose, edit, add or remove ${sj ? `<b>${E(sj)}</b>` : 'any'} indicators and goals.${sj ? ` Goals for other subjects are kept as they are.` : ''}</li>
-          <li>Your changes <b>save straight to GEMS</b> by themselves. The inclusive education teacher sees a list of what you changed.</li></ul></div>
+          <li>Fill in <b>any part</b> of this ICP (parts 1–12). This page shows <b>only what you fill</b>. Other teachers' entries are not shown here.</li>
+          <li>In part 7, choose, edit, add or remove ${sj ? `<b>${E(sj)}</b>` : 'your'} indicators and goals.</li>
+          <li>Everything you fill <b>saves straight to GEMS</b> by itself, under your name. The inclusive education teacher sees all entries together in GEMS.</li></ul></div>
         ${ic.lastBy ? `<div class="mu" style="margin:6px 2px 0">Last saved by ${E(ic.lastBy)}${ic.lastByAt ? ' · ' + E(fmt(ic.lastByAt)) + ' ' + E(tm(ic.lastByAt)) : ''}</div>` : ''}`;
     }
     function draw() {

@@ -337,3 +337,11 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 --     saves straight into gems_icps; refuses a stale version (returns the newest ICP so the page can merge);
 --     with a subject on the code, term outcomes (outs), indicators (goals, goalSubj, goalPerson) of other subjects are kept from GEMS;
 --     stores a change list for the inclusive education teacher (items.kind = 'edit').
+
+-- 2026-12-15 migration icpkit_teacher_layers:
+--   shares.contrib = each mainstream teacher's own layer (only what they filled).
+--   payload()/share_get show the teacher only their layer + student details (teacher_view).
+--   share_save stores the layer and writes it into public.gems_icps:
+--     text boxes -> block "According to <label> (<subject>):" (put_block replaces only that teacher's block)
+--     outs/team/prog/supp/presX rows tagged _by = share id, replaced as theirs
+--     goals with goalPerson = label replaced as theirs; info/dates/links/cats filled only when empty in GEMS
