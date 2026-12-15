@@ -29,7 +29,7 @@
   const PRES = [['English Language', 'އިނގިރޭސި'], ['Dhivehi Language', 'ދިވެހި'], ['Mathematics', 'ހިސާބު'], ['Islam', 'އިސްލާމް'], ['Quran', 'ޤުރުއާން'], ['Others', 'އެހެނިހެން']];
   const LINKS = ['Islam', 'Quran', 'Dhivehi', 'Mathematics', 'English', 'Others'];
   const OSUBJ = ['English', 'Dhivehi', 'Mathematics', 'Islam', 'Quran', 'Others'];
-  const PROGS = ['Mainstream Pullout', 'In-class support', 'School Readiness', 'Early intervention', 'Home schooling', 'Resource room', 'Remedial class', 'Speech and language support'];
+  const PROGS = ['Mainstream Pullout', 'School Readiness', 'Early intervention', 'Home schooling'];
   const FREQ = ['Daily', 'Weekly', '2 times a week', '3 times a week', '4 times a week'];
   function icpScheme(o) {
     const items = [];
