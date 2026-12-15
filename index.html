@@ -12807,7 +12807,12 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
 
 /* ==================== Next academic year locked with a one-time password ==================== */
 (function () {
-  const PWH = 'u2f5w', ph = v => { let h = 7; for (const c of String(v)) h = (h * 131 + c.charCodeAt(0) * 17) % 60466175; return h.toString(36).slice(-5); };
+  // the code is checked on the server; it is not in this file
+  window.gemsCode = async v => {
+    if (!(typeof sbActive === 'function' && sbActive())) return { ok: false, error: 'You need internet to check the code.' };
+    try { const r = await sbReq('/rest/v1/rpc/gems_check_code', { method: 'POST', body: { p_code: String(v || '').trim() } }); return r && typeof r === 'object' ? r : { ok: false, error: 'Could not check the code.' }; }
+    catch (e) { return { ok: false, error: 'Could not check the code. Check the internet.' }; }
+  };
   const st = document.createElement('style');
   st.textContent = `.pw-in{width:100%;height:54px;border:1px solid #C7D2EC;border-radius:14px;text-align:center;font:800 24px inherit;font-family:inherit;letter-spacing:12px;color:#0B1B4D;background:#F8FAFC;margin:10px 0}
 .pw-in.bad{border-color:#FCA5A5;background:#FEF2F2;animation:pwShake .3s}@keyframes pwShake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
@@ -12838,10 +12843,12 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   };
   ACT.pwGo = async () => {
     const i = document.getElementById('pw_in'); if (!i) return;
-    if (ph(i.value.trim()) !== PWH) {
+    const chk = await window.gemsCode(i.value);
+    if (!chk.ok) {
       i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad'); i.value = '';
-      document.getElementById('pw_err').textContent = 'Wrong password. Try again.'; return;
+      document.getElementById('pw_err').textContent = chk.error || 'Wrong code. Try again.'; return;
     }
+    S.pastOk = true;
     const ny = nextY(); close();
     S.year = ''; S.ny = null;
     push('newYear');
@@ -12849,6 +12856,34 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     await ACT.nyStart();
   };
   ACT.nyUndoAsk = () => { close(); ACT.nyUndo(); };
+
+  // opening a past year needs the code
+  const basePick = ACT.yrPick;
+  ACT.yrPick = d => {
+    const cy = DB.yearCur || '2026';
+    if (!d.v || d.v === cy || S.pastOk) return basePick(d);
+    close();
+    document.body.insertAdjacentHTML('beforeend', `<div class="yr-dim" data-a="yrClose"></div><div class="yr-sh"><div class="gr"></div><h3>🔒 ${esc(d.v)} is locked</h3>
+      <p>Enter the code to see ${esc(d.v)} data. It is read only.</p>
+      <input id="pw_in" class="pw-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+      <div class="pw-err" id="pw_err"></div>
+      <button class="sd-btn" data-a="pwPast" data-v="${esc(d.v)}">Open ${esc(d.v)}</button></div>`);
+    const i = document.getElementById('pw_in');
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') ACT.pwPast({ v: d.v }); });
+    setTimeout(() => i.focus(), 50);
+  };
+  ACT.pwPast = async d => {
+    const i = document.getElementById('pw_in'); if (!i) return;
+    const chk = await window.gemsCode(i.value);
+    if (!chk.ok) { i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad'); i.value = ''; document.getElementById('pw_err').textContent = chk.error || 'Wrong code. Try again.'; return; }
+    S.pastOk = true; close(); basePick(d);
+  };
+  const open2 = ACT.yrOpen;
+  ACT.yrOpen = d => {
+    open2(d); if (S.pastOk) return;
+    const cy = DB.yearCur || '2026';
+    document.querySelectorAll('.yr-sh [data-a="yrPick"]').forEach(b => { if (b.dataset.v !== cy) { const sm = b.querySelector('small'); if (sm) sm.textContent = '🔒 Code needed · read only'; } });
+  };
 })();
 
 /* ==================== Sign-in (clean white): logo row, greeting, soft fields, motto ==================== */
