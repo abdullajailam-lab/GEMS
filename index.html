@@ -13811,10 +13811,25 @@ ACT.rbSign = d => {
   const CACHE = 'gems-icps';
   const cache = () => { try { return JSON.parse(localStorage.getItem(CACHE) || '{}'); } catch (e) { return {}; } };
   const cachePut = (id, o) => { const c = cache(); c[id] = o; try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch (e) { } };
-  async function cloudGet(id) {
+  const seenV = {}, baseD = {};   // the cloud version each open ICP is based on, to merge changes made by mainstream teachers
+  const jclone = x => x == null ? x : JSON.parse(JSON.stringify(x));
+  const sameT = (a, b) => !!a && !!b && new Date(a).getTime() === new Date(b).getTime();
+  async function cloudRow(id) {
     if (typeof sbActive !== 'function' || !sbActive()) return null;
     const rows = await sbReq('/rest/v1/gems_icps?select=data,updated_at&student_id=eq.' + encodeURIComponent(id));
-    return rows && rows[0] ? rows[0].data : null;
+    return rows && rows[0] ? rows[0] : null;
+  }
+  async function cloudGet(id) {
+    const r = await cloudRow(id); if (!r) return null;
+    seenV[id] = r.updated_at; baseD[id] = jclone(r.data); return r.data;
+  }
+  async function mergeRemote(rows) {
+    for (const r of rows) {
+      let cur = null; try { cur = await cloudRow(r.student_id); } catch (e) { continue; }
+      if (!cur || !seenV[r.student_id] || sameT(cur.updated_at, seenV[r.student_id]) || !window.IcpShare || !IcpShare.mergeIcp) continue;
+      r.data = IcpShare.mergeIcp(baseD[r.student_id] || {}, r.data, cur.data);
+      if (ed && hostSid === r.student_id) { ed.set(jclone(r.data)); ed.toast((cur.data.lastBy || 'Someone') + ' also changed this ICP. Both changes are kept.'); }
+    }
   }
   const pend = {}; let putT = null, saving = null;
   async function cloudFlush() {
@@ -13823,11 +13838,20 @@ ACT.rbSign = d => {
     const rows = Object.keys(pend).map(k => ({ student_id: k, data: pend[k], updated_at: new Date().toISOString() }));
     if (!rows.length) return true;
     Object.keys(pend).forEach(k => delete pend[k]);
+    try { await mergeRemote(rows); } catch (e) { console.warn('ICP merge', e); }
     saving = sbUpsert('gems_icps', rows, 'student_id');
-    try { await saving; return true; } catch (e) { rows.forEach(r => { if (!pend[r.student_id]) pend[r.student_id] = r.data; }); console.warn('ICP cloud save', e); return false; } finally { saving = null; }
+    try { await saving; rows.forEach(r => { seenV[r.student_id] = r.updated_at; baseD[r.student_id] = jclone(r.data); cachePut(r.student_id, r.data); }); return true; } catch (e) { rows.forEach(r => { if (!pend[r.student_id]) pend[r.student_id] = r.data; }); console.warn('ICP cloud save', e); return false; } finally { saving = null; }
   }
   function keep(id, o) { o.gemsSaved = new Date().toISOString(); cachePut(id, o); pend[id] = o; clearTimeout(putT); putT = setTimeout(cloudFlush, 1500); }
   window.addEventListener('pagehide', () => { if (Object.keys(pend).length) cloudFlush(); });
+  async function pullRemote() {
+    const sid = hostSid; if (!ed || !sid || pend[sid] || saving) return;
+    let r = null; try { r = await cloudRow(sid); } catch (e) { return; }
+    if (!r || !ed || hostSid !== sid || pend[sid] || sameT(r.updated_at, seenV[sid])) return;
+    seenV[sid] = r.updated_at; baseD[sid] = jclone(r.data); cachePut(sid, r.data); ed.set(jclone(r.data)); drawBar();
+    if (r.data && r.data.lastBy) ed.toast('Updated with changes from ' + r.data.lastBy);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullRemote(); });
 
   /* ---- 5. the ICP page (stack 'icp:<student id>'). The editor lives in its own box, kept across re-renders. ---- */
   let ed = null, host = null, hostSid = null, opening = null;
@@ -13867,13 +13891,14 @@ ACT.rbSign = d => {
         url: sbBase(), key: sbKey(),
         getToken: async () => { const x = sbSession(); if (!x) throw new Error('Please sign in again.'); try { const p = JSON.parse(atob(x.access.split('.')[1])); if (p.exp * 1000 < Date.now() + 60000) await sbRefresh(); } catch (e) { } return sbSession().access; },
         studentId: sid,
+        onLoad: () => pullRemote(),
         classTeacherPage: location.origin + '/icp/class-teacher.html'
       });
     }
     const kitBox = host.querySelector('.gi-kit'); kitBox.innerHTML = '';
     ed = IcpKit.mount(kitBox, opts);
     if (!icp) { ed.update(o => fromStudent(o, s, false)); const keys = gemsKeys(s); if (keys.length) ed.addIndicators(keys, tname); setTimeout(() => { silent = false; }, 900); }
-    else if (filledNow) keep(sid, ed.get());
+    else if (filledNow || JSON.stringify(ed.get().goalSubj || {}) !== JSON.stringify(icp.goalSubj || {}) || JSON.stringify(ed.get()._cur || []) !== JSON.stringify(icp._cur || [])) keep(sid, ed.get());
     drawBar();
     if (cloudErr) ed.toast('Could not reach the cloud, so this ICP is from this device.');
     place();

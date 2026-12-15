@@ -52,6 +52,17 @@
   const keyOf = (oid, i) => oid + '#' + i;
   const parseKey = k => { const m = /^(.*)#(\d+)$/.exec(k || ''); return m ? [m[1], +m[2]] : [null, -1]; };
   const indOf = k => { const [oid, i] = parseKey(k), c = curById(oid); return c && c.ind[i] != null ? { key: k, c, i, text: c.ind[i], subj: c.s, g: c.g, code: c.c, out: c.o } : null; };
+  const baseIds = () => { const b = BASE(); if (!baseIds.s || baseIds.n !== b.length) { baseIds.s = new Set(b.map(c => c.id)); baseIds.n = b.length; } return baseIds.s; };
+  /* keep an ICP readable on any device: the subject of every indicator (goalSubj) and a copy of outcomes that are not in the national curriculum (_cur) */
+  function embed(o) {
+    if (!o || !Array.isArray(o.goals)) return o;
+    const gs = Object.assign({}, o.goalSubj || {}), cur = [], ids = new Set(o.goals.map(k => parseKey(k)[0]));
+    o.goals.forEach(k => { const x = indOf(k); if (!x) return; gs[k] = x.subj; const id = parseKey(k)[0]; if (!baseIds().has(id) && !cur.some(c => c.id === id)) cur.push({ id, s: x.c.s, g: x.c.g, st: x.c.st || '', c: x.c.c || '', o: x.c.o, ind: x.c.ind.slice() }); });
+    (o._cur || []).forEach(c => { if (c && c.id && ids.has(c.id) && !cur.some(x => x.id === c.id)) cur.push(c); });
+    Object.keys(gs).forEach(k => { if (!o.goals.includes(k)) delete gs[k]; });
+    o.goalSubj = gs; o._cur = cur; return o;
+  }
+  const learn = o => { (o && o._cur || []).forEach(c => { if (c && c.id && Array.isArray(c.ind) && !curById(c.id)) extra.push(c); }); };
 
   const STOPW = new Set('a an the and or of to in on for with by as at is are be using use uses from up its their his her them they it this that these those into onto than then simple'.split(' '));
   const toks = t => new Set((String(t).toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 1 && !STOPW.has(w)));
@@ -215,6 +226,7 @@
   }
 
   function autoFill(o) {
+    try { embed(o); } catch (e) { }
     try {
       (o && o.outs || []).forEach(b => {
         if (!b) return;
@@ -267,10 +279,10 @@
     const person = opt.person || ((o.team || [])[0] || {}).n || '';
     const xs = [], seen = new Set();
     (o.goals || []).forEach(k => { const x = indOf(k); if (!x || seen.has(x.text)) return; seen.add(x.text); xs.push(x); });
-    const goalTexts = new Set(xs.map(x => x.text.trim()));
+    const goalTexts = new Set(xs.map(x => x.text.trim())), unk = (o.goals || []).some(k => !indOf(k));
     const oKey = t => String(t || '').replace(/^(Strand:[^\n]*\n)?(Sub-strand:[^\n]*\n)?(ދާއިރާ:[^\n]*\n)?/, '').replace(/^([^\s:]+): /, '$1 ').trim();
     const prev = {}; o.outs.forEach(b => { if (b.auto || b.o1) { const k = (b.subj || '') + '|' + oKey(b.o1); prev[k] = prev[k] || b; prev[k + '|' + (b.person || '')] = b; } });
-    const keep = o.outs.filter(b => { if (b.auto) return false; const ls = [...lines0(b.i1), ...lines0(b.i2)]; const any = ls.length || String(b.o1 || '').trim() || String(b.o2 || '').trim(); if (!any) return false; return !(ls.length && ls.every(l => goalTexts.has(l))); });
+    const keep = o.outs.filter(b => { if (b.auto) return unk && ![...lines0(b.i1), ...lines0(b.i2)].every(l => goalTexts.has(l)); const ls = [...lines0(b.i1), ...lines0(b.i2)]; const any = ls.length || String(b.o1 || '').trim() || String(b.o2 || '').trim(); if (!any) return false; return !(ls.length && ls.every(l => goalTexts.has(l))); });
     const blocks = [];
     SUBJ4.forEach(sj => {
       const mine = xs.filter(x => x.subj === sj), groups = [], gi = {};
@@ -614,7 +626,7 @@
     if (!el) throw new Error('ICP Kit: element not found');
     opt = Object.assign({ school: {}, teacher: {}, student: {} }, opt || {});
     injectCss();
-    let o = norm0(opt.icp || create(opt.student, opt), opt);
+    learn(opt.icp); let o = norm0(opt.icp || create(opt.student, opt), opt);
     if (o.goals.length && !o.outs.some(b => b.auto)) syncGoals(o, { person: opt.teacher.name });
     autoFill(o);
     const U = { view: 'form', pk: null, arm: '', open: {} };
@@ -641,10 +653,12 @@
         <div class="ick-g2">${F('info.nid', 'NID', 'އައިޑީ ނަންބަރު')}${F('info.index', 'Index', 'އިންޑެކްސް')}</div>${F('info.grade', 'Present grade', 'މިހާރު ހުރި ގްރޭޑް')}
         ${F('info.regProg', 'Registered Inclusive Education Program', 'ރަޖިސްޓްރީ ކުރެވިފައިވާ އިންކްލޫސިވް އެޑިޔުކޭޝަން ޕްރޮގްރާމް')}${F('info.altProg', 'Alternative Inclusive Education Program / Inclusion Support Program')}${F('info.devDate', 'ICP developed date', 'އައިސީޕީ ހެދުނު ތާރީޚް', 'date')}`;
       const sec3 = `<div class="ick-note" style="margin-top:4px">Tap once for <b>Diagnosed</b>, again for <b>Suspected</b> (referral by inclusion committee), again to clear.</div><div class="ick-cats">${CATS.map((c, i) => { const v = o.cats[i] || ''; return `<button class="ick-cat ${v}" data-k="cat" data-v="${i}"><span><b>${E(c[0])}</b>${c[1] ? `<i class="dv">${E(c[1])}</i>` : ''}</span><em>${v === 'D' ? 'Diagnosed' : v === 'S' ? 'Suspected' : '—'}</em></button>`; }).join('')}</div>${F('catOther', 'Others (describe)', 'އެހެނިހެން')}`;
-      const outs = o.outs.map((x, i) => `<div class="ick-out"><div class="hd"><b>Goal ${i + 1} · ${E(x.subj || '')}<small>${E(String(x.o1 || 'No outcome yet').split('\n').pop().slice(0, 90))}</small></b><button class="ick-btn g sm ${U.arm === 'o' + i ? 'ick-arm' : ''}" data-k="outDel" data-v="${i}">${U.arm === 'o' + i ? 'Tap again to remove' : 'Remove goal'}</button></div>
-        <div class="ick-g3"><label class="ick-f"><span>Subject <i class="dv" style="display:inline">މާއްދާ</i></span><select data-f="outs.${i}.subj">${OSUBJ.concat(OSUBJ.includes(x.subj) || !x.subj ? [] : [x.subj]).map(s => `<option ${x.subj === s ? 'selected' : ''}>${E(s)}</option>`).join('')}</select></label>${F(`outs.${i}.grade`, 'Outcome derived grade')}${F(`outs.${i}.person`, 'Responsible person')}</div>
+      const lockS = opt.subject ? String(opt.subject).toLowerCase() : '', mineOut = x => !lockS || String(x.subj || '').toLowerCase() === lockS, nOut = o.outs.filter(mineOut).length, nOther = o.outs.length - nOut;
+      const outs = o.outs.map((x, i) => !mineOut(x) ? '' : `<div class="ick-out"><div class="hd"><b>Goal ${i + 1} · ${E(x.subj || '')}<small>${E(String(x.o1 || 'No outcome yet').split('\n').pop().slice(0, 90))}</small></b><button class="ick-btn g sm ${U.arm === 'o' + i ? 'ick-arm' : ''}" data-k="outDel" data-v="${i}">${U.arm === 'o' + i ? 'Tap again to remove' : 'Remove goal'}</button></div>
+        <div class="ick-g3"><label class="ick-f"><span>Subject <i class="dv" style="display:inline">މާއްދާ</i></span><select data-f="outs.${i}.subj">${(lockS ? [opt.subject] : OSUBJ.concat(OSUBJ.includes(x.subj) || !x.subj ? [] : [x.subj])).map(s => `<option ${x.subj === s ? 'selected' : ''}>${E(s)}</option>`).join('')}</select></label>${F(`outs.${i}.grade`, 'Outcome derived grade')}${F(`outs.${i}.person`, 'Responsible person')}</div>
         ${OF.filter(([k]) => !(x.no2 && (k === 'o2' || k === 'i2'))).map(([k, l, d]) => F(`outs.${i}.${k}`, l, d, 'ta') + ((k === 'i1' || k === 'i2') ? chips(x, k) : '') + (k === 'i1' && !x.auto ? (x.no2 ? `<button class="ick-btn g w" style="margin:8px 0" data-k="o2Add" data-v="${i}">+ Add outcome 2 and indicators</button>` : '') : '')).join('')}</div>`).join('');
-      const pick = `<button class="ick-pick" data-k="pk"><b>＋</b><span><b>Choose outcomes and indicators</b><small>From the national curriculum · the outcome, criteria, procedures and methods fill in by themselves</small></span></button>`;
+      const canPick = !opt.subject || SUBJ4.includes(opt.subject);
+      const pick = !canPick ? '' : `<button class="ick-pick" data-k="pk"><b>＋</b><span><b>Choose outcomes and indicators</b><small>From the national curriculum · the outcome, criteria, procedures and methods fill in by themselves</small></span></button>`;
       const presX = (o.presX || []).map((x, i) => `<div class="ick-row"><div class="ick-g2" style="grid-template-columns:1fr">${F('presX.' + i + '.n', 'Subject')}${F('presX.' + i + '.t', 'Present level', '', 'ta')}</div><button class="ick-x" data-k="presDel" data-v="${i}" aria-label="Remove subject">×</button></div>`).join('');
       const tm = (o.team || []).map((r, i) => [r, i]).filter(([r]) => String(r.n || '').trim());
       const sig = `<div class="ick-sg"><h4>Signatures</h4>${tm.length ? tm.map(([r, i]) => `<div class="r"><div class="who"><b>${E(r.n)}</b><small>${E(r.des || '')}${r.sigAt ? ' · signed ' + E(new Date(r.sigAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })) : ''}</small></div>${r.sig ? `<img src="${r.sig}" alt="Signature"><button class="ick-btn g sm" data-k="sigDel" data-v="${i}">×</button>` : `<button class="ick-btn sm" data-k="sign" data-v="${i}">✍ Sign</button>`}</div>`).join('') : '<div style="color:var(--mu);font-size:13.5px">Type a name above, then a Sign button appears for that person.</div>'}</div>`;
@@ -659,7 +673,7 @@
       ${SEC(4, 'Identified developmental delays', 'ހެދިބޮޑުވުމުގައި ފާހަގަކުރެވިފައިވާ ލަސްކަން', parts[3], DELAYS.map((d, i) => F('delays.' + i, d[0], d[1], 'ta')).join(''))}
       ${SEC(5, 'Student skills, strengths & interest', 'ދަރިވަރުގެ ހުނަރާއި ގާބިލުކަން އަދި ޝައުޤު', parts[4], COMP.map((d, i) => F('comp.' + i, d[0], d[1], 'ta')).join(''))}
       ${SEC(6, 'Present levels of educational performance', 'ތަޢުލީމީ ފެންވަރު މިހާރު ހުރި މިންވަރު', parts[5], PRES.slice(0, 5).map((d, i) => F('pres.' + i, d[0], d[1], 'ta')).join('') + presX + `<button class="ick-btn g w" style="margin-top:10px" data-k="presAdd">＋ Add a subject</button>` + F('pres.5', PRES[5][0], PRES[5][1], 'ta'))}
-      ${SEC(7, 'Measurable term outcomes', 'ޓާމަށް ކަނޑައެޅޭ ލަނޑުދަނޑިތައް', parts[6], pick + (o.outs.length ? outs : '<div class="ick-empty">No goals yet. Tap Choose outcomes and indicators.</div>') + `<button class="ick-btn g w" style="margin-top:8px" data-k="outAdd">+ Add a goal by hand</button>`)}
+      ${SEC(7, 'Measurable term outcomes', 'ޓާމަށް ކަނޑައެޅޭ ލަނޑުދަނޑިތައް', parts[6], pick + (nOut ? outs : `<div class="ick-empty">No ${lockS ? E(opt.subject) + ' ' : ''}goals yet.${canPick ? ' Tap Choose outcomes and indicators.' : ' Tap Add goal.'}</div>`) + (lockS && nOther ? `<div class="ick-note">${nOther} goal${nOther === 1 ? '' : 's'} for other subjects ${nOther === 1 ? 'is' : 'are'} kept as they are. You can change ${E(opt.subject)} goals only.</div>` : '') + `<button class="ick-btn g w" style="margin-top:8px" data-k="outAdd">+ Add a goal by hand</button>`)}
       ${SEC(8, 'Links of checklists for grade level subjects', 'ގްރޭޑް ލެވެލް މާއްދާތަކުގެ ޗެކްލިސްޓްތަކުގެ ލިންކުތައް', parts[7], `<div class="ick-g2">${LINKS.map((l, i) => F('links.' + i, l)).join('')}</div>`)}
       ${SEC(9, 'Accessible learning support', 'އުނގެނުމަށް ބޭނުންވާ އިތުރު އެހީތެރިކަން', parts[8], F('env', '1. Accessible learning environment', 'އުނގެނުމަށް ފަހި މާހައުލު', 'ta') + `<div class="ick-g2">${F('mat', '2. Learning materials', 'އުނގެނުމަށް ބޭނުންވާނެ ތަކެތި', 'ta')}${F('adult', 'Adult support', 'ބޮޑުމީހެއްގެ އެހީ', 'ta')}</div>` + F('method', '3. Methodology / delivery of instruction', 'ކިޔަވައިދިނުމުގެ ވައްޓަފާޅި', 'ta') + F('assess', 'Assessment / test modification', 'ވަޒަން ކުރުމުގައި ގެންނަންޖެހޭ ބަދަލުތައް', 'ta') + F('exam', 'School exam', '', 'ta') + F('olevel', 'Exam / O’Level access arrangement', '', 'ta'))}
       ${SEC(10, 'Inclusive education program & services', 'އިންކްލޫސިވް އެޑިޔުކޭޝަން ޕްރޮގްރާމް', parts[9], `<div class="ick-sub">Details of Inclusive Education Program</div>` + rows('prog', [['p', 'Program'], ['s', 'Subject'], ['w', 'Weekly / daily'], ['t', 'Time'], ['l', 'Location'], ['d', 'Initiation date', 'date']], 1) + `<div class="ick-sub">Supplementary services</div>` + rows('supp', [['t', 'Type of support & service provider'], ['time', 'Time'], ['dur', 'Duration']], 1))}
@@ -691,7 +705,7 @@
         }).join('') : `<div class="ick-empty">No outcomes for ${E(p.subj)} ${p.g === 'Foundation' ? 'Foundation' : 'Grade ' + p.g} yet. Tap <b>+ Add outcome</b> to add one from your syllabus.</div>`);
       }
       return `<div class="ick-pk-top"><button class="ick-btn g sm" data-k="pkClose">‹ Back to ICP</button><b>Choose outcomes and indicators</b></div>
-        <div class="ick-seg">${SUBJ4.map(s => `<button class="${p.subj === s ? 'on' : ''}" data-k="pkSubj" data-v="${s}">${s === 'Mathematics' ? 'Maths' : s}</button>`).join('')}</div>
+        <div class="ick-seg">${(opt.subject ? SUBJ4.filter(s => s === opt.subject) : SUBJ4).map(s => `<button class="${p.subj === s ? 'on' : ''}" data-k="pkSubj" data-v="${s}">${s === 'Mathematics' ? 'Maths' : s}</button>`).join('')}</div>
         <div class="ick-gr">${GR.map(g => `<button class="${p.g === g ? 'on' : ''} ${lockG(g) ? 'lk' : ''}" data-k="pkG" data-v="${g}">${g === 'Foundation' ? 'KG' : 'G' + g}${lockG(g) ? ' 🔒' : ''}</button>`).join('')}</div>
         ${mx != null ? `<div class="ick-lockn">Grades above ${mx === 0 ? 'KG' : 'Grade ' + mx} (the student's grade) are locked. Lower grades can be added.</div>` : '<div class="ick-lockn">Type the student\'s grade in part 1 to lock the grades above it.</div>'}
         <div class="ick-tabs"><button class="${p.tab !== 'new' ? 'on' : ''}" data-k="pkTab" data-v="cur">Curriculum</button><button class="${p.tab === 'new' ? 'on' : ''}" data-k="pkTab" data-v="new">+ Add outcome</button></div>
@@ -744,7 +758,7 @@
       rowDel: d => { const [k, i] = d.v.split('|'); o[k].splice(+i, 1); changed(); draw(); },
       presAdd: () => { o.presX.push({ n: '', t: '' }); changed(); draw(); },
       presDel: d => { if (!confirm('Remove this subject?')) return; o.presX.splice(+d.v, 1); changed(); draw(); },
-      outAdd: () => { o.outs.push({ subj: 'English', grade: '', person: opt.teacher.name || '', no2: true }); changed(); draw(); },
+      outAdd: () => { o.outs.push({ subj: opt.subject || 'English', grade: '', person: opt.teacher.name || '', no2: true }); changed(); draw(); },
       o2Add: d => { o.outs[+d.v].no2 = false; draw(); },
       outDel: d => {
         const i = +d.v; if (U.arm !== 'o' + i) { U.arm = 'o' + i; draw(); setTimeout(() => { if (U.arm === 'o' + i) { U.arm = ''; draw(); } }, 3000); return; }
@@ -756,9 +770,9 @@
       indDel: d => { removeIndicator(o, d.v); changed(); draw(); },
       sign: d => sign(+d.v),
       sigDel: d => { if (!confirm('Remove this signature?')) return; delete o.team[+d.v].sig; delete o.team[+d.v].sigAt; changed(); draw(); },
-      pk: () => { const mx = maxG(); U.pk = { subj: 'English', g: mx == null ? '1' : mx === 0 ? 'Foundation' : String(Math.min(6, mx)), q: '', sel: [], open: {}, tab: 'cur' }; U.view = 'picker'; draw(); topOf(); },
+      pk: () => { if (opt.subject && !SUBJ4.includes(opt.subject)) return toast('There is no curriculum list for ' + opt.subject + '. Tap Add goal in part 7.'); const mx = maxG(); U.pk = { subj: opt.subject || 'English', g: mx == null ? '1' : mx === 0 ? 'Foundation' : String(Math.min(6, mx)), q: '', sel: [], open: {}, tab: 'cur' }; U.view = 'picker'; draw(); topOf(); },
       pkClose: () => { U.view = 'form'; U.pk = null; draw(); },
-      pkSubj: d => { U.pk.subj = d.v; U.pk.open = {}; draw(); }, pkTab: d => { U.pk.tab = d.v; draw(); },
+      pkSubj: d => { if (opt.subject && d.v !== opt.subject) return; U.pk.subj = d.v; U.pk.open = {}; draw(); }, pkTab: d => { U.pk.tab = d.v; draw(); },
       pkG: d => { const mx = maxG(); if (mx != null && gNum(d.v) > mx) return toast((d.v === 'Foundation' ? 'KG' : 'Grade ' + d.v) + ' is above this student\'s grade. Only ' + (mx === 0 ? 'KG' : 'Grade ' + mx + ' and lower') + ' can be added.'); U.pk.g = d.v; U.pk.open = {}; draw(); },
       pkOpen: d => { U.pk.open[d.v] = !U.pk.open[d.v]; draw(); },
       pkTog: d => { if (o.goals.includes(d.v)) return toast('Already in the ICP. Remove it in part 7.'); const s = U.pk.sel, i = s.indexOf(d.v); if (i >= 0) s.splice(i, 1); else s.push(d.v); draw(); },
@@ -782,7 +796,7 @@
     el.addEventListener('click', onClick); el.addEventListener('input', onInput); el.addEventListener('change', onChange);
     window.addEventListener('resize', fitPrev);
     const api = {
-      get: () => o, set: x => { o = norm0(x, opt); autoFill(o); draw(); },
+      get: () => o, set: x => { learn(x); o = norm0(x, opt); autoFill(o); draw(); },
       refresh: () => draw(), openPicker: () => A.pk(), preview: () => A.prev(),
       update: fn => { fn(o); autoFill(o); changed(); draw(); },
       addIndicators: (keys, person) => { addIndicators(o, keys, { person: person || opt.teacher.name }); changed(); draw(); },

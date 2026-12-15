@@ -328,3 +328,12 @@ grant execute on function public.icpkit_share_open(text, text), public.icpkit_sh
 -- (applied as migration icpkit_show_code_pin_again: adds shares.code_show / shares.pin_show, stores them in share_create,
 --  returns them in share_list for active codes only, and adds share_renew + public.icpkit_share_renew)
 alter table icpkit_private.shares add column if not exists code_show text, add column if not exists pin_show text;
+
+-- 2026-12-15: mainstream teachers edit the real GEMS ICP (public.gems_icps) directly -----------------------------------
+-- Applied as Supabase migrations icpkit_direct_edit_gems_icp and icpkit_share_save_version_compare:
+--   payload()       returns the full GEMS ICP and its version (gems_icps.updated_at)
+--   share_create()  needs the ICP saved in gems_icps
+--   share_save(token, data, version, author, summary) / public.icpkit_share_save:
+--     saves straight into gems_icps; refuses a stale version (returns the newest ICP so the page can merge);
+--     with a subject on the code, term outcomes (outs), indicators (goals, goalSubj, goalPerson) of other subjects are kept from GEMS;
+--     stores a change list for the inclusive education teacher (items.kind = 'edit').
