@@ -350,3 +350,7 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 --   Deleting an ICP needs the delete code (only its hash is stored, in icpkit_private.settings).
 --   public.gems_icp_delete(student, code) deletes the ICP and all its shares, sessions, items, log and old copies.
 --   Direct DELETE on gems_icps is no longer allowed. 5 wrong codes = 15 minute wait.
+
+-- 2026-12-15 icpkit_medical_class_teacher_section: mainstream teachers can fill part 2 again;
+--   their points go under the one heading "According to the class Teacher/s:" (put_ct_lines),
+--   replacing only that teacher's own earlier points. Parts 3 and 9 stay hidden/blocked.

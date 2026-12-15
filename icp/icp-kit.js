@@ -678,7 +678,7 @@
       ${pick}
       <div class="ick-note">For the ICP you only choose indicators (part 7). The outcome with its strand and code, assessment criteria, procedures and methods fill in by themselves, in English or Dhivehi. You can edit every box.</div>
       ${SEC(1, 'Student details', 'ދަރިވަރުގެ މަޢުލޫމާތު', parts[0], sec1)}
-      ${hideP(2) ? '' : SEC(2, 'Medical alerts, background and history', 'ދަރިވަރާއި ގުޅޭގޮތުން ފާހަގަކުރެވޭ މުހިއްމު ކަންކަން', parts[1], F('medical', 'Any medical alerts / medications, family history or background information', '', 'ta'))}
+      ${hideP(2) ? '' : SEC(2, 'Medical alerts, background and history', 'ދަރިވަރާއި ގުޅޭގޮތުން ފާހަގަކުރެވޭ މުހިއްމު ކަންކަން', parts[1], (opt.medicalNote ? `<div class="ick-note" style="margin-top:4px">${opt.medicalNote}</div>` : '') + F('medical', opt.medicalLabel || 'Any medical alerts / medications, family history or background information', '', 'ta'))}
       ${hideP(3) ? '' : SEC(3, 'Categories of complex learning profile', 'ޝާމިލުކުރުމުގެ ގިންތިތައް', parts[2], sec3)}
       ${SEC(4, 'Identified developmental delays', 'ހެދިބޮޑުވުމުގައި ފާހަގަކުރެވިފައިވާ ލަސްކަން', parts[3], DELAYS.map((d, i) => F('delays.' + i, d[0], d[1], 'ta')).join(''))}
       ${SEC(5, 'Student skills, strengths & interest', 'ދަރިވަރުގެ ހުނަރާއި ގާބިލުކަން އަދި ޝައުޤު', parts[4], COMP.map((d, i) => F('comp.' + i, d[0], d[1], 'ta')).join(''))}
