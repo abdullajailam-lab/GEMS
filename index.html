@@ -11579,7 +11579,7 @@ function delPurge() {
 .sd-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.sd-acts button{background:#fff;border:1px solid #EBEEF3;border-radius:14px;padding:10px 4px;font-size:12px;font-weight:600;color:#1E3A8A;font-family:inherit}
 .sd-acts button.on{background:#1E3A8A;color:#fff;border-color:#1E3A8A}
 .sd-acts svg{display:block;margin:0 auto 4px;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.sd-seg{display:flex;background:#E9EDF3;border-radius:13px;padding:3px;margin-top:14px}.sd-seg button{flex:1;border:0;background:none;font-family:inherit;text-align:center;padding:8px 2px;font-size:12.5px;font-weight:600;color:#64748B;border-radius:10px}.sd-seg .on{background:#fff;color:#0F172A;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.sd-seg{display:flex;background:#E9EDF3;border-radius:13px;padding:3px;margin-top:14px}.sd-seg button{flex:1;min-width:0;border:0;background:none;font-family:inherit;text-align:center;padding:8px 1px;font-size:12px;font-weight:600;color:#64748B;border-radius:10px}.sd-seg .on{background:#fff;color:#0F172A;box-shadow:0 1px 3px rgba(15,23,42,.08)}
 .sd-sec{font-size:11px;font-weight:700;color:#64748B;margin:16px 6px 8px;letter-spacing:.6px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}.sd-sec button{text-transform:none;letter-spacing:0;color:#1E3A8A;font-size:12.5px;font-weight:700;border:0;background:none;font-family:inherit}
 .sd-card{background:#fff;border:1px solid #EBEEF3;border-radius:18px;overflow:hidden}
 .sd-r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid #F1F3F7;font-size:13.5px}.sd-r:first-child{border:0}.sd-r>span{color:#64748B;flex:none}.sd-r b{font-weight:600;text-align:right;margin-left:auto}
@@ -11684,6 +11684,26 @@ function delPurge() {
       <button class="sd-btn" data-a="stack" data-v="rdStu:${esc(s.id)}">Open reading page</button>`;
   }
 
+  // Academic level per subject: E English, D Dhivehi, M Maths; L1 Beginning … L4 Near grade level
+  const ACAD_SUB = [['E', 'English'], ['D', 'Dhivehi'], ['M', 'Maths']], ACAD_NM = { 1: 'Beginning', 2: 'Early', 3: 'Developing', 4: 'Near grade level' };
+  const acadOf = s => { const o = {}; ACAD_SUB.forEach(([k]) => { const m = String(s.acad || '').match(new RegExp(k + ':\\s*L(\\d)')); o[k] = m ? +m[1] : 0; }); return o; };
+  function tabAcad(s) {
+    const lv = acadOf(s);
+    const row = ([k, l]) => `<div class="sd-r" style="display:block"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="color:#64748B">${l}</span><b>${lv[k] ? 'Level ' + lv[k] + ' · ' + ACAD_NM[lv[k]] : 'Not set'}</b></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px">${[1, 2, 3, 4].map(i => `<button data-a="sdAcad" data-v="${esc(s.id)}|${k}|${i}" style="border:1px solid ${lv[k] === i ? '#1B3A7A' : '#E2E8F0'};background:${lv[k] === i ? '#1B3A7A' : '#fff'};color:${lv[k] === i ? '#fff' : '#334155'};border-radius:10px;padding:8px 2px;font:inherit;font-size:12px;font-weight:600;line-height:1.2">L${i}<br><span style="font-weight:500;font-size:10.5px;opacity:.85">${ACAD_NM[i]}</span></button>`).join('')}</div>
+      <div class="sd-lv">${[1, 2, 3, 4].map(i => `<i class="${i <= lv[k] ? 'on' : ''}"></i>`).join('')}</div></div>`;
+    return `<div class="sd-sec">Academic level</div><div class="sd-card">${ACAD_SUB.map(row).join('')}</div>
+      <div class="sub" style="margin:8px 4px 0;font-size:12px;color:#64748B">Tap a level to change it. It saves straight away. L1 Beginning · L2 Early · L3 Developing · L4 Near grade level.</div>`;
+  }
+  ACT.sdAcad = d => {
+    const [id, k, v] = String(d.v).split('|'); const st = DB.students.find(x => x.id === id); if (!st) return;
+    const lv = acadOf(st); lv[k] = +v;
+    st.acad = ACAD_SUB.filter(([x]) => lv[x]).map(([x]) => x + ': L' + lv[x]).join(' · ');
+    save(); render();
+    if (typeof sbActive === 'function' && sbActive()) sbUpsert('gems_students', [sbStudentRow(st)], 'id').then(() => toast('Academic level saved')).catch(() => toast('Saved on this phone. It will sync when online.'));
+    else toast('Academic level saved');
+  };
+
   ACT.sdTab = d => { try { keepStudent(); } catch (e) { } S.sdTab = d.v; window.scrollTo(0, 0); render(); };
   ACT.sdMon = d => { try { keepStudent(); } catch (e) { } const b = S.sdMon || today().slice(0, 7); const [y, m] = b.split('-').map(Number); const x = new Date(y, m - 1 + Number(d.v), 1); S.sdMon = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); render(); };
   const prevPush = push;
@@ -11714,12 +11734,12 @@ function delPurge() {
     });
     const a = attOf(id);
     const acts = `<div class="sd-acts"><button class="${tab === 'edit' ? 'on' : ''}" data-a="sdTab" data-v="${tab === 'edit' ? 'profile' : 'edit'}">${ic('edit')}${tab === 'edit' ? 'Close edit' : 'Edit'}</button><button data-a="stack" data-v="reportbook:${esc(id)}">${ic('book')}Report book</button><button data-a="sdPdf" data-v="${esc(id)}">${ic('pdf')}PDF</button></div>`;
-    const seg = `<div class="sd-seg">${[['profile', 'Profile'], ['goals', 'Goals'], ['att', 'Attendance'], ['read', 'Reading']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="sdTab" data-v="${k}">${l}</button>`).join('')}</div>`;
+    const seg = `<div class="sd-seg">${[['profile', 'Profile'], ['goals', 'Goals'], ['acad', 'Academic'], ['att', 'Attendance'], ['read', 'Reading']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="sdTab" data-v="${k}">${l}</button>`).join('')}</div>`;
     const hide = x => `<div style="display:none">${x}</div>`;
     let body;
     if (tab === 'edit') body = `<div class="sd-sec">Edit student</div>${fields}${hide(goals)}${saveRow}${other}`;
     else if (tab === 'goals') body = tabGoals(s) + `<div style="margin-top:12px">${goals}</div>${hide(fields)}${saveRow}${other}`;
-    else body = (tab === 'att' ? tabAtt(s, a) : tab === 'read' ? tabRead(s) : tabProfile(s)) + hide(fields + goals + saveRow) + other;
+    else body = (tab === 'att' ? tabAtt(s, a) : tab === 'read' ? tabRead(s) : tab === 'acad' ? tabAcad(s) : tabProfile(s)) + hide(fields + goals + saveRow) + other;
     return `<div class="sd">${hero(s, a, tab === 'profile' || tab === 'edit' ? '' : tab === 'att' ? 'att' : 'x')}${acts}${seg}${body}</div>`;
   };
 
