@@ -29,6 +29,8 @@
   const PRES = [['English Language', 'އިނގިރޭސި'], ['Dhivehi Language', 'ދިވެހި'], ['Mathematics', 'ހިސާބު'], ['Islam', 'އިސްލާމް'], ['Quran', 'ޤުރުއާން'], ['Others', 'އެހެނިހެން']];
   const LINKS = ['Islam', 'Quran', 'Dhivehi', 'Mathematics', 'English', 'Others'];
   const OSUBJ = ['English', 'Dhivehi', 'Mathematics', 'Islam', 'Quran', 'Others'];
+  const PROGS = ['Mainstream Pullout', 'In-class support', 'School Readiness', 'Early intervention', 'Home schooling', 'Resource room', 'Remedial class', 'Speech and language support'];
+  const FREQ = ['Daily', 'Weekly', '2 times a week', '3 times a week', '4 times a week'];
   function icpScheme(o) {
     const items = [];
     (o.outs || []).forEach((b, gi) => { [['o1', 'i1'], ['o2', 'i2']].forEach(([ok, ik]) => { String(b[ik] || '').split('\n').map(s => s.replace(/^[•\-\s]+/, '').trim()).filter(Boolean).forEach(ind => items.push({ g: gi + 1, subj: b.subj || '', out: String(b[ok] || ''), ind })); }); });
@@ -629,12 +631,16 @@
     learn(opt.icp); let o = norm0(opt.icp || create(opt.student, opt), opt);
     if (o.goals.length && !o.outs.some(b => b.auto)) syncGoals(o, { person: opt.teacher.name });
     autoFill(o);
-    const U = { view: 'form', pk: null, arm: '', open: {} };
+    const U = { view: 'form', pk: null, arm: '', open: {}, typed: {} };
     let chT = null;
     const changed = () => { clearTimeout(chT); chT = setTimeout(() => { autoFill(o); if (opt.onChange) opt.onChange(o); if (opt.share && opt.share.changed) opt.share.changed(o); }, 400); };
     const school = () => ({ name: opt.school.name || '', logo: opt.school.logo || '' });
 
     const F = (path, label, dv, kind) => { const v = getP(o, path) || ''; const lab = `<span>${E(label)}${dv ? `<i class="dv">${E(dv)}</i>` : ''}</span>`;
+      if (Array.isArray(kind)) {   // choose from a list, or type your own
+        if (U.typed[path] || (v && !kind.includes(v))) return `<label class="ick-f">${lab}<span style="display:flex;gap:6px"><input data-f="${path}" dir="auto" value="${E(v)}" placeholder="Type here" style="flex:1;min-width:0"><button class="ick-btn g sm" data-k="pickList" data-v="${path}" title="Choose from the list">☰ List</button></span></label>`;
+        return `<label class="ick-f">${lab}<select data-f="${path}"><option value="">— Choose —</option>${kind.map(x => `<option ${v === x ? 'selected' : ''}>${E(x)}</option>`).join('')}<option value="__type">✎ Type another…</option></select></label>`;
+      }
       if (kind === 'ta') return `<label class="ick-f">${lab}<textarea data-f="${path}" dir="auto" rows="3">${E(v)}</textarea></label>`;
       if (kind === 'date') return `<label class="ick-f">${lab}<input type="date" data-f="${path}" value="${E(v)}"></label>`;
       return `<label class="ick-f">${lab}<input data-f="${path}" dir="auto" value="${E(v)}"></label>`; };
@@ -679,8 +685,8 @@
       ${SEC(6, 'Present levels of educational performance', 'ތަޢުލީމީ ފެންވަރު މިހާރު ހުރި މިންވަރު', parts[5], lockS ? (pIdx >= 0 ? F('pres.' + pIdx, PRES[pIdx][0], PRES[pIdx][1], 'ta') : presX + (hasMineX ? '' : `<button class="ick-btn g w" style="margin-top:10px" data-k="presAdd">＋ Add ${E(opt.subject)}</button>`)) : PRES.slice(0, 5).map((d, i) => F('pres.' + i, d[0], d[1], 'ta')).join('') + presX + `<button class="ick-btn g w" style="margin-top:10px" data-k="presAdd">＋ Add a subject</button>` + F('pres.5', PRES[5][0], PRES[5][1], 'ta'))}
       ${SEC(7, 'Measurable term outcomes', 'ޓާމަށް ކަނޑައެޅޭ ލަނޑުދަނޑިތައް', parts[6], pick + (nOut ? outs : `<div class="ick-empty">No ${lockS ? E(opt.subject) + ' ' : ''}goals yet.${canPick ? ' Tap Choose outcomes and indicators.' : ' Tap Add goal.'}</div>`) + (lockS && nOther ? `<div class="ick-note">${nOther} goal${nOther === 1 ? '' : 's'} for other subjects ${nOther === 1 ? 'is' : 'are'} kept as they are. You can change ${E(opt.subject)} goals only.</div>` : '') + `<button class="ick-btn g w" style="margin-top:8px" data-k="outAdd">+ Add a goal by hand</button>`)}
       ${SEC(8, 'Links of checklists for grade level subjects', 'ގްރޭޑް ލެވެލް މާއްދާތަކުގެ ޗެކްލިސްޓްތަކުގެ ލިންކުތައް', parts[7], `<div class="ick-g2">${LINKS.map((l, i) => F('links.' + i, l)).join('')}</div>`)}
-      ${SEC(9, 'Accessible learning support', 'އުނގެނުމަށް ބޭނުންވާ އިތުރު އެހީތެރިކަން', parts[8], F('env', '1. Accessible learning environment', 'އުނގެނުމަށް ފަހި މާހައުލު', 'ta') + `<div class="ick-g2">${F('mat', '2. Learning materials', 'އުނގެނުމަށް ބޭނުންވާނެ ތަކެތި', 'ta')}${F('adult', 'Adult support', 'ބޮޑުމީހެއްގެ އެހީ', 'ta')}</div>` + F('method', '3. Methodology / delivery of instruction', 'ކިޔަވައިދިނުމުގެ ވައްޓަފާޅި', 'ta') + F('assess', 'Assessment / test modification', 'ވަޒަން ކުރުމުގައި ގެންނަންޖެހޭ ބަދަލުތައް', 'ta') + F('exam', 'School exam', '', 'ta') + F('olevel', 'Exam / O’Level access arrangement', '', 'ta'))}
-      ${SEC(10, 'Inclusive education program & services', 'އިންކްލޫސިވް އެޑިޔުކޭޝަން ޕްރޮގްރާމް', parts[9], `<div class="ick-sub">Details of Inclusive Education Program</div>` + rows('prog', [['p', 'Program'], ['s', 'Subject'], ['w', 'Weekly / daily'], ['t', 'Time'], ['l', 'Location'], ['d', 'Initiation date', 'date']], 1) + `<div class="ick-sub">Supplementary services</div>` + rows('supp', [['t', 'Type of support & service provider'], ['time', 'Time'], ['dur', 'Duration']], 1))}
+      ${hideP(9) ? '' : SEC(9, 'Accessible learning support', 'އުނގެނުމަށް ބޭނުންވާ އިތުރު އެހީތެރިކަން', parts[8], F('env', '1. Accessible learning environment', 'އުނގެނުމަށް ފަހި މާހައުލު', 'ta') + `<div class="ick-g2">${F('mat', '2. Learning materials', 'އުނގެނުމަށް ބޭނުންވާނެ ތަކެތި', 'ta')}${F('adult', 'Adult support', 'ބޮޑުމީހެއްގެ އެހީ', 'ta')}</div>` + F('method', '3. Methodology / delivery of instruction', 'ކިޔަވައިދިނުމުގެ ވައްޓަފާޅި', 'ta') + F('assess', 'Assessment / test modification', 'ވަޒަން ކުރުމުގައި ގެންނަންޖެހޭ ބަދަލުތައް', 'ta') + F('exam', 'School exam', '', 'ta') + F('olevel', 'Exam / O’Level access arrangement', '', 'ta'))}
+      ${SEC(10, 'Inclusive education program & services', 'އިންކްލޫސިވް އެޑިޔުކޭޝަން ޕްރޮގްރާމް', parts[9], `<div class="ick-sub">Details of Inclusive Education Program</div>` + rows('prog', [['p', 'Program', PROGS], ['s', 'Subject', OSUBJ.concat(['Science'])], ['w', 'Weekly / daily', FREQ], ['t', 'Time'], ['l', 'Location'], ['d', 'Initiation date', 'date']], 1) + `<div class="ick-sub">Supplementary services</div>` + rows('supp', [['t', 'Type of support & service provider'], ['time', 'Time'], ['dur', 'Duration']], 1))}
       ${SEC(11, 'Dates and overall comment', 'ތާރީޚްތައް', parts[10], `<div class="ick-g2">${F('dates.ident', 'Student was identified on', 'ދަރިވަރު ފުރަތަމަ ފާހަގަ ކުރެވުނު ތާރީޚް', 'date')}${F('dates.meet', 'Date of ICP meeting', 'އައިސީޕީ ބައްދަލުވުން ބޭއްވުނު ތާރީޚް', 'date')}${F('dates.impl', 'Date of ICP to be implemented', 'އައިސީޕީ ތަންފީޒުކުރާ ތާރީޚް', 'date')}${F('dates.review', 'Date to be reviewed', 'ދެން ރިވިއުކުރާނެ ތާރީޚް', 'date')}</div>` + F('comment', 'Overall comment', '', 'ta'))}
       ${SEC(12, 'ICP team participants', 'އައިސީޕީ ޓީމުގެ ބައިވެރިން', parts[11], rows('team', [['n', 'Name'], ['des', 'Designation'], ['d', 'Date', 'date']], 5) + sig)}
       ${opt.share ? `<div id="ick-share-slot"></div>` : ''}
@@ -758,6 +764,7 @@
       prev: () => { U.view = 'preview'; draw(); topOf(); }, back: () => { U.view = 'form'; draw(); },
       pdf: doPdf, word: doWord, print: () => print(o, { school: school() }),
       cat: d => { const v = o.cats[d.v] || ''; o.cats[d.v] = v === '' ? 'D' : v === 'D' ? 'S' : ''; changed(); draw(); },
+      pickList: d => { delete U.typed[d.v]; if (!PROGS.includes(getP(o, d.v) || '') && !OSUBJ.includes(getP(o, d.v) || '') && !FREQ.includes(getP(o, d.v) || '')) setP(o, d.v, ''); changed(); draw(); },
       rowAdd: d => { o[d.v].push({}); changed(); draw(); },
       rowDel: d => { const [k, i] = d.v.split('|'); o[k].splice(+i, 1); changed(); draw(); },
       presAdd: () => { o.presX.push({ n: opt.subject || '', t: '' }); changed(); draw(); },
@@ -794,9 +801,11 @@
     const onInput = e => {
       const t = e.target;
       if (t.id === 'ickPkQ') { U.pk.q = t.value; const p = t.selectionStart; draw(); const n = el.querySelector('#ickPkQ'); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch (x) { } } return; }
-      if (!t.dataset || !t.dataset.f) return; setP(o, t.dataset.f, t.value); changed();
+      if (!t.dataset || !t.dataset.f) return; if (t.value === '__type') return; setP(o, t.dataset.f, t.value); changed();
     };
-    const onChange = e => { const t = e.target; if (!t.dataset || !t.dataset.f) return; if (t.tagName === 'SELECT' || /^team\.\d+\.n$/.test(t.dataset.f) || /^info\.(name|grade)$/.test(t.dataset.f)) { autoFill(o); draw(); } };
+    const onChange = e => { const t = e.target; if (!t.dataset || !t.dataset.f) return;
+      if (t.value === '__type') { const f = t.dataset.f; U.typed[f] = 1; setP(o, f, ''); changed(); draw(); const n = el.querySelector(`input[data-f="${f}"]`); if (n) n.focus(); return; }
+      if (t.tagName === 'SELECT' || /^team\.\d+\.n$/.test(t.dataset.f) || /^info\.(name|grade)$/.test(t.dataset.f)) { autoFill(o); draw(); } };
     el.addEventListener('click', onClick); el.addEventListener('input', onInput); el.addEventListener('change', onChange);
     window.addEventListener('resize', fitPrev);
     const api = {

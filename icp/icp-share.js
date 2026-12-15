@@ -249,7 +249,7 @@
       if (ed) { try { ed.destroy(); } catch (e) { } }
       ed = K().mount(box, {
         icp: clone(d.icp), school: { name: d.school || (d.icp || {})._school || 'Milandhoo School' }, teacher: { name: d.teacher_label || who(), role: 'Class teacher' },
-        student: { name: (d.student || {}).name || '', grade: (d.student || {}).grade || '' }, subject: d.subject || null, hideParts: [2, 3],
+        student: { name: (d.student || {}).name || '', grade: (d.student || {}).grade || '' }, subject: d.subject || null, hideParts: [2, 3, 9],
         onChange: () => { M.dirty = true; M.err = ''; status(); clearTimeout(saveT); saveT = setTimeout(() => save(), 3000); },
         onSave: () => { M.dirty = true; save(); }
       });
