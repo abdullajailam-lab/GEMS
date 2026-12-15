@@ -14487,11 +14487,39 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js" defer></script>
-<script src="icp/icp-thaana-font.js" defer></script>
-<script src="icp/icp-word-template.js" defer></script>
-<script src="icp/icp-kit.js" defer></script>
-<script src="icp/icp-share.js" defer></script>
+<script src="icp/icp-curriculum.js?v=20261215144438" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261215144438" defer></script>
+<script src="icp/icp-word-template.js?v=20261215144438" defer></script>
+<script src="icp/icp-kit.js?v=20261215144438" defer></script>
+<script src="icp/icp-share.js?v=20261215144438" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
+<script>
+/* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
+window.GEMS_VER = '20261215144438';
+(function () {
+  const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
+  let busy = false, waiting = false;
+  const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable); };
+  async function check() {
+    if (busy || !navigator.onLine) return; busy = true;
+    try {
+      const r = await fetch(page + '?check=' + Date.now(), { cache: 'no-store' });
+      const t = await r.text(), m = t.match(/window\.GEMS_VER = '([^']+)'/);
+      if (m && m[1] !== window.GEMS_VER) {
+        if (typing()) { if (!waiting) { waiting = true; document.addEventListener('focusout', () => setTimeout(() => { waiting = false; check(); }, 800), { once: true }); } return; }
+        const n = document.createElement('div');
+        n.textContent = 'Updating GEMS to the new version…';
+        n.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0B1B4D;color:#fff;padding:10px 16px;border-radius:12px;font:600 13px system-ui,sans-serif;z-index:99999;box-shadow:0 8px 20px rgba(0,0,0,.25)';
+        document.body.appendChild(n);
+        setTimeout(() => location.reload(), 900);
+      }
+    } catch (e) { } finally { busy = false; }
+  }
+  window.addEventListener('load', () => setTimeout(check, 3000));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('online', check);
+  setInterval(check, 10 * 60 * 1000);
+})();
+</script>
 </body>
 </html>
