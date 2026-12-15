@@ -13974,8 +13974,13 @@ ACT.rbSign = d => {
   }
   ACT.icpDel = async d => {
     const s = DB.students.find(x => x.id === d.v); if (!s) return;
-    if (!confirm('Delete the ICP of ' + s.name + '? This cannot be undone.')) return;
-    try { if (typeof sbActive === 'function' && sbActive()) await sbReq('/rest/v1/gems_icps?student_id=eq.' + encodeURIComponent(d.v), { method: 'DELETE' }); }
+    const code = prompt('Delete the ICP of ' + s.name + '?\nEverything in this ICP will be deleted: all entries, share codes and teacher changes. This cannot be undone.\n\nEnter the delete code:');
+    if (code === null) return;
+    if (!code.trim()) return toast('Enter the delete code.');
+    try {
+      const j = await sbReq('/rest/v1/rpc/gems_icp_delete', { method: 'POST', body: { p_student: d.v, p_code: code.trim() } });
+      if (!j || !j.ok) return toast((j && j.error) || 'Could not delete.');
+    }
     catch (e) { return toast('Could not delete: ' + (e.message || 'offline')); }
     const c = cache(); delete c[d.v]; try { localStorage.setItem(CACHE, JSON.stringify(c)); } catch (e) { }
     delete pend[d.v]; if (cloudList) delete cloudList[d.v];

@@ -345,3 +345,8 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 --     text boxes -> block "According to <label> (<subject>):" (put_block replaces only that teacher's block)
 --     outs/team/prog/supp/presX rows tagged _by = share id, replaced as theirs
 --     goals with goalPerson = label replaced as theirs; info/dates/links/cats filled only when empty in GEMS
+
+-- 2026-12-15 migration gems_icp_delete_with_code:
+--   Deleting an ICP needs the delete code (only its hash is stored, in icpkit_private.settings).
+--   public.gems_icp_delete(student, code) deletes the ICP and all its shares, sessions, items, log and old copies.
+--   Direct DELETE on gems_icps is no longer allowed. 5 wrong codes = 15 minute wait.
