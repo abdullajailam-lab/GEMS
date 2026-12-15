@@ -28,6 +28,25 @@
   const COMP = [['Practicing Islam', 'އިސްލާމް ދީނާއި އެއްގޮތައް އަމަލުކުރުން'], ['Understanding & Managing Self', 'ނަފްސު ދެނެގަތުމާއި ތަންޒީމު ކުރުން'], ['Thinking Critically & Creatively', 'ބިނާކުރަނިވި އަދި އުފެއްދުންތެރި ގޮތެއްގައި ވިސްނުން'], ['Relating to People', 'އެހެންމީހުންނާ ގުޅިގެން އުޅުން'], ['Making Meaning', 'ދޭހަވުމާއި ދޭހަކޮށްދިނުން'], ['Living a Healthy Life', 'ދުޅަހެޔޮ ދިރިއުޅުމެއް އުޅުން'], ['Using Sustainable Practices', 'ދެމެހެއްޓެނިވި ތަރައްޤީއަށް ޢަމަލުކުރުން'], ['Using Technology & the Media', 'ޓެކްނޮލޮޖީއާއި މީޑިއާ ބޭނުންކުރުން'], ['Others', 'އެހެނިހެން']];
   const PRES = [['English Language', 'އިނގިރޭސި'], ['Dhivehi Language', 'ދިވެހި'], ['Mathematics', 'ހިސާބު'], ['Islam', 'އިސްލާމް'], ['Quran', 'ޤުރުއާން'], ['Others', 'އެހެނިހެން']];
   const LINKS = ['Islam', 'Quran', 'Dhivehi', 'Mathematics', 'English', 'Others'];
+  /* part 2: medical text = sections "According to the parent / inclusive educator/s / class Teacher/s" with bullet points */
+  const MED = [['parent', 'According to the parent:', /^according to (the )?parents?\b/i], ['edu', 'According to the inclusive educator/s:', /^according to (the )?inclusive (educators?|teachers?)/i], ['ct', 'According to the class Teacher/s:', /^according to (the )?class teachers?/i]];
+  const medIsHead = l => /^\s*according to .{1,70}?:?\s*$/i.test(l || '') && !/^\s*[•●▪◦\-*·]/.test(l || '');
+  const medBul = l => String(l || '').replace(/^[\s•●▪◦\-*·]+/, '').trim();
+  function medParse(t) {
+    const P = { pre: [], other: [] }; MED.forEach(([k]) => P[k] = []); let cur = P.pre;
+    String(t || '').replace(/\r/g, '').split('\n').forEach(l => {
+      if (medIsHead(l)) { const m = MED.find(x => x[2].test(l.trim())); if (m) { cur = P[m[0]]; return; } const sec = { head: l.trim(), lines: [] }; P.other.push(sec); cur = sec.lines; return; }
+      cur.push(l);
+    });
+    return P;
+  }
+  function medCompose(P) {
+    const out = [], trim = L => { L = L.slice(); while (L.length && !L[0].trim()) L.shift(); while (L.length && !L[L.length - 1].trim()) L.pop(); return L; };
+    const pre = trim(P.pre); if (pre.length) out.push(pre.join('\n'));
+    MED.forEach(([k, h]) => { const L = (P[k] || []).map(medBul).filter(Boolean); if (L.length) out.push(h + '\n' + L.map(x => '• ' + x).join('\n')); });
+    (P.other || []).forEach(x => out.push(x.head + (trim(x.lines).length ? '\n' + trim(x.lines).join('\n') : '')));
+    return out.join('\n\n');
+  }
   const OSUBJ = ['English', 'Dhivehi', 'Mathematics', 'Islam', 'Quran', 'Others'];
   const PROGS = ['Mainstream Pullout', 'School Readiness', 'Early intervention', 'Home schooling'];
   const FREQ = ['Daily', 'Weekly', '2 times a week', '3 times a week', '4 times a week'];
@@ -362,7 +381,7 @@
     const p = doc.createElementNS(W, 'w:p'); const pp0 = tmpl && kids(tmpl, 'pPr')[0]; const pp = pp0 ? pp0.cloneNode(true) : doc.createElementNS(W, 'w:pPr');
     kids(pp, 'jc').forEach(x => x.remove()); kids(pp, 'bidi').forEach(x => x.remove());
     if (/^[^A-Za-z0-9]*[\u0780-\u07BF]/.test(text || '')) { const b = doc.createElementNS(W, 'w:bidi'); const anchor = kids(pp, 'spacing')[0] || kids(pp, 'ind')[0] || kids(pp, 'rPr')[0] || null; pp.insertBefore(b, kids(pp, 'pStyle')[0] ? kids(pp, 'pStyle')[0].nextSibling : pp.firstChild); void anchor; }
-    p.appendChild(pp); if (text) (text.match(/[\u0780-\u07BF][\u0780-\u07BF\s،؟.,\-–]*|[^\u0780-\u07BF]+/g) || [text]).forEach(seg => p.appendChild(mkRun(doc, seg))); return p;
+    p.appendChild(pp); if (text) (text.match(/[\u0780-\u07BF][\u0780-\u07BF\s،؟.,\-–]*|[^\u0780-\u07BF]+/g) || [text]).forEach(seg => p.appendChild(mkRun(doc, seg, medIsHead(text)))); return p;
   }
   function setCell(doc, tc, text, append) {
     if (text == null || String(text).trim() === '') return;
@@ -485,7 +504,7 @@
     R('72% 28%', [lab('Alternative Inclusive Education Program / Inclusion Support Program'), vv(I.altProg)]);
     R('72% 28%', [lab('ICP Developed Date', 'އައިސީޕީ ހެދުނު ތާރީޚް'), vv(fmtDate(I.devDate))]);
     H('Medical alerts, background and history', 'ދަރިވަރާއި ގުޅޭގޮތުން ފާހަގަކުރެވޭ މުހިއްމު ކަންކަން', '(Any medical alerts/medications, family history or background information)');
-    R('100%', [`<div style="min-height:70px">${vv(o.medical).replace(/^<div class="v"/, '<div class="v"')}</div>`]);
+    R('100%', [`<div style="min-height:70px">${String(o.medical || '').split('\n').map(l => medIsHead(l) ? `<div class="v" style="font-weight:700;margin-top:6px">${E(l.trim())}</div>` : /^\s*•/.test(l) ? `<div class="v" dir="auto" style="padding-left:14px;text-indent:-10px">${E(l.trim())}</div>` : vv(l)).join('')}</div>`]);
     H('Categories of Complex Learning Profile', 'ޝާމިލުކުރުމުގެ ގިންތިތައް', '(The areas identified through reports, assessments and observations)');
     R('56% 18% 26%', [lab('Details'), lab('Diagnosed'), lab('Suspected (through referral by inclusion committee)')]);
     CATS.forEach((c, i) => R('56% 18% 26%', [`<div>${E(c[0])}${c[1] ? `<small class="dv" style="display:block;font-size:10px">${E(c[1])}</small>` : ''}${i === 9 && o.catOther ? `<div>${E(o.catOther)}</div>` : ''}</div>`, `<div class="ck">${o.cats[i] === 'D' ? '✓' : ''}</div>`, `<div class="ck">${o.cats[i] === 'S' ? '✓' : ''}</div>`]));
@@ -651,6 +670,13 @@
       const L = lines0(b[k]), keys = L.map(t => (o.goals || []).find(g => { const x = indOf(g); return x && x.text.trim() === t; })).filter(Boolean);
       return keys.length ? `<div class="ick-chips">${keys.map(g => `<span class="ick-chip" ${hasTh(indOf(g).text) ? 'dir="rtl"' : ''}><span>${E(indOf(g).text)}</span><button data-k="indDel" data-v="${E(g)}" aria-label="Remove indicator">×</button></span>`).join('')}</div>` : '';
     };
+    function medBoxes() {
+      const P = medParse(o.medical), box = (k, lab, v, hint) => `<label class="ick-f"><span>${E(lab)}</span><textarea data-med="${k}" dir="auto" rows="4" placeholder="${E(hint || 'One point on each line')}">${E(v)}</textarea></label>`;
+      const rest = medCompose({ pre: P.pre, other: P.other });
+      return `<div class="ick-note" style="margin-top:4px">Any medical alerts / medications, family history or background information. Write one point on each line. In the ICP each box comes under its own heading with bullet points.</div>`
+        + MED.map(([k, h]) => box(k, h.replace(/:$/, ''), (P[k] || []).map(medBul).filter(Boolean).join('\n'), k === 'ct' ? 'Class teachers can also add here from their link' : '')).join('')
+        + box('rest', 'Other notes (optional)', rest, 'Medical alerts, medicines, family history…');
+    }
     function vForm() {
       const parts = [filled(o.info), filled(o.medical), filled(o.cats) || filled(o.catOther), filled(o.delays), filled(o.comp), filled(o.pres) || filled(o.presX), o.outs.some(x => filled({ a: x.o1, b: x.i1 })), filled(o.links), filled([o.env, o.mat, o.adult, o.method, o.assess, o.exam, o.olevel].join('')), o.prog.some(filled) || o.supp.some(filled), filled(o.dates) || filled(o.comment), o.team.some(x => filled(x.n || ''))];
       const done = parts.filter(Boolean).length;
@@ -678,7 +704,7 @@
       ${pick}
       <div class="ick-note">For the ICP you only choose indicators (part 7). The outcome with its strand and code, assessment criteria, procedures and methods fill in by themselves, in English or Dhivehi. You can edit every box.</div>
       ${SEC(1, 'Student details', 'ދަރިވަރުގެ މަޢުލޫމާތު', parts[0], sec1)}
-      ${hideP(2) ? '' : SEC(2, 'Medical alerts, background and history', 'ދަރިވަރާއި ގުޅޭގޮތުން ފާހަގަކުރެވޭ މުހިއްމު ކަންކަން', parts[1], (opt.medicalNote ? `<div class="ick-note" style="margin-top:4px">${opt.medicalNote}</div>` : '') + F('medical', opt.medicalLabel || 'Any medical alerts / medications, family history or background information', '', 'ta'))}
+      ${hideP(2) ? '' : SEC(2, 'Medical alerts, background and history', 'ދަރިވަރާއި ގުޅޭގޮތުން ފާހަގަކުރެވޭ މުހިއްމު ކަންކަން', parts[1], (opt.medicalLabel ? (opt.medicalNote ? `<div class="ick-note" style="margin-top:4px">${opt.medicalNote}</div>` : '') + F('medical', opt.medicalLabel, '', 'ta') : medBoxes()))}
       ${hideP(3) ? '' : SEC(3, 'Categories of complex learning profile', 'ޝާމިލުކުރުމުގެ ގިންތިތައް', parts[2], sec3)}
       ${SEC(4, 'Identified developmental delays', 'ހެދިބޮޑުވުމުގައި ފާހަގަކުރެވިފައިވާ ލަސްކަން', parts[3], DELAYS.map((d, i) => F('delays.' + i, d[0], d[1], 'ta')).join(''))}
       ${SEC(5, 'Student skills, strengths & interest', 'ދަރިވަރުގެ ހުނަރާއި ގާބިލުކަން އަދި ޝައުޤު', parts[4], COMP.map((d, i) => F('comp.' + i, d[0], d[1], 'ta')).join(''))}
@@ -801,6 +827,7 @@
     const onInput = e => {
       const t = e.target;
       if (t.id === 'ickPkQ') { U.pk.q = t.value; const p = t.selectionStart; draw(); const n = el.querySelector('#ickPkQ'); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch (x) { } } return; }
+      if (t.dataset && t.dataset.med) { const P = medParse(o.medical); if (t.dataset.med === 'rest') { const R = medParse(t.value); P.pre = R.pre.concat(MED.flatMap(([k, h]) => R[k].length ? [h, ...R[k]] : [])); P.other = R.other; } else P[t.dataset.med] = t.value.split('\n'); o.medical = medCompose(P); changed(); return; }
       if (!t.dataset || !t.dataset.f) return; if (t.value === '__type') return; setP(o, t.dataset.f, t.value); changed();
     };
     const onChange = e => { const t = e.target; if (!t.dataset || !t.dataset.f) return;
