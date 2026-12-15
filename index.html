@@ -12674,9 +12674,11 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     if (!on()) return;
     const r = await sbReq('/rest/v1/gems_indicator_years?year=eq._current&select=data').catch(() => null);
     const y = Array.isArray(r) && r[0] && r[0].data && r[0].data.year;
-    if (y && y !== DB.yearCur) { const up = Number(y) > Number(DB.yearCur || 0); DB.yearCur = y; DB.yearMove = r[0].data.move || null; if (up && window.gemsYearReset) window.gemsYearReset(); save(); render(); }
+    const tok = r && r[0] && r[0].data && r[0].data.reset;
+    if (y && y !== DB.yearCur) { const up = Number(y) > Number(DB.yearCur || 0); DB.yearCur = y; DB.yearMove = r[0].data.move || null; if (up && window.gemsYearReset) window.gemsYearReset(); if (tok) DB.yearResetTok = tok; save(); render(); }
+    else if (tok && tok !== DB.yearResetTok && window.gemsYearReset) { window.gemsYearReset(); DB.yearResetTok = tok; DB.yearMove = r[0].data.move || DB.yearMove; save(); try { await Promise.all([rbCloudPull(), plPull(), aprCloudPull(), rdPull()]); } catch (e) { } render(); }
   };
-  const pushCur = () => on() && sbUpsert('gems_indicator_years', [{ year: '_current', data: { year: yCur(), move: DB.yearMove || null } }], 'year').catch(() => { });
+  const pushCur = () => on() && sbUpsert('gems_indicator_years', [{ year: '_current', data: { year: yCur(), move: DB.yearMove || null, reset: DB.yearResetTok || null } }], 'year').catch(() => { });
 
   // next class name: LKG A → UKG A, UKG C → 1C, 3B → 4B
   function nextName(n) {
@@ -12745,13 +12747,13 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
       s.goals = []; s.note = ''; s.acad = ''; s.level = '';   // new year: goals, notes and levels start empty
     });
     DB.classes.forEach(c => { c.tch = ''; });
-    window.gemsYearReset && window.gemsYearReset();
+    window.gemsYearReset && window.gemsYearReset(); DB.yearResetTok = nw + '-' + Date.now();
     DB.yearMove = { from: old, to: nw, at: new Date().toISOString() };
     DB.yearCur = nw; S.year = ''; S.ny = null; save();
     if (on()) {
       try {
         await sbUpsert('gems_student_years', oldRows, 'id');
-        await sbUpsert('gems_indicator_years', [{ year: old, data: DB.iy[old], locked: true }, { year: nw, data: DB.iy[nw] }], 'year');
+        await sbUpsert('gems_indicator_years', [{ year: old, data: DB.iy[old], locked: true }, { year: nw, data: DB.iy[nw], locked: false }], 'year');
         await sbUpsert('gems_groups', DB.classes.map(g => ({ id: g.id, name: g.name, teacher_id: '' })), 'id');
         await sbUpsert('gems_students', DB.students.map(sbStudentRow), 'id');
         await pushCur();
@@ -12818,6 +12820,8 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   window.gemsYearReset = () => {
     DB.rb = {}; DB.rbPending = {}; DB.plans = []; DB.planSync = {}; DB.apl = []; DB.rdx = { recs: {}, lvl: {} }; DB.meetings = [];
     if (DB.tt && Object.keys(DB.tt).length) { (DB.ttOld = DB.ttOld || {})[String(Number(DB.yearCur) - 1)] = DB.tt; DB.tt = {}; }   // timetable starts empty (old one kept on this phone)
+    (DB.students || []).forEach(x => { if (x.leftIn && x.leftIn <= DB.yearCur) return; x.goals = []; x.note = ''; x.acad = ''; x.level = ''; x.tch = ''; });
+    (DB.classes || []).forEach(c => { c.tch = ''; });
     DB.yearReset = DB.yearCur;
     ['gems-progress', 'gems-icps'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
     save();
