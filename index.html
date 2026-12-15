@@ -12711,9 +12711,8 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const leaving = list.filter(s => p.to[s.id] === '__leave').length, newCls = [...new Set(Object.values(p.to).filter(v => v && v !== '__leave' && !clsByName(v)))];
     return undo + `<div class="ny-h"><b>Start ${esc(nw)}</b><p>${list.length} students move from ${esc(old)} to ${esc(nw)}. ${esc(old)} is kept and locked as read only. Nothing is deleted.</p></div>
       <div class="as-card"><div class="ny-ok"><i>✓</i><span>Every student gets a new ${esc(nw)} record. Their ${esc(old)} record stays as it is.</span></div>
-        <div class="ny-ok"><i>✓</i><span>Levels carry over: the latest ${esc(old)} assessment becomes the starting level for ${esc(nw)}.</span></div>
         <div class="ny-ok"><i>✓</i><span>The ${esc(old)} indicator set is copied to ${esc(nw)} so you can update it.</span></div>
-        <label class="ny-ok" style="cursor:pointer"><input type="checkbox" ${p.keepTch ? 'checked' : ''} onchange="S.ny.keepTch=this.checked" style="margin-top:2px"><span><b>Keep the same teachers</b> (untick to assign teachers again)</span></label></div>
+        <div class="ny-ok"><i>✓</i><span>Only student details and the budget carry over. Teachers, timetable, lesson plans, report books, ICPs, goals and levels start new.</span></div></div>
       <div class="sd-sec">Check classes for ${esc(nw)} <span style="text-transform:none;letter-spacing:0;font-weight:600">${leaving ? leaving + ' leaving' : ''}</span></div>
       <div class="as-card">${list.map(s => { const v = p.to[s.id]; return `<div class="ny-st"><div class="n"><b>${esc(s.name)}</b><small>${esc(clsName(s.cls) || 'No class')} → </small></div><select class="${v === '__leave' ? 'lv' : ''}" onchange="S.ny.to['${s.id}']=this.value;render()">${names.map(n => `<option ${n === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__leave" ${v === '__leave' ? 'selected' : ''}>Leaving</option></select></div>`; }).join('')}</div>
       ${newCls.length ? `<div class="ny-warn">New classes will be made: ${esc(newCls.join(', '))}.</div>` : ''}
@@ -12742,9 +12741,10 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
       if (v === '__leave') { s.leftIn = nw; return; }
       let c = clsByName(v); if (!c && v) { c = { id: uid(), name: v, tch: '' }; DB.classes.push(c); made.push(c); }
       if (c) s.cls = c.id;
-      if (!p.keepTch) s.tch = '';
+      s.tch = '';   // new year: teachers are assigned again
       s.goals = []; s.note = ''; s.acad = ''; s.level = '';   // new year: goals, notes and levels start empty
     });
+    DB.classes.forEach(c => { c.tch = ''; });
     window.gemsYearReset && window.gemsYearReset();
     DB.yearMove = { from: old, to: nw, at: new Date().toISOString() };
     DB.yearCur = nw; S.year = ''; S.ny = null; save();
@@ -12752,7 +12752,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
       try {
         await sbUpsert('gems_student_years', oldRows, 'id');
         await sbUpsert('gems_indicator_years', [{ year: old, data: DB.iy[old], locked: true }, { year: nw, data: DB.iy[nw] }], 'year');
-        if (made.length) await sbUpsert('gems_groups', made.map(g => ({ id: g.id, name: g.name, teacher_id: '' })), 'id');
+        await sbUpsert('gems_groups', DB.classes.map(g => ({ id: g.id, name: g.name, teacher_id: '' })), 'id');
         await sbUpsert('gems_students', DB.students.map(sbStudentRow), 'id');
         await pushCur();
       } catch (e) { console.warn(e); toast('Saved on this phone. It will sync when online.'); }
@@ -12817,11 +12817,15 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
 (function () {
   window.gemsYearReset = () => {
     DB.rb = {}; DB.rbPending = {}; DB.plans = []; DB.planSync = {}; DB.apl = []; DB.rdx = { recs: {}, lvl: {} }; DB.meetings = [];
+    if (DB.tt && Object.keys(DB.tt).length) { (DB.ttOld = DB.ttOld || {})[String(Number(DB.yearCur) - 1)] = DB.tt; DB.tt = {}; }   // timetable starts empty (old one kept on this phone)
     DB.yearReset = DB.yearCur;
     ['gems-progress', 'gems-icps'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
     save();
   };
   DB.arch = DB.arch || {};
+  // the ready-made daily lesson plans belong to their year only
+  const dp0 = dpPlan;
+  dpPlan = function (ds) { return String(ds || '').slice(0, 4) === DP_PREP.slice(0, 4) ? dp0.apply(this, arguments) : null; };
   async function loadArch(y) {
     if (DB.arch[y] || !(typeof sbActive === 'function' && sbActive())) return;
     const rows = await sbAll('/rest/v1/gems_year_archive?select=kind,key,data&year=eq.' + encodeURIComponent(y) + '&order=kind,key').catch(() => null);
@@ -12876,7 +12880,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     close();
     const ny = nextY();
     document.body.insertAdjacentHTML('beforeend', `<div class="yr-dim" data-a="yrClose"></div><div class="yr-sh"><div class="gr"></div><h3>🔒 ${esc(ny)} is locked</h3>
-      <p>Enter the password to start ${esc(ny)}. Students move up one class, Grade 10 students finish school, teachers stay the same and ${esc(DB.yearCur || '2026')} is saved as read only.</p>
+      <p>Enter the password to start ${esc(ny)}. Students move up one class and Grade 10 students finish school. Only student details and the budget carry over; everything else starts new. ${esc(DB.yearCur || '2026')} is saved and can be opened with the code.</p>
       <input id="pw_in" class="pw-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
       <div class="pw-err" id="pw_err"></div>
       <button class="sd-btn" data-a="pwGo">Unlock and start ${esc(ny)}</button></div>`);
