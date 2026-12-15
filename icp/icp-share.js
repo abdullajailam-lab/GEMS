@@ -249,7 +249,7 @@
       if (ed) { try { ed.destroy(); } catch (e) { } }
       ed = K().mount(box, {
         icp: clone(d.icp), school: { name: d.school || (d.icp || {})._school || 'Milandhoo School' }, teacher: { name: d.teacher_label || who(), role: 'Class teacher' },
-        student: { name: (d.student || {}).name || '', grade: (d.student || {}).grade || '' }, subject: d.subject || null,
+        student: { name: (d.student || {}).name || '', grade: (d.student || {}).grade || '' }, subject: d.subject || null, hideParts: [2, 3],
         onChange: () => { M.dirty = true; M.err = ''; status(); clearTimeout(saveT); saveT = setTimeout(() => save(), 3000); },
         onSave: () => { M.dirty = true; save(); }
       });
@@ -270,7 +270,7 @@
       return `<div class="ct-top"><div><small>Shared ICP · shared by ${E(d.owner_name || 'the inclusive education teacher')}</small><div class="nm">${E((d.student || {}).name || '')}</div><small>${E((d.student || {}).grade || '')}</small></div>
           <div class="ct-sj">${sj ? E(sj) : 'All subjects'}</div></div>
         <div class="ct-help"><b>What you can do</b><ul>
-          <li>Fill in <b>any part</b> of this ICP (parts 1–12). This page shows <b>only what you fill</b>. Other teachers' entries are not shown here.</li>
+          <li>Fill in the parts of this ICP for your class${sj ? ` and <b>${E(sj)}</b>` : ''}. This page shows <b>only what you fill</b>. Other teachers' entries are not shown here.</li>
           <li>In part 7, choose, edit, add or remove ${sj ? `<b>${E(sj)}</b>` : 'your'} indicators and goals.</li>
           <li>Everything you fill <b>saves straight to GEMS</b> by itself, under your name. The inclusive education teacher sees all entries together in GEMS.</li></ul></div>
         ${ic.lastBy ? `<div class="mu" style="margin:6px 2px 0">Last saved by ${E(ic.lastBy)}${ic.lastByAt ? ' · ' + E(fmt(ic.lastByAt)) + ' ' + E(tm(ic.lastByAt)) : ''}</div>` : ''}`;
