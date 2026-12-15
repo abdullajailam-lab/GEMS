@@ -323,3 +323,8 @@ revoke all on function public.icpkit_put(text, text, text, jsonb), public.icpkit
 grant execute on function public.icpkit_put(text, text, text, jsonb), public.icpkit_share_create(text, text, text, text, integer, text), public.icpkit_share_list(text),
   public.icpkit_share_revoke(uuid), public.icpkit_share_items(text), public.icpkit_share_review(bigint, text, text), public.icpkit_share_log(uuid) to authenticated;
 grant execute on function public.icpkit_share_open(text, text), public.icpkit_share_get(text), public.icpkit_share_submit(text, text, text, jsonb) to anon, authenticated;
+
+-- 2026-12-15: let the inclusive teacher see and share an active code and PIN again, and renew them --------------
+-- (applied as migration icpkit_show_code_pin_again: adds shares.code_show / shares.pin_show, stores them in share_create,
+--  returns them in share_list for active codes only, and adds share_renew + public.icpkit_share_renew)
+alter table icpkit_private.shares add column if not exists code_show text, add column if not exists pin_show text;

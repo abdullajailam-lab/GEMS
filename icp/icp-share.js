@@ -73,7 +73,7 @@
     return p.text || '';
   };
   const CSS = `.icks{border:1.5px solid var(--ln,#DCE3EF);border-radius:18px;background:#fff;padding:14px 16px;margin:14px 0}.icks h3{margin:0 0 4px;font-size:17px}.icks .mu{color:#5B6B85;font-size:13.5px}
-.icks .sh{border:1px solid #E3E8F1;border-radius:14px;padding:10px 12px;margin-top:10px}.icks .sh b{display:block}.icks .st{display:inline-block;font-size:11.5px;font-weight:800;border-radius:99px;padding:2px 8px;background:#EEF2FA;color:#1E3A8A;margin-left:6px}.icks .st.active{background:#DCFCE7;color:#15803D}.icks .st.revoked,.icks .st.expired{background:#F1F5F9;color:#64748B}
+.icks .sh{border:1px solid #E3E8F1;border-radius:14px;padding:10px 12px;margin-top:10px}.icks .sh b{display:block}.icks .st{text-decoration:none;display:inline-block;font-size:11.5px;font-weight:800;border-radius:99px;padding:2px 8px;background:#EEF2FA;color:#1E3A8A;margin-left:6px}.icks .st.active{background:#DCFCE7;color:#15803D}.icks .st.revoked,.icks .st.expired{background:#F1F5F9;color:#64748B}
 .icks .new{border:2px solid #1E3A8A;border-radius:16px;padding:12px;margin-top:12px;background:#EEF3FF}.icks .big{font:800 26px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.06em}
 .icks .it{border-top:1px solid #EEF2F7;padding:10px 0}.icks .it .tx{white-space:pre-wrap;font-size:14px;margin:4px 0}.icks .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}`;
   const css = () => { if (document.getElementById('icpshare-css')) return; const s = document.createElement('style'); s.id = 'icpshare-css'; s.textContent = CSS; document.head.appendChild(s); };
@@ -107,7 +107,7 @@
         <label class="ick-f"><span>Subject they teach</span><select id="icksS"><option value="">All subjects (class teacher)</option>${SUBJ.map(s => `<option ${U.subj === s ? 'selected' : ''}>${s}</option>`).join('')}<option value="_o">Other subject…</option></select></label></div>
         <div class="ick-g2"><label class="ick-f" id="icksOw" style="display:${U.subj === '_o' ? 'block' : 'none'}"><span>Subject name</span><input id="icksO" value="${E(U.f.icksO||'')}" placeholder="e.g. Social Studies"></label><label class="ick-f"><span>Days the code works</span><input id="icksD" type="number" min="1" max="180" value="${E(U.f.icksD||30)}"></label><label class="ick-f"><span>PIN (optional, 4–8 numbers)</span><input id="icksP" value="${E(U.f.icksP||'')}" inputmode="numeric" placeholder="made for you"></label></div>
         <button class="ick-btn w" style="margin-top:10px" data-s="create" ${U.busy ? 'disabled' : ''}>${U.busy ? 'Please wait…' : 'Make code and PIN'}</button>
-        ${active.map(s => `<div class="sh"><b>${E(s.teacher_label || 'Class teacher')}<span class="st ${s.status}">${s.status === 'locked' ? 'Locked' : 'Active'}</span>${s.subject ? `<span class="st">${E(s.subject)}</span>` : ''}</b><div class="mu">Until ${E(fmt(s.expires_at))} · opened ${s.uses || 0} time${s.uses === 1 ? '' : 's'}${s.last_used_at ? ', last ' + E(fmt(s.last_used_at)) : ''}${s.new_items ? ` · <b style="display:inline;color:#1E3A8A">${s.new_items} new</b>` : ''}</div><div class="btns"><button class="ick-btn g sm ${U.arm === s.id ? 'ick-arm' : ''}" data-s="revoke" data-v="${s.id}">${U.arm === s.id ? 'Tap again to remove access' : 'Remove access'}</button><button class="ick-btn g sm" data-s="log" data-v="${s.id}">Log</button></div><div id="icksLog${s.id}"></div></div>`).join('')}
+        ${active.map(s => `<div class="sh"><b>${E(s.teacher_label || 'Class teacher')}<span class="st ${s.status}">${s.status === 'locked' ? 'Locked' : 'Active'}</span>${s.subject ? `<span class="st">${E(s.subject)}</span>` : ''}</b><div class="mu">Until ${E(fmt(s.expires_at))} · opened ${s.uses || 0} time${s.uses === 1 ? '' : 's'}${s.last_used_at ? ', last ' + E(fmt(s.last_used_at)) : ''}${s.new_items ? ` · <b style="display:inline;color:#1E3A8A">${s.new_items} new</b>` : ''}</div>${s.code ? (U.show === s.id ? `<div class="new" style="margin-top:8px"><div class="mu">Code</div><div class="big">${E(s.code)}</div><div>PIN: <span class="big" style="font-size:22px">${E(s.pin)}</span></div><div class="btns"><button class="ick-btn sm" data-s="share" data-v="${s.id}">Share code and link</button><button class="ick-btn sm" data-s="sharepin" data-v="${s.id}">Share PIN</button><button class="ick-btn g sm" data-s="hide" data-v="${s.id}">Hide</button></div></div>` : `<div class="btns"><button class="ick-btn sm" data-s="showcode" data-v="${s.id}">Show code and PIN</button></div>`) : `<div class="mu" style="margin-top:6px">This code was made before the update, so it cannot be shown again. Tap “New code and PIN” to share again (the old code will stop working).</div>`}<div class="btns"><button class="ick-btn g sm ${U.arm2 === s.id ? 'ick-arm' : ''}" data-s="renew" data-v="${s.id}">${U.arm2 === s.id ? 'Tap again for a new code' : 'New code and PIN'}</button><button class="ick-btn g sm ${U.arm === s.id ? 'ick-arm' : ''}" data-s="revoke" data-v="${s.id}">${U.arm === s.id ? 'Tap again to remove access' : 'Remove access'}</button><button class="ick-btn g sm" data-s="log" data-v="${s.id}">Log</button></div><div id="icksLog${s.id}"></div></div>`).join('')}
         ${old.length ? `<details style="margin-top:8px"><summary class="mu">Old codes (${old.length})</summary>${old.map(s => `<div class="sh"><b>${E(s.teacher_label || '')}<span class="st ${s.status}">${s.status === 'revoked' ? 'Removed' : 'Expired'}</span></b></div>`).join('')}</details>` : ''}
         <h3 style="margin-top:16px">From class teachers ${waiting.length ? `<span class="st">${waiting.length} new</span>` : ''}</h3>
         ${U.items.length ? U.items.slice(0, 40).map(i => `<div class="it"><b>${E(KIND[i.kind] || i.kind)}</b> <span class="mu">· ${E(i.author || i.teacher_label || '')} · ${E(fmt(i.created_at))}</span>${i.status !== 'new' ? `<span class="st">${E(i.status === 'approved' ? 'Added to ICP' : i.status === 'rejected' ? 'Not accepted' : 'Seen')}</span>` : ''}
@@ -123,11 +123,21 @@
       try {
         if (a === 'reload') return load();
         if (a === 'done') { U.NEW = null; return draw(); }
+        if (a === 'showcode') { U.show = v; return draw(); }
+        if (a === 'hide') { U.show = null; return draw(); }
+        if (a === 'renew') {
+          if (U.arm2 !== v) { U.arm2 = v; draw(); setTimeout(() => { if (U.arm2 === v) { U.arm2 = null; draw(); } }, 4000); return; }
+          U.arm2 = null; U.busy = true; draw();
+          try { const r = await rpc(cfg, 'icpkit_share_renew', { share_id: v }, auth); U.show = v; api.toast('New code and PIN made. The old code no longer works.'); await load(); }
+          finally { U.busy = false; draw(); }
+          return;
+        }
         if (a === 'share' || a === 'sharepin') {
-          const link = cfg.classTeacherPage ? cfg.classTeacherPage + '?code=' + U.NEW.code : '';
+          const X = (v && U.list.find(z => z.id === v)) || U.NEW; if (!X || !X.code) return api.toast('Make a new code first.');
+          const link = cfg.classTeacherPage ? cfg.classTeacherPage + '?code=' + X.code : '';
           const t = a === 'share'
-            ? `ICP for ${st().name}\nCode: ${U.NEW.code}${link ? '\nOpen: ' + link : ''}\n(I will send the PIN separately.)`
-            : `PIN for the ICP code ${U.NEW.code}: ${U.NEW.pin}`;
+            ? `ICP for ${st().name}\nCode: ${X.code}${link ? '\nOpen: ' + link : ''}\n(I will send the PIN separately.)`
+            : `PIN for the ICP code ${X.code}: ${X.pin}`;
           if (navigator.share) { try { await navigator.share({ text: t }); } catch (x) { if (x && x.name !== 'AbortError') { try { await navigator.clipboard.writeText(t); api.toast('Copied. Paste it in Viber or Telegram.'); } catch (y) { prompt('Copy this:', t); } } } }
           else { try { await navigator.clipboard.writeText(t); api.toast('Copied. Paste it in Viber or Telegram.'); } catch (y) { prompt('Copy this:', t); } }
           return;
