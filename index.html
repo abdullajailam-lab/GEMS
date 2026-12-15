@@ -11502,7 +11502,8 @@ function delPurge() {
     exportFile('Deleted-items-audit', d.build());
   };
   function vDelLog() {
-    const all = Object.values(delLog()).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at)));
+    const mvAt = (DB.yearMove && DB.yearMove.at) || '', past = typeof yPast === 'function' && yPast();
+    const all = Object.values(delLog()).filter(e => !mvAt || (past ? String(e.deleted_at) < mvAt : String(e.deleted_at) >= mvAt)).sort((a, b) => String(b.deleted_at).localeCompare(String(a.deleted_at)));
     const f = S.delF || 'all', list = all.filter(e => f === 'all' || e.kind === f);
     const cnt = {}; all.forEach(e => { cnt[e.kind] = (cnt[e.kind] || 0) + 1; });
     const kinds = DEL_KINDS.filter(k => cnt[k[0]]);
@@ -12536,10 +12537,10 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   const on = () => typeof sbActive === 'function' && sbActive();
   // ---------- indicator set for each year ----------
   DB.iy = DB.iy || {};
-  const snap = () => ({ rb: JSON.parse(JSON.stringify(RB_DATA)), custom: JSON.parse(JSON.stringify(DB.custom || [])) });
+  const snap = () => ({ rb: JSON.parse(JSON.stringify(RB_DATA)), custom: JSON.parse(JSON.stringify(DB.custom || [])), fresh: DB.iyFresh || null });
   let lastSent = '';
   function pushInd() {
-    if (yPast()) return;
+    if (yPast() || !DB.iyLoaded) return;
     const y = yCur(), d = snap(), j = JSON.stringify(d);
     DB.iy[y] = d;
     if (j === lastSent || !on()) return;
@@ -12554,6 +12555,9 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const rows = await sbReq('/rest/v1/gems_indicator_years?select=year,data,locked').catch(() => null);
     if (Array.isArray(rows)) {
       rows.forEach(r => { DB.iy[r.year] = r.data || {}; });
+      const cy = DB.iy[yCur()];
+      if (cy && cy.rb && cy.rb.subjects && cy.fresh && DB.iyFresh !== cy.fresh) { DB.rbLib = JSON.parse(JSON.stringify(cy.rb)); DB.custom = JSON.parse(JSON.stringify(cy.custom || [])); DB.iyFresh = cy.fresh; rbLoadLib(); lastSent = ''; }
+      DB.iyLoaded = true;
       // share this year's own indicators between phones (add any missing ones)
       const c = (DB.iy[yCur()] || {}).custom || []; DB.custom = DB.custom || [];
       c.forEach(x => { if (x && x.id && !DB.custom.some(y => y.id === x.id)) DB.custom.push(x); });
@@ -13264,7 +13268,11 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   };
   ACT.swPdf = () => swPdfMany([[S.swT, S.swS]], 'Scheme of work ' + (typeof CAL_Y === 'function' ? CAL_Y() : '2026') + ' - ' + SJ.find(x => x[0] === S.swS)[1] + ' - ' + ((tchOf(S.swT) || {}).name || ''));
   const prevRoute = routeMain;
-  routeMain = function () { return (cur() || '') === 'sow' ? vSow() : prevRoute(); };
+  routeMain = function () {
+    if ((cur() || '') !== 'sow') return prevRoute();
+    if (typeof yView === 'function' && yView() !== DP_PREP.slice(0, 4)) return `<div class="between"><h1>Scheme of work</h1></div><div class="sw-empty" style="padding:30px 10px;text-align:center;color:#64748B">No scheme of work for ${esc(yView())} yet.<br>It will be made when the ${esc(yView())} timetable and indicators are added.</div>`;
+    return vSow();
+  };
   Object.assign(TOP_TITLE, { sow: 'Scheme of work' });
 })();
 
