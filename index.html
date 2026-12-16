@@ -13976,7 +13976,20 @@ ACT.rbSign = d => {
       <button class="gi-b g" data-gi="fill">Update from student</button><button class="gi-b" data-gi="sync" ${nNew ? '' : 'disabled'}>${nNew ? '+ Add ' + nNew + ' GEMS indicator' + (nNew === 1 ? '' : 's') : 'All GEMS indicators are in'}</button></div>`;
   }
   function drawBar() { if (!host || !ed) return; const s = DB.students.find(x => x.id === hostSid); const b = host.querySelector('.gi-barbox'); if (s && b) b.innerHTML = bar(s); }
+  // written criteria / procedures / assessment for known indicators (icp/icp-texts.js), matched by indicator text
+  let txSent = '';
+  function regTexts() {
+    if (!kitOk() || !IcpKit.textIds || !window.ICP_TEXTS) return;
+    const all = [...IND, ...(DB.custom || [])]; Object.values(DB.iy || {}).forEach(d => (d && d.custom || []).forEach(x => all.push(x)));
+    const list = all.slice();
+    all.forEach(g => {   // the curriculum wording of the same indicator gets the same texts
+      try { const m = matchInd(subjOf(g), g.text); const o = m && m.i >= 0 && (window.ICPKIT_CURRICULUM || []).find(x => x.id === m.id); if (o && o.ind && o.ind[m.i]) list.push({ id: g.id, text: o.ind[m.i] }); } catch (e) { }
+    });
+    const map = IcpKit.textIds(list), j = JSON.stringify(map);
+    if (j !== txSent && Object.keys(map).length && typeof sbActive === 'function' && sbActive()) { txSent = j; sbReq('/rest/v1/rpc/icp_text_keys_put', { method: 'POST', body: { p_map: map } }).catch(() => { txSent = ''; }); }
+  }
   async function openEditor(sid) {
+    try { regTexts(); } catch (e) { }
     const s = DB.students.find(x => x.id === sid); if (!s) return;
     if (ed) { try { ed.destroy(); } catch (e) { } ed = null; }
     hostSid = sid; host = document.createElement('div'); host.className = 'gicp';
@@ -14487,15 +14500,16 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261215144438" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261215144438" defer></script>
-<script src="icp/icp-word-template.js?v=20261215144438" defer></script>
-<script src="icp/icp-kit.js?v=20261215144438" defer></script>
-<script src="icp/icp-share.js?v=20261215144438" defer></script>
+<script src="icp/icp-curriculum.js?v=20261216021657" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261216021657" defer></script>
+<script src="icp/icp-word-template.js?v=20261216021657" defer></script>
+<script src="icp/icp-texts.js?v=20261216021657" defer></script>
+<script src="icp/icp-kit.js?v=20261216021657" defer></script>
+<script src="icp/icp-share.js?v=20261216021657" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261215144438';
+window.GEMS_VER = '20261216021657';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;

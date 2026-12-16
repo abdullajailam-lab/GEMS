@@ -210,6 +210,7 @@
     if (typeof el === 'string') el = document.querySelector(el);
     css(); if (K()._injectCss) K()._injectCss();
     const TK = 'icpkit-ct-token', NK = 'icpkit-ct-name';
+    rpc(cfg, 'icp_text_keys', {}).then(m => { if (m && K().setTextKeys) K().setTextKeys(m); }).catch(() => { });   // written texts for indicators
     const M = { view: 'form', code: new URLSearchParams(location.search).get('code') || '', err: '', busy: false, d: null, base: null, version: null, dirty: false, saving: false, savedAt: null, note: '' };
     const tok = () => { try { return sessionStorage.getItem(TK); } catch (e) { return null; } };
     const myName = () => { try { return localStorage.getItem(NK) || ''; } catch (e) { return ''; } };

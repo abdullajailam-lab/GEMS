@@ -170,6 +170,26 @@
   const curList = () => CURALL();
   const stripB = x => String(x || '').replace(/^\s*([•\-]|[a-z]\)|[a-z]\.|[ހ-ޥ][.)])\s*/i, '').trim();
   const lines = t => String(t || '').split('\n').map(stripB).filter(Boolean);
+  /* ---- written texts for known indicators (window.ICP_TEXTS, from icp-texts.js): criteria, procedures/method, assessment ---- */
+  const tkey = s => String(s || '').toLowerCase()
+    .replace(/^[\s\-•●*.]+/, '').replace(/^([a-z]|[ހ-ޥ])\s*[.)]\s*/, '').replace(/\s+[a-z]\.?\s*$/, '')
+    .replace(/[.,،;:!?()"'“”\-–_/\\\[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const TK = {};
+  function textIds(list) {   // [{id, text}] -> remember which written texts belong to these indicator texts
+    const E = window.ICP_TEXTS || [], byId = {}, out = {};
+    E.forEach((e, i) => e.ids.forEach(id => { byId[id] = i; }));
+    (list || []).forEach(x => { if (x && byId[x.id] != null) { const k = tkey(x.text); if (k) out[k] = byId[x.id]; } });
+    Object.assign(TK, out); return out;
+  }
+  function libGen(b) {
+    const E = window.ICP_TEXTS; if (!E || !E.length) return null;
+    const hits = [];
+    lines(b.i1).concat(lines(b.i2)).forEach(l => { const i = TK[tkey(l)]; if (i != null && !hits.includes(i)) hits.push(i); });
+    if (!hits.length) return null;
+    const es = hits.map(i => E[i]), dv = es.every(e => e.dv), mk = dv ? '- ' : '• ';
+    const crit = [...new Set(es.map(e => e.c))], proc = [...new Set(es.flatMap(e => e.p))].slice(0, 10);
+    return { crit: crit.length === 1 ? crit[0] : crit.map(x => mk + x).join('\n'), proc: proc.map(x => mk + x).join('\n'), meth: es[0].m };
+  }
   function findOut(otext, ind, subj) {
     const all = curList(), o = norm(otext).replace(/^(Strand:.*?)?(\s*Sub-strand:.*?)?/i, '');
     if (o) { const ot = norm(otext); const hit = all.find(c => norm((c.c ? c.c + ' ' : '') + c.o) === ot || norm(c.o) === ot || (c.c && ot.endsWith(norm(c.c + ': ' + c.o)))); if (hit) return hit; }
@@ -197,6 +217,7 @@
     return (/(sh|ch|x|z|o)$/.test(lw) ? w + 'es' : /[^aeiou]y$/.test(lw) ? w.slice(0, -1) + 'ies' : w + 's') + m[2];
   };
   function genEN(b) {
+    const lb = libGen(b); if (lb) return lb;
     const inds = lines(b.i1).concat(lines(b.i2)), txt = inds.join(' ') + ' ' + (b.o1 || '') + ' ' + (b.o2 || '');
     const subj = /math/i.test(b.subj || '') ? 'M' : /science/i.test(b.subj || '') ? 'S' : /english/i.test(b.subj || '') ? 'E' : '';
     const grp = i => i <= 13 ? 'E' : i <= 28 ? 'M' : 'S', sk = strandOf(b, false), home = STRAND_EN[sk];
@@ -219,6 +240,7 @@
     };
   }
   function genDV(b) {
+    const lb = libGen(b); if (lb) return lb;
     const inds = lines(b.i1).concat(lines(b.i2)), all = inds.join(' ') + ' ' + (b.o1 || '');
     let picks = BANK_DV.filter(e => inds.some(x => e[0].test(x))).slice(0, 2);
     if (!picks.length) picks = BANK_DV.filter(e => e[0].test(all)).slice(0, 1);
@@ -862,6 +884,7 @@
     pages, toWord, toPdf, print, download, fileName,
     curriculum: () => CURALL(), indicator: indOf, outcomeFor, gradeNum,
     addCurriculum: list => { extra = extra.concat(list || []); },
+    textIds, setTextKeys: m => { Object.assign(TK, m || {}); }, textKey: tkey,
     customOutcomes: () => customs(), setCustomOutcomes: list => { customList = list || []; try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(customList)); } catch (e) { } },
     onCustomOutcomes: null,
     labels: { CATS, DELAYS, COMP, PRES, LINKS, OSUBJ, OF },
