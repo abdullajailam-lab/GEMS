@@ -10642,7 +10642,7 @@ function indIcpApply() {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const I = { plan: '<path d="M4 5h7v15H4zM13 5h7v15h-7z"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', book: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>', up: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>', bars: '<path d="M5 20V10M12 20V4M19 20v-7"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 010 7"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', meet: '<path d="M8 3h8v3H8z"/><path d="M6 5H5v16h14V5h-1"/><path d="M9 12h6M9 16h4"/>', doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>', dl: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', cloud: '<path d="M7 18a4 4 0 01-.5-8A6 6 0 0118 9a4.5 4.5 0 01-1 9z"/>' };
   const row = (i, l, a, v, right) => `<div class="mo-r" data-a="${a}" data-v="${v}"><div class="mo-ic"><svg viewBox="0 0 24 24">${I[i]}</svg></div><b>${l}</b>${right || '<span class="mo-ch">›</span>'}</div>`;
-  const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['book', 'Scheme of work', 'stack', 'sow'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators'], ['up', 'Assessments', 'stack', 'assess']]],
+  const G = [['Teaching', [['plan', 'Lesson plans', 'stack', 'plans'], ['book', 'Scheme of work', 'stack', 'sow'], ['doc', 'Worksheets', 'stack', 'ws'], ['cam', 'Mark work', 'stack', 'mark'], ['book', 'Reading', 'stack', 'reading'], ['star', 'Report books', 'stack', 'reportbooks'], ['target', 'Indicators', 'stack', 'indicators'], ['up', 'Assessments', 'stack', 'assess']]],
     ['Students', [['up', 'Import students', 'stack', 'import'], ['bars', 'Import levels', 'stack', 'levelsFile'], ['users', 'Profile report', 'stack', 'profileReport'], ['users', 'Class check', 'stack', 'classCheck']]],
     ['School', [['bars', 'Charts', 'stack', 'charts'], ['cal', 'Academic calendar', 'stack', 'calendar'], ['meet', 'Meetings', 'tab', 'meetings'], ['doc', 'Key documents', 'stack', 'docs'], ['dl', 'Reports and export', 'stack', 'reports']]]];
   vMore = function () {
@@ -12819,6 +12819,55 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   Object.assign(TOP_TITLE, { newYear: 'Start new year' });
 })();
 
+
+/* ==================== Worksheets: every indicator, 3 levels × 30 printable worksheets (icp/worksheets.js) ==================== */
+(function () {
+  const WS_SUBJ = ['Dhivehi', 'English', 'Mathematics'];
+  function wsInds() {
+    const all = [...IND, ...(DB.custom || [])]; Object.values(DB.iy || {}).forEach(d => (d && d.custom || []).forEach(x => all.push(x)));
+    const seen = new Set(), out = [];
+    all.forEach(g => { if (!g || !g.text) return; const t = String(g.text).replace(/^\s*[a-zހ-ޥ][.)]\s*/i, '').trim(), k = (g.subj || '') + '|' + t.toLowerCase(); if (!t || seen.has(k)) return; seen.add(k); out.push({ id: g.id, subj: g.subj || 'English', text: t }); });
+    return out;
+  }
+  const lvName = ['Easy', 'Medium', 'Hard'];
+  function vWs() {
+    if (!window.GemsWS) return '<div class="sd-empty">Loading worksheets…</div>';
+    S.wsSubj = S.wsSubj || 'Dhivehi'; S.wsL = S.wsL || 1; S.wsN = S.wsN || 1;
+    const all = wsInds(), q = String(S.wsQ || '').toLowerCase().trim();
+    const list = all.filter(x => x.subj === S.wsSubj && (!q || x.text.toLowerCase().includes(q)));
+    const ind = all.find(x => x.id === S.wsInd);
+    const seg = `<div class="sd-seg" style="margin:6px 0 10px">${WS_SUBJ.map(x => `<button class="${S.wsSubj === x ? 'on' : ''}" data-a="wsSubj" data-v="${x}">${x === 'Mathematics' ? 'Maths' : x}</button>`).join('')}</div>`;
+    if (!ind) return `<div class="between"><h1>Worksheets</h1></div><div class="sub" style="margin:0 2px 8px">Choose an indicator. Each one has 3 levels (Easy, Medium, Hard) with 30 worksheets each.</div>${seg}
+      <input placeholder="Search indicators" value="${esc(S.wsQ || '')}" oninput="S.wsQ=this.value;clearTimeout(window._wsT);window._wsT=setTimeout(()=>{render();const i=document.querySelector('.ws-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},350)" style="width:100%;margin-bottom:10px" class="inp ws-q">
+      <div class="sd-card">${list.length ? list.map(x => `<div class="sd-r" data-a="wsInd" data-v="${esc(x.id)}" style="cursor:pointer;display:block;${/[ހ-޿]/.test(x.text) ? 'direction:rtl;text-align:right' : ''}">${esc(x.text)}</div>`).join('') : '<div class="sd-r">No indicators found.</div>'}</div>
+      <div class="sub" style="margin:8px 2px">${list.length} indicators</div>`;
+    const w = GemsWS.make(ind, S.wsL, S.wsN, { school: 'Milandhoo School' });
+    window._wsDoc = GemsWS.page([w.html], 'Worksheet');
+    const z = Math.min(1, Math.max(0.3, (Math.min(window.innerWidth || 400, 760) - 44) / 740));
+    return `<div class="between"><h1>Worksheets</h1><button class="sd-btn" data-a="wsBack" style="width:auto;padding:8px 14px">All indicators</button></div>
+      <div class="sd-card" style="padding:12px;${/[ހ-޿]/.test(ind.text) ? 'direction:rtl;text-align:right' : ''}"><small style="color:#64748B">${esc(ind.subj)}</small><div style="font-weight:600">${esc(ind.text)}</div></div>
+      <div class="sd-seg" style="margin:10px 0">${[1, 2, 3].map(l => `<button class="${S.wsL === l ? 'on' : ''}" data-a="wsL" data-v="${l}">${lvName[l - 1]}</button>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-bottom:10px">${Array.from({ length: 30 }, (_, i) => `<button data-a="wsN" data-v="${i + 1}" style="border:1px solid ${S.wsN === i + 1 ? '#1B3A7A' : '#E2E8F0'};background:${S.wsN === i + 1 ? '#1B3A7A' : '#fff'};color:${S.wsN === i + 1 ? '#fff' : '#334155'};border-radius:8px;padding:6px 0;font:inherit;font-size:12px">${i + 1}</button>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><button class="sd-btn" data-a="wsPrint">Print / PDF</button><button class="sd-btn" data-a="wsPrintAll" style="background:#fff;color:#1B3A7A;border:1px solid #1B3A7A">All 30 (${lvName[S.wsL - 1]})</button></div>
+      <iframe id="wsPrev" style="width:100%;height:${Math.round(1130 * z)}px;border:1px solid #E2E8F0;border-radius:12px;background:#fff" srcdoc="${esc(window._wsDoc.replace('</head>', `<style>@media screen{html{zoom:${z}}body{margin:6px}}</style></head>`))}"></iframe>`;
+  }
+  function printDoc(html) {
+    const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+    f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
+    setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Could not open printing.'); } setTimeout(() => f.remove(), 60000); }, 700);
+  }
+  ACT.wsSubj = d => { S.wsSubj = d.v; S.wsInd = null; render(); };
+  ACT.wsInd = d => { S.wsInd = d.v; S.wsN = 1; S.wsL = 1; render(); window.scrollTo(0, 0); };
+  ACT.wsBack = () => { S.wsInd = null; render(); };
+  ACT.wsL = d => { S.wsL = +d.v; S.wsN = 1; render(); };
+  ACT.wsN = d => { S.wsN = +d.v; render(); };
+  ACT.wsPrint = () => printDoc(window._wsDoc);
+  ACT.wsPrintAll = () => { const ind = wsInds().find(x => x.id === S.wsInd); if (!ind) return; toast('Making 30 worksheets…'); printDoc(GemsWS.page(Array.from({ length: 30 }, (_, i) => GemsWS.make(ind, S.wsL, i + 1).html), 'Worksheets')); };
+  const prevRoute = routeMain;
+  routeMain = function () { return (cur() || '') === 'ws' ? vWs() : prevRoute(); };
+  Object.assign(TOP_TITLE, { ws: 'Worksheets' });
+})();
+
 /* ==================== New year: the year's work starts empty; past years show their saved (archived) work ==================== */
 (function () {
   window.gemsYearReset = () => {
@@ -14500,16 +14549,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261216023921" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261216023921" defer></script>
-<script src="icp/icp-word-template.js?v=20261216023921" defer></script>
-<script src="icp/icp-texts.js?v=20261216023921" defer></script>
-<script src="icp/icp-kit.js?v=20261216023921" defer></script>
-<script src="icp/icp-share.js?v=20261216023921" defer></script>
+<script src="icp/icp-curriculum.js?v=20261216025155" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261216025155" defer></script>
+<script src="icp/icp-word-template.js?v=20261216025155" defer></script>
+<script src="icp/icp-texts.js?v=20261216025155" defer></script>
+<script src="icp/worksheets.js?v=0" defer></script>
+<script src="icp/icp-kit.js?v=20261216025155" defer></script>
+<script src="icp/icp-share.js?v=20261216025155" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261216023921';
+window.GEMS_VER = '20261216025155';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
