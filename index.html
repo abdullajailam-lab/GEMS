@@ -12879,8 +12879,92 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const logo = typeof RB_LOGO_B64 !== 'undefined' ? `<img src="data:image/png;base64,${RB_LOGO_B64}" alt="">` : '';
     return `${WS_CSS}<div class="wsx-h">${logo}<div><b>Worksheets</b><small>${sub}</small></div></div>`;
   }
+  /* ---------- For a student: their ICP indicators, at the level that matches their academic level ---------- */
+  const ACAD_K = { English: 'E', Dhivehi: 'D', Mathematics: 'M' }, ACAD_NM = ['', 'Beginning', 'Early', 'Developing', 'Near grade level'];
+  const acadLv = (s, subj) => { const k = ACAD_K[subj]; if (!k) return 0; const m = String(s.acad || '').match(new RegExp(k + ':\\s*L(\\d)')); return m ? +m[1] : 0; };
+  const wsLvFor = a => a >= 4 ? 3 : a === 3 ? 2 : 1;   // L1 Beginning, L2 Early → Easy · L3 Developing → Medium · L4 Near grade → Hard
+  const liveStu = () => (DB.students || []).filter(x => !(x.leftIn && x.leftIn <= DB.yearCur)).sort((a, b) => a.name.localeCompare(b.name));
+  function stuInds(s) {
+    const out = [];
+    (window.gemsIcpFor ? gemsIcpFor.keys(s) : []).forEach(({ key, icp }) => {
+      const x = window.IcpKit && IcpKit.indicator(key); if (!x) return;
+      out.push({ id: key, subj: x.subj, text: clean(x.text), grade: x.g, outcome: clean(x.out), code: x.code || '', strand: (x.c && x.c.st) || '', oid: x.c && x.c.id, icp });
+    });
+    const ord = s => { const i = SUBJ_ORDER.indexOf(s); return i < 0 ? 9 : i; };
+    return out.sort((a, b) => ord(a.subj) - ord(b.subj));
+  }
+  const stuOpts = (s, ind, lv) => ({ grade: ind.grade, outcome: ind.outcome, code: ind.code, student: s.name, cls: clsName(s.cls), teacher: (tchOf(s.tch) || {}).name || '', icp: true, acad: acadLv(s, ind.subj) });
+  const loaded = {};
+  function vWsStudent() {
+    const all = liveStu();
+    const s = S.wsSid && all.find(x => x.id === S.wsSid);
+    if (!s) {
+      const q = String(S.wsSQ || '').toLowerCase().trim();
+      const cls = [...new Set(all.map(x => x.cls).filter(Boolean))].map(id => [id, clsName(id)]).filter(c => c[1]).sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }));
+      if (S.wsSCls && !cls.some(c => c[0] === S.wsSCls)) S.wsSCls = '';
+      const list = all.filter(x => (!S.wsSCls || x.cls === S.wsSCls) && (!q || (x.name + ' ' + (x.dvName || '')).toLowerCase().includes(q)));
+      const acadTxt = x => { const a = ['E', 'D', 'M'].map(k => { const m = String(x.acad || '').match(new RegExp(k + ':\\s*L(\\d)')); return m ? k + ' L' + m[1] : ''; }).filter(Boolean); return a.length ? a.join(' · ') : 'Academic level not set'; };
+      return wsHead('Worksheets made from each student’s ICP goals and academic level') + modeBar() +
+        `<div class="wsx-step"><i>1</i>Choose student</div>
+        ${cls.length > 1 ? `<div class="wsx-chips" style="margin-bottom:6px"><button class="${!S.wsSCls ? 'on' : ''}" data-a="wsSCls" data-v="">All</button>${cls.map(c => `<button class="${S.wsSCls === c[0] ? 'on' : ''}" data-a="wsSCls" data-v="${esc(c[0])}">${esc(c[1])}</button>`).join('')}</div>` : ''}
+        <input placeholder="Search student" value="${esc(S.wsSQ || '')}" oninput="S.wsSQ=this.value;clearTimeout(window._wsT);window._wsT=setTimeout(()=>{render();const i=document.querySelector('.ws-sq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},350)" style="width:100%;margin-bottom:6px" class="inp ws-sq">
+        <div class="wsx-out">${list.length ? list.map((x, i) => { const n = stuInds(x).length; return `<div class="wsx-i" data-a="wsStu" data-v="${esc(x.id)}"><span class="n">${i + 1}</span><span class="t"><b style="font-weight:600">${esc(x.name)}</b><br><small style="color:#64748B">${esc(clsName(x.cls) || 'No group')} · ${acadTxt(x)} · ${n} indicator${n === 1 ? '' : 's'}</small></span><span class="go">›</span></div>`; }).join('') : '<div class="wsx-i" style="cursor:default">No students found.</div>'}</div>`;
+    }
+    if (!loaded[s.id] && window.gemsIcpFor) { loaded[s.id] = 1; gemsIcpFor.load(s.id).then(() => { if (S.wsSid === s.id && (cur() || '') === 'ws') render(); }).catch(() => { }); }
+    const inds = stuInds(s);
+    const sub = `${esc(s.name)} · ${esc(clsName(s.cls) || '')}`;
+    const lvBox = `<div class="wsx-box"><small>Academic level</small><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px">${['English', 'Dhivehi', 'Mathematics'].map(sb => { const a = acadLv(s, sb); return `<div style="text-align:center;border:1px solid #E2E8F0;border-radius:10px;padding:6px 2px"><div style="font-size:11px;color:#64748B">${sb === 'Mathematics' ? 'Maths' : sb}</div><b style="font-size:13px;color:${a ? '#1B3A7A' : '#94A3B8'}">${a ? 'L' + a + ' ' + ACAD_NM[a] : 'Not set'}</b><div style="font-size:10.5px;color:#64748B">${lvName[wsLvFor(a) - 1]} worksheets</div></div>`; }).join('')}</div>
+      <div class="sub" style="font-size:11.5px;margin-top:6px">L1–L2 → Easy · L3 → Medium · L4 → Hard. Not set → Easy. Change a level in the student’s page.</div></div>`;
+    const ind = S.wsKey && inds.find(x => x.id === S.wsKey);
+    if (!ind) {
+      const nIcp = inds.filter(x => x.icp).length;
+      let body;
+      if (!inds.length) body = `<div class="wsx-box">${esc(s.name)} has no ICP goals or indicators yet. Add goals in the ICP, then come back here.<div style="margin-top:8px"><button class="sd-btn" data-a="stack" data-v="icp:${esc(s.id)}">Open ICP</button></div></div>`;
+      else {
+        let lastS = null;
+        body = inds.map((x, i) => { const L = wsLvFor(acadLv(s, x.subj)), h = x.subj !== lastS ? `<div class="wsx-strand">${esc(x.subj)} · ${lvName[L - 1]}</div>` : ''; lastS = x.subj;
+          return h + `<div class="wsx-out" style="margin-bottom:6px"><div class="wsx-i${isDv(x.text) ? ' rtl' : ''}" data-a="wsKey" data-v="${esc(x.id)}"><span class="n">${i + 1}</span><span class="t">${esc(x.text)}${x.outcome ? `<br><small style="color:#64748B">${x.code ? esc(x.code) + ' · ' : ''}${esc(x.outcome)}</small>` : ''}${x.icp ? '' : `<br><small style="color:#B45309">From student goals (not in the ICP yet)</small>`}</span><span class="go">${isDv(x.text) ? '‹' : '›'}</span></div></div>`; }).join('');
+      }
+      return wsHead(sub) + modeBar() +
+        `<div class="between" style="margin-bottom:8px"><div class="wsx-bc"><b>${esc(s.name)}</b> › ICP indicators</div><button class="sd-btn" data-a="wsStuBack" style="width:auto;padding:7px 12px">‹ Students</button></div>
+        ${lvBox}
+        ${inds.length ? `<div class="wsx-step"><i>2</i>Worksheet number for all indicators</div>
+        <div class="wsx-nums">${Array.from({ length: 30 }, (_, i) => `<button class="${S.wsN === i + 1 ? 'on' : ''}" data-a="wsN" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>
+        <button class="sd-btn" data-a="wsStuAll" style="margin:10px 0 4px">Print worksheet ${S.wsN} for all ${inds.length} indicators</button>
+        <div class="sub" style="font-size:11.5px;margin:0 2px 6px">One page per indicator, each at ${esc(s.name)}’s level, with name, class and teacher filled in.${nIcp < inds.length ? ' Indicators in orange are in the student’s goals but not in the ICP yet.' : ''}</div>
+        <div class="wsx-step"><i>3</i>Or choose one indicator</div>` : ''}${body}`;
+    }
+    if (S.wsL == null || S.wsLKey !== ind.id) { S.wsL = wsLvFor(acadLv(s, ind.subj)); S.wsLKey = ind.id; }
+    const auto = wsLvFor(acadLv(s, ind.subj)), a = acadLv(s, ind.subj);
+    const w = GemsWS.make(ind, S.wsL, S.wsN, stuOpts(s, ind));
+    window._wsDoc = GemsWS.page([w.html], 'Worksheet · ' + s.name);
+    const z = Math.min(1, Math.max(0.3, (Math.min(window.innerWidth || 400, 760) - 44) / 740));
+    return wsHead(sub) + modeBar() +
+      `<div class="between" style="margin-bottom:8px"><div class="wsx-bc"><b>${esc(s.name)}</b> › ${esc(ind.subj)}</div><button class="sd-btn" data-a="wsKeyBack" style="width:auto;padding:7px 12px">‹ Indicators</button></div>
+      ${ind.outcome ? `<div class="wsx-box${isDv(ind.outcome) ? ' rtl' : ''}"><small>${isDv(ind.outcome) ? 'ނަތީޖާ' : 'ICP goal (learning outcome)'}${ind.code ? ' · ' + esc(ind.code) : ''}</small>${esc(ind.outcome)}</div>` : ''}
+      <div class="wsx-box ind${isDv(ind.text) ? ' rtl' : ''}"><small>${isDv(ind.text) ? 'އިންޑިކޭޓަރު' : 'ICP indicator'}</small><b>${esc(ind.text)}</b></div>
+      <div class="wsx-step"><i>3</i>Level · ${a ? `${ind.subj === 'Mathematics' ? 'Maths' : esc(ind.subj)} L${a} ${ACAD_NM[a]} → ${lvName[auto - 1]}` : 'academic level not set → Easy'}</div>
+      <div class="wsx-lv">${[1, 2, 3].map(l => `<button class="${S.wsL === l ? 'on' : ''}" data-a="wsL" data-v="${l}"><b>${lvName[l - 1]}${l === auto ? ' ✓' : ''}</b><span style="font-family:Faruma,sans-serif;display:block">${lvDv[l - 1]}</span><span>${l === auto ? 'Matches level' : lvTip[l - 1]}</span></button>`).join('')}</div>
+      <div class="wsx-step"><i>4</i>Choose worksheet (1–30)</div>
+      <div class="wsx-nums">${Array.from({ length: 30 }, (_, i) => `<button class="${S.wsN === i + 1 ? 'on' : ''}" data-a="wsN" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 10px"><button class="sd-btn" data-a="wsPrint">Print / PDF</button><button class="sd-btn" data-a="wsPrintAll" style="background:#fff;color:#1B3A7A;border:1px solid #1B3A7A">All 30 · ${lvName[S.wsL - 1]}</button></div>
+      <iframe id="wsPrev" style="width:100%;height:${Math.round(1130 * z)}px;border:1px solid #E2E8F0;border-radius:12px;background:#fff" srcdoc="${esc(window._wsDoc.replace('</head>', `<style>@media screen{html{zoom:${z}}body{margin:6px}}</style></head>`))}"></iframe>`;
+  }
+  const modeBar = () => `<div class="wsx-lv" style="grid-template-columns:1fr 1fr;margin-bottom:4px"><button class="${S.wsMode !== 'ind' ? 'on' : ''}" data-a="wsMode" data-v="stu"><b>For a student</b><span>ICP goals + academic level</span></button><button class="${S.wsMode === 'ind' ? 'on' : ''}" data-a="wsMode" data-v="ind"><b>By indicator</b><span>Any grade and subject</span></button></div>`;
+  ACT.wsMode = d => { S.wsMode = d.v; render(); };
+  ACT.wsSCls = d => { S.wsSCls = d.v; render(); };
+  ACT.wsStu = d => { S.wsSid = d.v; S.wsKey = null; S.wsN = 1; render(); window.scrollTo(0, 0); };
+  ACT.wsStuBack = () => { S.wsSid = null; S.wsKey = null; render(); };
+  ACT.wsKey = d => { S.wsKey = d.v; S.wsLKey = null; render(); window.scrollTo(0, 0); };
+  ACT.wsKeyBack = () => { S.wsKey = null; render(); };
+  ACT.wsStuAll = () => {
+    const s = liveStu().find(x => x.id === S.wsSid); if (!s) return; const inds = stuInds(s); if (!inds.length) return;
+    toast('Making ' + inds.length + ' worksheets…');
+    printDoc(GemsWS.page(inds.map(x => GemsWS.make(x, wsLvFor(acadLv(s, x.subj)), S.wsN, stuOpts(s, x)).html), 'Worksheets · ' + s.name));
+  };
   function vWs() {
     if (!window.GemsWS || !window.ICPKIT_CURRICULUM) return '<div class="sd-empty">Loading worksheets…</div>';
+    if (S.wsMode !== 'ind') { S.wsN = S.wsN || 1; return vWsStudent(); }
     S.wsG = S.wsG || '1'; S.wsL = S.wsL || 1; S.wsN = S.wsN || 1;
     const subs = wsSubjects(S.wsG); if (!subs.includes(S.wsSubj)) S.wsSubj = subs[0] || '';
     const ind = wsFind(S.wsInd);
@@ -12899,7 +12983,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
           return h + `<div class="wsx-out"><div class="wsx-oh${isDv(g.o) ? ' rtl' : ''}">${g.c ? `<span class="wsx-code">${esc(g.c)}</span>` : ''}<span>${esc(g.o)}</span></div>${g.items.map((x, i) => row(x, i + 1)).join('')}</div>`; }).join('');
       }
       const nOut = new Set(list.map(x => x.oid).filter(Boolean)).size;
-      return wsHead('Milandhoo School · 3 levels × 30 worksheets for every indicator') +
+      return wsHead('Milandhoo School · 3 levels × 30 worksheets for every indicator') + modeBar() +
         `<div class="wsx-step"><i>1</i>Choose grade</div><div class="wsx-chips">${GRADES.map(g => `<button class="${S.wsG === g[0] ? 'on' : ''}" data-a="wsG" data-v="${g[0]}">${g[1]}</button>`).join('')}</div>
         <div class="wsx-step"><i>2</i>Choose subject</div><div class="wsx-chips">${subs.map(x => `<button class="${S.wsSubj === x ? 'on' : ''}" data-a="wsSubj" data-v="${esc(x)}">${x === 'Mathematics' ? 'Maths' : esc(x)}</button>`).join('')}</div>
         <div class="wsx-step"><i>3</i>Choose indicator</div>
@@ -12909,7 +12993,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const w = GemsWS.make(ind, S.wsL, S.wsN, { grade: ind.grade, outcome: ind.outcome, code: ind.code });
     window._wsDoc = GemsWS.page([w.html], 'Worksheet');
     const z = Math.min(1, Math.max(0.3, (Math.min(window.innerWidth || 400, 760) - 44) / 740));
-    return wsHead(`${ind.grade ? gName(ind.grade) + ' · ' : ''}${esc(ind.subj)}`) +
+    return wsHead(`${ind.grade ? gName(ind.grade) + ' · ' : ''}${esc(ind.subj)}`) + modeBar() +
       `<div class="between" style="margin-bottom:8px"><div class="wsx-bc">${ind.grade ? `<b>${gName(ind.grade)}</b> › ` : ''}${esc(ind.subj)}${ind.strand ? ' › ' + esc(ind.strand) : ''}</div><button class="sd-btn" data-a="wsBack" style="width:auto;padding:7px 12px">‹ Indicators</button></div>
       ${ind.outcome ? `<div class="wsx-box${isDv(ind.outcome) ? ' rtl' : ''}"><small>${isDv(ind.outcome) ? 'ނަތީޖާ' : 'Learning outcome'}${ind.code ? ' · ' + esc(ind.code) : ''}</small>${esc(ind.outcome)}</div>` : ''}
       <div class="wsx-box ind${isDv(ind.text) ? ' rtl' : ''}"><small>${isDv(ind.text) ? 'އިންޑިކޭޓަރު' : 'Indicator'}</small><b>${esc(ind.text)}</b></div>
@@ -12929,10 +13013,12 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
   ACT.wsSubj = d => { S.wsSubj = d.v; S.wsInd = null; render(); };
   ACT.wsInd = d => { S.wsInd = d.v; S.wsN = 1; S.wsL = 1; render(); window.scrollTo(0, 0); };
   ACT.wsBack = () => { S.wsInd = null; render(); };
-  ACT.wsL = d => { S.wsL = +d.v; S.wsN = 1; render(); };
+  ACT.wsL = d => { S.wsL = +d.v; if (S.wsMode === 'ind') S.wsN = 1; render(); };
   ACT.wsN = d => { S.wsN = +d.v; render(); };
   ACT.wsPrint = () => printDoc(window._wsDoc);
-  ACT.wsPrintAll = () => { const ind = wsFind(S.wsInd); if (!ind) return; toast('Making 30 worksheets…'); printDoc(GemsWS.page(Array.from({ length: 30 }, (_, i) => GemsWS.make(ind, S.wsL, i + 1, { grade: ind.grade, outcome: ind.outcome, code: ind.code }).html), 'Worksheets')); };
+  ACT.wsPrintAll = () => {
+    if (S.wsMode !== 'ind') { const st = liveStu().find(x => x.id === S.wsSid), ind = st && stuInds(st).find(x => x.id === S.wsKey); if (!ind) return; toast('Making 30 worksheets…'); printDoc(GemsWS.page(Array.from({ length: 30 }, (_, i) => GemsWS.make(ind, S.wsL, i + 1, stuOpts(st, ind)).html), 'Worksheets · ' + st.name)); return; }
+    const ind = wsFind(S.wsInd); if (!ind) return; toast('Making 30 worksheets…'); printDoc(GemsWS.page(Array.from({ length: 30 }, (_, i) => GemsWS.make(ind, S.wsL, i + 1, { grade: ind.grade, outcome: ind.outcome, code: ind.code }).html), 'Worksheets')); };
   const prevRoute = routeMain;
   routeMain = function () { return (cur() || '') === 'ws' ? vWs() : prevRoute(); };
   Object.assign(TOP_TITLE, { ws: 'Worksheets' });
@@ -14150,6 +14236,24 @@ ACT.rbSign = d => {
     if (r.data && r.data.lastBy) ed.toast('Updated with changes from ' + r.data.lastBy);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullRemote(); });
+  /* for Worksheets: a student's ICP indicators (saved ICP goals + the indicators the student has in GEMS) */
+  window.gemsIcpFor = {
+    keys(s) {
+      if (!kitOk() || !s) return [];
+      const c = cache()[s.id], out = [], seen = new Set();
+      if (c) { ensureKeys(c); const miss = (c._cur || []).filter(x => x && x.id && Array.isArray(x.ind) && !IcpKit.indicator(x.id + '#0')); if (miss.length) IcpKit.addCurriculum(miss); }
+      ((c && c.goals) || []).forEach(k => { if (!seen.has(k)) { seen.add(k); out.push({ key: k, icp: true }); } });
+      try { gemsKeys(s).forEach(k => { if (!seen.has(k)) { seen.add(k); out.push({ key: k, icp: false }); } }); } catch (e) { }
+      return out;
+    },
+    hasIcp: sid => !!cache()[sid],
+    async load(sid) {
+      if (pend[sid] || saving) return;
+      const r = await cloudRow(sid); if (!r || !r.data) return;
+      const local = cache()[sid];
+      if (!local || String(r.data.gemsSaved || '') >= String(local.gemsSaved || '')) cachePut(sid, r.data);
+    }
+  };
 
   /* ---- 5. the ICP page (stack 'icp:<student id>'). The editor lives in its own box, kept across re-renders. ---- */
   let ed = null, host = null, hostSid = null, opening = null;
@@ -14684,13 +14788,13 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261216184224" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261216184224" defer></script>
-<script src="icp/icp-word-template.js?v=20261216184224" defer></script>
-<script src="icp/icp-texts.js?v=20261216184224" defer></script>
-<script src="icp/worksheets.js?v=20261216184224" defer></script>
-<script src="icp/icp-kit.js?v=20261216184224" defer></script>
-<script src="icp/icp-share.js?v=20261216184224" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217010500" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217010500" defer></script>
+<script src="icp/icp-word-template.js?v=20261217010500" defer></script>
+<script src="icp/icp-texts.js?v=20261217010500" defer></script>
+<script src="icp/worksheets.js?v=20261217010500" defer></script>
+<script src="icp/icp-kit.js?v=20261217010500" defer></script>
+<script src="icp/icp-share.js?v=20261217010500" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
