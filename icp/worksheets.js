@@ -120,7 +120,8 @@
 
   /* ---------- the activity makers: (level L = 1..3) -> { ins, body } ---------- */
   const N = L => [6, 8, 10][L - 1];
-  const items = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+  let CAP = 99;
+  const items = (n, f) => Array.from({ length: Math.min(n, CAP) }, (_, i) => f(i)).join('');
   const qn = (i, s, cls) => `<div class="q${cls ? ' ' + cls : ''}"><b class="qn">${i + 1}</b><div class="qb">${s}</div></div>`;
   const G = {
     m_count: L => { const em = pick(['🍎', '⭐', '🐟', '🌸', '⚽', '🐥', '🍌', '🚗']), mx = [10, 20, 50][L - 1];
@@ -166,14 +167,14 @@
       return { ins: L === 1 ? 'Colour the shapes. Write the name.' : L === 2 ? 'Write the name and the number of sides.' : 'Name the 3D object and its faces, edges and corners.',
         body: L === 3 ? '<table class="tb"><tr><th>Object</th><th>Name</th><th>Faces</th><th>Edges</th><th>Corners</th></tr>' + ['🎲', '⚽', '🥫', '📦', '🍦'].map(e => `<tr><td class="big">${e}</td><td></td><td></td><td></td><td></td></tr>`).join('') + '</table>' :
           `<div class="g3">${items(N(L), i => { const s = pick(S); return qn(i, `<span class="shp">${s[0]}</span><br>${box(80)}${L === 2 ? '<br>sides: ' + box(30) : ''}`); })}</div>` }; },
-    m_pos: L => ({ ins: 'Look and write the position word: on, under, in, beside, between, behind.', body: items(N(L), i => { const a = pick(['🐱', '⚽', '📖', '🧸']), w = pick(['on', 'under', 'in', 'beside', 'behind']); return qn(i, `The ${pick(['cat', 'ball', 'book', 'toy'])} is ${box(80)} the ${pick(['box', 'table', 'chair', 'bed'])}. <span class="big">${a}</span>` + (L === 3 ? '<br>Draw it: <span class="bx big"></span>' : '')); }) }),
+    m_pos: L => ({ ins: 'Look and write the position word: on, under, in, beside, between, behind.', body: items(L === 3 ? 5 : N(L), i => { const a = pick(['🐱', '⚽', '📖', '🧸']), w = pick(['on', 'under', 'in', 'beside', 'behind']); return qn(i, `The ${pick(['cat', 'ball', 'book', 'toy'])} is ${box(80)} the ${pick(['box', 'table', 'chair', 'bed'])}. <span class="big">${a}</span>` + (L === 3 ? '<br>Draw it: <span class="bx big"></span>' : '')); }) }),
     m_pattern: L => { const sets = [['🔴', '🔵'], ['⭐', '🌙'], ['▲', '■', '●'], ['🍎', '🍌', '🍇'], ['🐟', '🐟', '🐚']];
       return { ins: 'Continue the pattern.', body: items(N(L), i => { if (L === 3 && i % 2) { const st = ri(2, 10), s = ri(1, 20); return qn(i, Array.from({ length: 5 }, (_, k) => s + k * st).join(', ') + ', ' + box(40) + ', ' + box(40)); } const p = pick(sets), seq = Array.from({ length: L === 1 ? 6 : 7 }, (_, k) => p[k % p.length]); return qn(i, `<span class="big">${seq.join(' ')}</span> ${box(50)} ${box(50)}`); }) }; },
     m_oddeven: L => ({ ins: 'Circle the even numbers. Put a ✓ on the odd numbers.', body: `<div class="nums">${items(N(L) * 3, () => `<span class="nb">${ri(1, [20, 50, 100][L - 1])}</span>`)}</div>` }),
     m_data: L => { const em = take(['🍎', '🍌', '🥭', '🍇'], 3), list = Array.from({ length: [10, 15, 20][L - 1] }, () => pick(em));
       return { ins: 'Count each fruit. Make tally marks and answer.', body: `<div class="big">${list.join(' ')}</div><table class="tb"><tr><th>Fruit</th><th>Tally</th><th>Total</th></tr>${em.map(e => `<tr><td class="big">${e}</td><td></td><td></td></tr>`).join('')}</table><div class="q"><div class="qb">Which has the most? ${box(60)} &nbsp; Which has the least? ${box(60)}</div></div>` }; },
     m_est: L => ({ ins: 'Estimate first. Then count.', body: items(N(L) / 2 + 2, i => { const e = pick(['⭐', '🐟', '🌸', '🍎']), n = ri(5, [12, 20, 30][L - 1]); return qn(i, `${objs(e, n)}<br>Estimate: ${box()} &nbsp; Count: ${box()}`); }) }),
-    m_problem: L => ({ ins: 'Read, draw and solve.', body: items(N(L) - 2, i => { const a = ri(2, [9, 30, 200][L - 1]), b = ri(1, a), nm = pick(['Ali', 'Aisha', 'Hawwa', 'Ibrahim', 'Mariyam']); const t = pick([`${nm} has ${a} sweets. She gets ${b} more. How many now?`, `${nm} has ${a} shells. ${b} are lost. How many are left?`, `There are ${a} fish in ${L === 3 ? 3 : 2} tanks each. How many fish?`]); return qn(i, t + '<br>' + lines(1)); }) }),
+    m_problem: L => ({ ins: 'Read, draw and solve.', body: items(N(L) - 2, i => { const a = ri(2, [9, 30, 200][L - 1]), b = ri(1, a), nm = pick(['Ali', 'Aisha', 'Hawwa', 'Ibrahim', 'Mariyam']); const t = pick([`${nm} has ${a} sweets and gets ${b} more. How many sweets now?`, `${nm} has ${a} shells. ${b} are lost. How many are left?`, `There are ${a} fish in ${L === 3 ? 3 : 2} tanks each. How many fish?`]); return qn(i, t + '<br>' + lines(1)); }) }),
 
     e_trace: L => ({ ins: L === 1 ? 'Trace the lines from left to right. Hold the pencil with 3 fingers.' : L === 2 ? 'Trace the shapes and letters.' : 'Copy the words neatly. Sit straight and tilt your book.',
       body: L === 1 ? items(6, i => qn(i, `<span class="trl">${pick(['— — — — — — — — —', '〰〰〰〰〰〰', '/ / / / / / / / /', '◠◠◠◠◠◠◠', '⌒⌒⌒⌒⌒⌒', '| | | | | | | | |'])}</span>`)) :
@@ -194,14 +195,14 @@
       body: L === 1 ? items(6, i => { const w = pick(EN_SIGHT); return qn(i, `<b>${E(w)}</b>: ` + shuf([w, w, pick(EN_SIGHT), pick(EN_SIGHT), w, pick(EN_SIGHT)]).join(' &nbsp; ')); }) :
         L === 2 ? (() => { const s = take(EN_SENT, 8), ws = s.map(x => x.split(' ').find(w => EN_SIGHT.includes(w.toLowerCase())) || x.split(' ')[0]); return `<div class="wbx">${shuf(ws).join(' · ')}</div>` + items(8, i => qn(i, E(s[i]).replace(new RegExp('\\b' + ws[i] + '\\b'), '______'))); })() :
         `<div class="wbx">${take(EN_SIGHT, 20).join(' · ')}</div>` + lines(4) }),
-    e_spell: L => ({ ins: 'Look, say, cover, write, check.', body: '<table class="tb"><tr><th>Look</th><th>Write</th><th>Write</th><th>✓</th></tr>' + take(L === 1 ? EN_CVC : L === 2 ? EN_W.map(x => x[0]) : ['because', 'friend', 'school', 'little', 'jumped', 'playing', 'happy', 'water', 'people', 'small', 'family', 'animal'], N(L)).map(w => `<tr><td><b>${E(w)}</b></td><td></td><td></td><td></td></tr>`).join('') + '</table>' }),
+    e_spell: L => ({ ins: 'Look, say, cover, write, check.', body: '<table class="tb"><tr><th>Look</th><th>Write</th><th>Write</th><th>✓</th></tr>' + take(L === 1 ? EN_CVC : L === 2 ? EN_W.map(x => x[0]) : ['because', 'friend', 'school', 'little', 'jumped', 'playing', 'happy', 'water', 'people', 'small', 'family', 'animal'], Math.min(N(L), CAP)).map(w => `<tr><td><b>${E(w)}</b></td><td></td><td></td><td></td></tr>`).join('') + '</table>' }),
     e_order: L => ({ ins: 'Put the words in the right order. Write the sentence.', body: items(N(L), i => { const s = pick(L === 3 ? EN_SENT.filter(x => x.split(' ').length > 4) : EN_SENT), w = s.replace('.', '').split(' '); return qn(i, `<span class="chips">${shuf(w).map(x => `<i>${E(x)}</i>`).join('')}</span><br>${lines(1)}`); }) }),
     e_write: L => ({ ins: L === 1 ? 'Draw a picture. Copy the sentence.' : L === 2 ? 'Look at the picture. Write a sentence. Use a capital letter and a full stop.' : 'Write 3 sentences about the topic.',
       body: L === 1 ? items(3, i => { const s = pick(EN_SENT); return qn(i, `<span class="bx big"></span> &nbsp; ${E(s)}<br>${lines(1)}`); }) :
         L === 2 ? items(5, i => { const w = pick(EN_W); return qn(i, `<span class="big">${w[1]}</span> ${E(w[0])}<br>${lines(1)}`); }) :
         (() => { const t = pick(['My family', 'My best friend', 'My school', 'My favourite food', 'A day at the beach', 'My pet']); return `<div class="q"><div class="qb"><b>Topic: ${t}</b><br>Words to use: ${pick(['first, then, last', 'happy, big, fun', 'I like, because, and'])}<br>${lines(7)}</div></div>`; })() }),
     e_comp: L => { const P = pick(EN_PAS), q = take(P.q, [3, 4, 5][L - 1]);
-      return { ins: 'Read the story. Answer the questions.', body: `<div class="pas"><b>${E(P.t)}</b><p>${E(P.p)}</p></div>` + items(q.length, i => qn(i, E(q[i][0]) + '<br>' + (L === 1 ? shuf([q[i][1], pick(P.q)[1], pick(P.q)[1]]).filter((x, k, a) => a.indexOf(x) === k).map(x => `◯ ${E(x)}`).join(' &nbsp; ') : lines(1)))) + (L === 3 ? `<div class="q"><div class="qb">Draw your favourite part of the story.<br><span class="bx huge"></span></div></div>` : '') }; },
+      return { ins: 'Read the story. Answer the questions.', body: `<div class="pas"><b>${E(P.t)}</b><p>${E(P.p)}</p></div>` + items(q.length, i => qn(i, E(q[i][0]) + '<br>' + (L === 1 ? shuf([q[i][1], pick(P.q)[1], pick(P.q)[1]]).filter((x, k, a) => a.indexOf(x) === k).map(x => `◯ ${E(x)}`).join(' &nbsp; ') : lines(1)))) }; },
     e_read: L => { const P = pick(EN_PAS);
       return { ins: L === 1 ? 'Read the words with your teacher. Colour a star for each word you can read.' : L === 2 ? 'Read the sentences aloud 3 times. Tick each time.' : 'Read the story aloud. Answer the questions.',
         body: L === 1 ? `<div class="g3">${items(9, i => { const w = pick(EN_W); return qn(i, `<span class="big">${w[1]}</span> ${E(w[0])} ☆`); })}</div>` :
@@ -233,7 +234,7 @@
     d_plural: L => ({ ins: 'ގިނަކޮށް ލިޔޭ (ތައް / މެން / ން).', body: `<div class="g2">${items(N(L), i => { const p = pick(DV_PL); return qn(i, `<span class="dvb">${p[0]}</span> → ${L === 1 ? `<span class="tr dv">${p[1]}</span>` : box(110)}`, 'dv'); })}</div>` + (L === 3 ? `<div class="q dv"><div class="qb">ގިނަކުރި ލަފުޒެއް ބޭނުންކޮށް ޖުމްލައެއް ލިޔޭ:<br>${lines(1, true)}</div></div>` : '') }),
     d_punct: L => ({ ins: 'ޖުމްލަ ނިމޭ ތަނުގައި ރަނގަޅު ނިޝާން ( . ، ؟ ، ! ) ޖަހާ.', body: items(N(L), i => { const q = R() < .4; const s = q ? pick(['ކަލޭގެ ނަމަކީ ކޮބާ', 'ތިބާ ދަނީ ކޮންތާކަށް', 'މިއީ ކާކުގެ ފޮތެއް', 'ކިހިނެއް ތިބާ']) : pick(DV_SENT).replace('.', ''); return qn(i, `<span class="dvb">${s}</span> ${box(34)}`, 'dv'); }) }),
     d_comp: L => { const P = pick(DV_PAS), q = take(P.q, [3, 4, 5][L - 1]);
-      return { ins: 'ވާހަކަ ކިޔައި ސުވާލުތަކަށް ޖަވާބު ދީ.', body: `<div class="pas dv"><b>${P.t}</b><p>${P.p}</p></div>` + items(q.length, i => qn(i, q[i][0] + '<br>' + (L === 1 ? shuf([q[i][1], pick(P.q)[1], pick(P.q)[1]]).filter((x, k, a) => a.indexOf(x) === k).map(x => `◯ ${x}`).join(' &nbsp; ') : lines(1, true)), 'dv')) + (L === 3 ? `<div class="q dv"><div class="qb">ވާހަކައިގެ ކަމުދިޔަ ބައެއް ކުރަހާ.<br><span class="bx huge"></span></div></div>` : '') }; },
+      return { ins: 'ވާހަކަ ކިޔައި ސުވާލުތަކަށް ޖަވާބު ދީ.', body: `<div class="pas dv"><b>${P.t}</b><p>${P.p}</p></div>` + items(q.length, i => qn(i, q[i][0] + '<br>' + (L === 1 ? shuf([q[i][1], pick(P.q)[1], pick(P.q)[1]]).filter((x, k, a) => a.indexOf(x) === k).map(x => `◯ ${x}`).join(' &nbsp; ') : lines(1, true)), 'dv')) }; },
     d_write: L => ({ ins: L === 1 ? 'ތަސްވީރު ކުރަހައި، ޖުމްލަ ކޮޕީކުރޭ.' : L === 2 ? 'ތަސްވީރަށް ބަލައި 2 ޖުމްލަ ލިޔޭ.' : 'މައުޟޫޢަށް 3-5 ޖުމްލަ ލިޔޭ.',
       body: L === 1 ? items(3, i => qn(i, `<span class="bx big"></span> <span class="dvb">${pick(DV_SENT)}</span><br>${lines(1, true)}`, 'dv')) :
         L === 2 ? items(4, i => { const w = pick(DV_W); return qn(i, `<span class="big">${w[1]}</span> <span class="dvb">${w[0]}</span><br>${lines(2, true)}`, 'dv'); }) :
@@ -251,48 +252,70 @@
       return { ins: L === 1 ? 'ދުޢާގެ މަތިން ލިޔޭ.' : L === 2 ? 'ކިޔަންވީ ވަގުތާ ގުޅުވާ.' : 'ދުޢާ ހިތުން ލިޔޭ.', body: L === 2 ? `<div class="match dv"><div>${D.map(d => `<p class="ar">${d[0]}</p>`).join('')}</div><div>${shuf(D).map(d => `<p class="dvb">${d[1]}</p>`).join('')}</div></div>` : items(L === 1 ? 6 : 4, i => { const d = pick(D); return qn(i, (L === 1 ? `<span class="tr ar">${d[0]}</span>` : `<span class="dvb">${d[1]}</span>`) + '<br>' + lines(1, true), 'dv'); }) }; }
   };
 
-  const CSS = `@page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;font-family:"Comic Sans MS","Segoe UI",Arial,sans-serif;color:#1a1f36}
-  .ws{width:186mm;min-height:260mm;margin:0 auto;padding:6mm 7mm;border:2.5px solid #1B3A7A;border-radius:14px;position:relative;background:#fff}
-  .wh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:2px dashed #9DB4E8;padding-bottom:6px}
-  .wh h1{margin:0;font-size:20px;color:#1B3A7A}.wh small{color:#5b6684;font-size:11px}.lv{background:#1B3A7A;color:#fff;border-radius:999px;padding:4px 12px;font-size:12px;white-space:nowrap}
-  .lv.l1{background:#2E9E6B}.lv.l2{background:#E0A100}.lv.l3{background:#C2412D}
-  .nm{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin:8px 0;font-size:12.5px}.nm span{border-bottom:1.5px solid #333;padding-bottom:2px}
-  .ind{background:#F2F5FC;border-radius:10px;padding:6px 10px;font-size:12px;margin-bottom:6px}.ins{font-weight:700;font-size:15px;margin:8px 0;color:#1B3A7A}
-  .q{display:flex;gap:8px;margin:7px 0;align-items:flex-start;break-inside:avoid}.qn{background:#E8EEFB;color:#1B3A7A;border-radius:50%;min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
-  .qb{flex:1;font-size:16px;line-height:1.9}.g2{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px 10px}
-  .bx{display:inline-block;height:30px;border:2px solid #333;border-radius:6px;vertical-align:middle;margin:0 2px}.bx.big{width:90px;height:70px}.bx.huge{width:100%;height:120px;display:block}
-  .wl{height:30px;border-bottom:1.5px solid #555;margin:2px 0;position:relative}.wl:before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed #bbb}
-  .tr{color:transparent;-webkit-text-stroke:1.2px #8a93ad;font-size:40px;letter-spacing:10px;line-height:1.5}.trl{font-size:26px;color:#9aa3bd;letter-spacing:4px}
-  .ob{font-size:22px;letter-spacing:2px}.big{font-size:30px}.huge{font-size:44px}.nb{display:inline-block;min-width:38px;text-align:center;border:1.5px solid #bbb;border-radius:6px;margin:0 2px}
-  .col{display:inline-block;text-align:right;font-size:20px;line-height:1.5;font-family:Arial}.col .ln{display:block;border-top:2px solid #333;margin-top:2px}
-  .pv{display:inline-flex;gap:3px;align-items:flex-end;flex-wrap:wrap;max-width:240px}.pv .ten{width:7px;height:44px;background:#9DB4E8;border:1px solid #1B3A7A;display:inline-block}.pv .one{width:9px;height:9px;border-radius:50%;background:#E0A100;display:inline-block}
-  .coin{display:inline-flex;width:40px;height:40px;border-radius:50%;border:2px solid #B8860B;background:#FFE9A8;font-size:11px;align-items:center;justify-content:center}
-  .grp{display:inline-block;border:2px dashed #9DB4E8;border-radius:50%;padding:4px 8px;margin:2px;font-size:20px}
-  .match{display:flex;justify-content:space-between;padding:0 30px}.match p{margin:10px 0;font-size:22px;border:1.5px solid #ccd;border-radius:8px;padding:4px 14px;min-width:80px;text-align:center}
-  .chips i{font-style:normal;display:inline-block;border:1.5px solid #9DB4E8;border-radius:8px;padding:0 8px;margin:2px}.wbx{border:2px solid #1B3A7A;border-radius:10px;padding:6px 10px;margin:6px 0;font-weight:700}
-  .pas{border:2px solid #9DB4E8;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:16px;line-height:1.7}.pas p{margin:4px 0}
-  .tb{width:100%;border-collapse:collapse;margin:8px 0}.tb td,.tb th{border:1.5px solid #333;height:40px;padding:4px 8px;font-size:15px}.tb th{background:#E8EEFB}
-  .hg{border-collapse:collapse;margin:6px auto}.hg td{border:1px solid #555;width:30px;height:26px;text-align:center;font-size:12px}
-  .shp{font-size:56px;color:#9DB4E8}.nums{font-size:22px;line-height:2.4}.ar{font-family:"Traditional Arabic","Amiri",serif;font-size:28px;direction:rtl}
-  .dv,.dvb{direction:rtl;font-family:Faruma,"MV Boli",sans-serif}.q.dv{flex-direction:row-reverse;text-align:right}.dvb{font-size:22px}.tr.dv{letter-spacing:6px;font-size:44px}.wl.dv{direction:rtl}
-  .match.dv{flex-direction:row-reverse}.ws.rtl .ins,.ws.rtl .ind{direction:rtl;text-align:right;font-family:Faruma,sans-serif}
-  .ft{position:absolute;left:7mm;right:7mm;bottom:5mm;display:flex;justify-content:space-between;font-size:11px;color:#5b6684;border-top:1px solid #dde;padding-top:4px}
-  @media print{.ws{border-width:2px}}`;
+  // a second, related activity on every worksheet, so each one is different and practises the skill another way
+  const REL = { m_count: ['m_pattern', 'm_est', 'm_oddeven', 'm_add'], m_pv: ['m_count', 'm_oddeven', 'm_pattern'], m_add: ['m_problem', 'm_count', 'm_pattern'], m_sub: ['m_problem', 'm_add', 'm_count'], m_mult: ['m_problem', 'm_add', 'm_div'], m_multiples: ['m_mult', 'm_pattern'], m_div: ['m_mult', 'm_problem'], m_money: ['m_add', 'm_problem'], m_frac: ['m_shape', 'm_div'], m_meas: ['m_est', 'm_data', 'm_pattern'], m_time: ['m_pattern', 'm_problem'], m_shape: ['m_pattern', 'm_pos'], m_pos: ['m_shape', 'm_pattern'], m_pattern: ['m_count', 'm_shape', 'm_oddeven'], m_oddeven: ['m_count', 'm_pattern'], m_data: ['m_est', 'm_count'], m_est: ['m_count', 'm_data'], m_problem: ['m_add', 'm_sub', 'm_mult'],
+    e_trace: ['e_letters_w', 'e_letters'], e_letters: ['e_letters_w', 'e_phon'], e_letters_w: ['e_letters', 'e_trace'], e_phon: ['e_rhyme', 'e_sight', 'e_letters'], e_rhyme: ['e_phon', 'e_sight'], e_sight: ['e_order', 'e_spell'], e_spell: ['e_phon', 'e_sight'], e_order: ['e_write', 'e_sight'], e_write: ['e_order', 'e_spell'], e_comp: ['e_order', 'e_sight', 'e_spell'], e_read: ['e_sight', 'e_order'], e_feel: ['e_social', 'e_write'], e_social: ['e_feel', 'e_order'],
+    d_read_ak: ['d_write_ak', 'd_firstlast', 'd_word'], d_write_ak: ['d_read_ak', 'd_fili'], d_fili: ['d_word', 'd_read_ak'], d_firstlast: ['d_word', 'd_fili'], d_word: ['d_sent', 'd_firstlast', 'd_fili'], d_sent: ['d_punct', 'd_word'], d_suk: ['d_word', 'd_sent'], d_plural: ['d_sent', 'd_word'], d_punct: ['d_sent', 'd_word'], d_comp: ['d_sent', 'd_word', 'd_punct'], d_write: ['d_sent', 'd_punct'], d_color: ['d_word', 'd_feel'], d_feel: ['d_social', 'd_write'], d_social: ['d_feel', 'd_write'], d_islam: ['d_social', 'd_write_ak'] };
+
+  const CSS = `@page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#111}
+  .ws{width:190mm;min-height:268mm;margin:0 auto;padding:5mm 6mm;border:1.6px solid #111;display:flex;flex-direction:column;background:#fff}
+  .hd{display:grid;grid-template-columns:64px 1fr 92px;align-items:center;gap:8px;border-bottom:2.5px double #111;padding-bottom:5px}
+  .hd img{width:60px;height:60px;object-fit:contain}.hc{text-align:center;line-height:1.25}.sn{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:17px;letter-spacing:.5px}
+  .sd{font-family:Faruma,sans-serif;font-size:14px;direction:rtl}.dp{font-size:10.5px;color:#333}.tt{margin-top:3px;font-weight:700;font-size:13px;letter-spacing:1.5px;text-transform:uppercase}
+  .hr{text-align:center}.lv{border:1.5px solid #111;border-radius:6px;padding:3px 0;font-weight:700;font-size:12px}.lv.l1{background:#eef6ee}.lv.l2{background:#fff6dd}.lv.l3{background:#fbe9e6}
+  .wn{margin-top:4px;font-size:11px}.stars{font-size:12px;letter-spacing:1px}
+  .info{width:100%;border-collapse:collapse;margin:6px 0 5px;font-size:11.5px}.info td{border:1px solid #111;padding:4px 6px;height:24px}.info td.l{background:#f2f2f2;font-weight:600;width:15%;white-space:nowrap}
+  .lo{border:1px solid #111;border-left:5px solid #1B3A7A;padding:4px 8px;font-size:11.5px;margin-bottom:4px}.lo b{display:block;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:#1B3A7A}
+  .sec{margin-top:6px}.sh{display:flex;align-items:center;gap:8px;border-bottom:1px solid #999;padding-bottom:2px;margin-bottom:2px}
+  .sh .pt{background:#111;color:#fff;font-weight:700;font-size:11px;padding:2px 8px;border-radius:3px;white-space:nowrap}.sh .ins{font-weight:700;font-size:13.5px}
+  .q{display:flex;gap:8px;margin:6px 0;align-items:flex-start;break-inside:avoid}.qn{border:1.3px solid #111;border-radius:50%;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+  .qb{flex:1;font-size:15.5px;line-height:1.85}.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px}
+  .bx{display:inline-block;height:28px;border:1.6px solid #111;border-radius:4px;vertical-align:middle;margin:0 2px}.bx.big{width:90px;height:66px}.bx.huge{width:100%;height:80px;display:block}
+  .wl{height:28px;border-bottom:1.3px solid #333;margin:1px 0;position:relative}.wl:before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed #bbb}
+  .tr{color:transparent;-webkit-text-stroke:1.1px #777;font-size:38px;letter-spacing:10px;line-height:1.45}.trl{font-size:24px;color:#999;letter-spacing:4px}
+  .ob{font-size:21px;letter-spacing:2px}.big{font-size:28px}.huge{font-size:42px}.nb{display:inline-block;min-width:36px;text-align:center;border:1.2px solid #999;border-radius:4px;margin:0 2px}
+  .col{display:inline-block;text-align:right;font-size:19px;line-height:1.45;font-family:Arial}.col .ln{display:block;border-top:2px solid #111;margin-top:2px}
+  .pv{display:inline-flex;gap:3px;align-items:flex-end;flex-wrap:wrap;max-width:240px}.pv .ten{width:7px;height:42px;background:#cfd8ee;border:1px solid #111;display:inline-block}.pv .one{width:9px;height:9px;border-radius:50%;background:#555;display:inline-block}
+  .coin{display:inline-flex;width:38px;height:38px;border-radius:50%;border:2px solid #555;background:#f3efe2;font-size:11px;align-items:center;justify-content:center}
+  .grp{display:inline-block;border:1.6px dashed #555;border-radius:50%;padding:3px 8px;margin:2px;font-size:19px}
+  .match{display:flex;justify-content:space-between;padding:0 30px}.match p{margin:8px 0;font-size:20px;border:1.3px solid #111;border-radius:6px;padding:3px 14px;min-width:80px;text-align:center}
+  .chips i{font-style:normal;display:inline-block;border:1.3px solid #111;border-radius:5px;padding:0 8px;margin:2px}.wbx{border:1.6px solid #111;border-radius:6px;padding:5px 10px;margin:5px 0;font-weight:700}
+  .pas{border:1.3px solid #111;border-radius:6px;padding:7px 12px;margin:5px 0;font-size:15.5px;line-height:1.7;background:#fafafa}.pas p{margin:4px 0}
+  .tb{width:100%;border-collapse:collapse;margin:6px 0}.tb td,.tb th{border:1.3px solid #111;height:36px;padding:3px 8px;font-size:14.5px}.tb th{background:#f2f2f2}
+  .hg{border-collapse:collapse;margin:4px auto}.hg td{border:1px solid #333;width:29px;height:24px;text-align:center;font-size:11.5px}
+  .shp{font-size:52px;color:#555}.nums{font-size:21px;line-height:2.3}.ar{font-family:"Traditional Arabic","Amiri",serif;font-size:27px;direction:rtl}
+  .dv,.dvb{direction:rtl;font-family:Faruma,"MV Boli",sans-serif}.q.dv{flex-direction:row-reverse;text-align:right}.dvb{font-size:21px}.tr.dv{letter-spacing:6px;font-size:42px}.wl.dv{direction:rtl}
+  .match.dv{flex-direction:row-reverse}.ws.rtl .sh{flex-direction:row-reverse}.ws.rtl .sh .ins,.ws.rtl .lo{direction:rtl;text-align:right;font-family:Faruma,sans-serif}.ws.rtl .lo{border-left:1px solid #111;border-right:5px solid #1B3A7A}
+  .ft{margin-top:auto;padding-top:6px}.ft table{width:100%;border-collapse:collapse;font-size:11px}.ft td{border:1px solid #111;padding:4px 6px;height:30px;vertical-align:top}.ft td.l{background:#f2f2f2;font-weight:600;width:14%}
+  .gs{text-align:center;font-size:9.5px;color:#444;margin-top:3px;border-top:1px solid #111;padding-top:2px}`;
 
   function make(ind, level, n, o) {
     o = o || {}; level = Math.min(3, Math.max(1, +level || 1)); n = Math.min(30, Math.max(1, +n || 1));
     R = rng(seedOf((ind.id || ind.text) + '|' + level + '|' + n));
-    const kind = o.kind || kindOf(ind), g = (G[kind] || G.e_write)(level);
-    const dv = kind[0] === 'd', LV = ['Easy · ފަސޭހަ', 'Medium · މެދުމިން', 'Hard · ދަތި'][level - 1];
-    const html = `<div class="ws${dv ? ' rtl' : ''}"><div class="wh"><div><small>${E(o.school || 'Milandhoo School')} · GEMS</small><h1>${dv ? 'މަސައްކަތު ކަރުދާސް' : 'Worksheet'} · ${E(ind.subj || '')}</h1></div><span class="lv l${level}">${LV} · ${n}/30</span></div>
-      <div class="nm"><span>${dv ? 'ނަން' : 'Name'}: ${E(o.student || '')}</span><span>${dv ? 'ކުލާސް' : 'Class'}: ${E(o.cls || '')}</span><span>${dv ? 'ތާރީޚް' : 'Date'}:</span></div>
-      <div class="ind${TH.test(ind.text) ? ' dv' : ''}">${E(ind.text)}</div><div class="ins">${E(g.ins)}</div>${g.body}
-      <div class="ft"><span>${dv ? 'ޓީޗަރުގެ ސޮއި' : 'Teacher check'}: ☆ ☆ ☆</span><span>${E(ind.subj || '')} · ${LV} · ${n}/30</span></div></div>`;
-    return { html, kind };
+    const kind = o.kind || kindOf(ind), dv = kind[0] === 'd';
+    CAP = 99; const A = (G[kind] || G.e_write)(level);
+    const rel = REL[kind] || [], k2 = rel.length ? rel[(n - 1) % rel.length] : null;
+    let B = null; if (k2 && G[k2]) { CAP = /comp|read|write|multiples|pos|sent|order/.test(kind) ? 2 : 3; try { B = G[k2](level); } catch (e) { B = null; } CAP = 99; }
+    const LV = [['Easy', 'ފަސޭހަ'], ['Medium', 'މެދުމިން'], ['Hard', 'ދަތި']][level - 1];
+    const logo = o.logo || (typeof RB_LOGO_B64 !== 'undefined' ? 'data:image/png;base64,' + RB_LOGO_B64 : '');
+    const sec = (lab, g, k) => `<div class="sec"><div class="sh"><span class="pt">${lab}</span><span class="ins">${E(g.ins)}</span></div>${g.body}</div>`;
+    const html = `<div class="ws${dv ? ' rtl' : ''}">
+      <div class="hd">${logo ? `<img src="${logo}" alt="">` : '<span></span>'}<div class="hc"><div class="sn">MILANDHOO SCHOOL</div><div class="sd">މިލަންދޫ ސްކޫލް</div><div class="dp">Inclusive Education Department · GEMS · Sh. Milandhoo</div><div class="tt">${dv ? 'މަސައްކަތު ކަރުދާސް · ' : ''}Worksheet · ${E(ind.subj || '')}</div></div>
+        <div class="hr"><div class="lv l${level}">${LV[0]}<br><span style="font-family:Faruma;font-weight:400">${LV[1]}</span></div><div class="wn">No. ${n} / 30</div></div></div>
+      <table class="info"><tr><td class="l">Name · ނަން</td><td style="width:45%">${E(o.student || '')}</td><td class="l">Class · ކުލާސް</td><td>${E(o.cls || '')}</td></tr>
+        <tr><td class="l">Date · ތާރީޚް</td><td></td><td class="l">Teacher</td><td>${E(o.teacher || '')}</td></tr></table>
+      <div class="lo${TH.test(ind.text) ? ' dv' : ''}"><b>${TH.test(ind.text) ? 'ދަސްކުރާ ކަން' : 'Learning outcome'}</b>${E(ind.text)}</div>
+      <div class="bd">${sec(dv ? 'ބައި 1' : 'Part A', A)}${B ? sec(dv ? 'ބައި 2' : 'Part B', B) : ''}</div>
+      <div class="ft"><table><tr><td class="l">Score</td><td style="width:16%">&nbsp;&nbsp;&nbsp;&nbsp;/</td><td class="l">Teacher's comment</td><td></td><td class="l">Sign</td><td style="width:14%"></td></tr></table>
+        <div class="gs">GS69 · Milandhoo School · Inclusive Department · ${E(ind.subj || '')} · ${LV[0]} · Worksheet ${n} of 30</div></div></div>`;
+    return { html, kind, kind2: B ? k2 : null };
   }
+  // shrink the questions of a worksheet that is longer than one A4 page, so every worksheet prints on one page
+  const FIT = `(function(){function fit(){var mm=3.7795,max=268*mm;document.querySelectorAll('.ws').forEach(function(w){var b=w.querySelector('.bd');if(!b)return;b.style.zoom='';var over=w.scrollHeight-max;if(over<=2)return;var h=b.scrollHeight,z=Math.max(.55,(h-over-4)/h);b.style.zoom=z;});}
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);fit();window.addEventListener('load',fit);window.GEMS_FIT=fit;})();`;
   function page(sheets, title) {
     const font = root.ICPKIT_THAANA_FONT ? `@font-face{font-family:Faruma;src:url(${root.ICPKIT_THAANA_FONT})}` : '';
-    return `<!doctype html><html><head><meta charset="utf-8"><title>${E(title || 'Worksheet')}</title><style>${font}${CSS}.pg{page-break-after:always;margin-bottom:8mm}.pg:last-child{page-break-after:auto}</style></head><body>${sheets.map(s => `<div class="pg">${s}</div>`).join('')}</body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${E(title || 'Worksheet')}</title><style>${font}${CSS}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}</style></head><body>${sheets.map(s => `<div class="pg">${s}</div>`).join('')}<script>${FIT}<\/script></body></html>`;
   }
   root.GemsWS = { make, page, kindOf, CSS };
 })(typeof window !== 'undefined' ? window : globalThis);
