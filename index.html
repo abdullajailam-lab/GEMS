@@ -12829,26 +12829,94 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     all.forEach(g => { if (!g || !g.text) return; const t = String(g.text).replace(/^\s*[a-zހ-ޥ][.)]\s*/i, '').trim(), k = (g.subj || '') + '|' + t.toLowerCase(); if (!t || seen.has(k)) return; seen.add(k); out.push({ id: g.id, subj: g.subj || 'English', text: t }); });
     return out;
   }
-  const lvName = ['Easy', 'Medium', 'Hard'];
+  const GRADES = [['Foundation', 'KG'], ['1', 'Grade 1'], ['2', 'Grade 2'], ['3', 'Grade 3'], ['4', 'Grade 4'], ['5', 'Grade 5'], ['6', 'Grade 6'], ['GEMS', 'School list']];
+  const SUBJ_ORDER = ['Dhivehi', 'English', 'Mathematics', 'Science'];
+  const isDv = t => /[ހ-޿]/.test(t || '');
+  const clean = t => String(t || '').replace(/^\s*[a-zހ-ޥ][.)]\s*/i, '').trim();
+  const gName = g => (GRADES.find(x => x[0] === g) || [g, 'Grade ' + g])[1];
+  /* national curriculum indicators for one grade + subject, grouped by strand and outcome */
+  function curInds(g, subj) {
+    const out = [];
+    (window.ICPKIT_CURRICULUM || []).forEach(o => { if (o.g !== g || o.s !== subj) return; (o.ind || []).forEach((t, i) => { const tx = clean(t); if (tx) out.push({ id: o.id + '#' + i, subj: o.s, text: tx, grade: o.g, outcome: clean(o.o), code: o.c || '', strand: o.st || '', oid: o.id }); }); });
+    return out;
+  }
+  function wsSubjects(g) {
+    if (g === 'GEMS') { const set = new Set(wsInds().map(x => x.subj)); return [...WS_SUBJ.filter(x => set.has(x)), ...[...set].filter(x => !WS_SUBJ.includes(x)).sort()]; }
+    const set = new Set((window.ICPKIT_CURRICULUM || []).filter(o => o.g === g).map(o => o.s));
+    return SUBJ_ORDER.filter(x => set.has(x));
+  }
+  function wsFind(id) {
+    if (!id) return null;
+    if (id.includes('#')) { const [oid, i] = id.split('#'), o = (window.ICPKIT_CURRICULUM || []).find(x => x.id === oid); if (o && o.ind && o.ind[+i] != null) return { id, subj: o.s, text: clean(o.ind[+i]), grade: o.g, outcome: clean(o.o), code: o.c || '', strand: o.st || '', oid: o.id }; }
+    return wsInds().find(x => x.id === id) || null;
+  }
+  const lvName = ['Easy', 'Medium', 'Hard'], lvDv = ['ފަސޭހަ', 'މެދުމިން', 'ދަތި'], lvTip = ['Pictures and small numbers', 'Practice with less help', 'Challenge and word problems'];
+  const WS_CSS = `<style>
+    .wsx-h{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#1B3A7A,#2D5BB9);color:#fff;border-radius:16px;padding:14px 16px;margin:4px 0 12px}
+    .wsx-h img{width:44px;height:44px;border-radius:50%;background:#fff;padding:2px}.wsx-h b{font-size:17px;display:block}.wsx-h small{opacity:.85;font-size:12px}
+    .wsx-step{font-size:11px;font-weight:700;letter-spacing:.6px;color:#64748B;text-transform:uppercase;margin:10px 2px 6px;display:flex;align-items:center;gap:6px}
+    .wsx-step i{font-style:normal;background:#1B3A7A;color:#fff;border-radius:50%;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+    .wsx-chips{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:2px}.wsx-chips::-webkit-scrollbar{display:none}
+    .wsx-chips button{flex:0 0 auto;border:1px solid #CBD5E1;background:#fff;color:#334155;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600}
+    .wsx-chips button.on{background:#1B3A7A;border-color:#1B3A7A;color:#fff}
+    .wsx-strand{font-size:12px;font-weight:700;color:#1B3A7A;margin:14px 2px 6px;padding-bottom:4px;border-bottom:2px solid #DBE4F3}
+    .wsx-out{background:#fff;border:1px solid #E2E8F0;border-radius:14px;margin-bottom:10px;overflow:hidden}
+    .wsx-oh{background:#F1F5FB;padding:9px 12px;font-size:13px;font-weight:600;color:#0F172A;display:flex;gap:8px;align-items:flex-start}
+    .wsx-code{flex:0 0 auto;background:#1B3A7A;color:#fff;border-radius:6px;font-size:10.5px;padding:2px 6px;margin-top:1px}
+    .wsx-i{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid #EEF2F7;cursor:pointer;font-size:13.5px;color:#1E293B}
+    .wsx-i:active{background:#F1F5FB}.wsx-i .n{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:#E8EEF9;color:#1B3A7A;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+    .wsx-i .t{flex:1}.wsx-i .go{color:#94A3B8;font-size:18px}
+    .rtl{direction:rtl;text-align:right;font-family:Faruma,sans-serif}
+    .wsx-bc{font-size:12px;color:#64748B;margin:0 2px 8px}.wsx-bc b{color:#1B3A7A}
+    .wsx-box{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;margin-bottom:8px}.wsx-box small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.6px;color:#64748B;text-transform:uppercase;margin-bottom:3px}
+    .wsx-box.ind{border-left:5px solid #1B3A7A}.wsx-box.rtl.ind{border-left:1px solid #E2E8F0;border-right:5px solid #1B3A7A}
+    .wsx-lv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.wsx-lv button{border:1.5px solid #E2E8F0;background:#fff;border-radius:12px;padding:8px 4px;font:inherit;text-align:center;color:#334155}
+    .wsx-lv button b{display:block;font-size:14px}.wsx-lv button span{font-size:10.5px;color:#64748B}.wsx-lv button.on{border-color:#1B3A7A;background:#EEF3FC;color:#1B3A7A}
+    .wsx-nums{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}.wsx-nums button{border:1px solid #E2E8F0;background:#fff;color:#334155;border-radius:8px;padding:6px 0;font:inherit;font-size:12px}.wsx-nums button.on{background:#1B3A7A;border-color:#1B3A7A;color:#fff}
+  </style>`;
+  function wsHead(sub) {
+    const logo = typeof RB_LOGO_B64 !== 'undefined' ? `<img src="data:image/png;base64,${RB_LOGO_B64}" alt="">` : '';
+    return `${WS_CSS}<div class="wsx-h">${logo}<div><b>Worksheets</b><small>${sub}</small></div></div>`;
+  }
   function vWs() {
-    if (!window.GemsWS) return '<div class="sd-empty">Loading worksheets…</div>';
-    S.wsSubj = S.wsSubj || 'Dhivehi'; S.wsL = S.wsL || 1; S.wsN = S.wsN || 1;
-    const all = wsInds(), q = String(S.wsQ || '').toLowerCase().trim();
-    const list = all.filter(x => x.subj === S.wsSubj && (!q || x.text.toLowerCase().includes(q)));
-    const ind = all.find(x => x.id === S.wsInd);
-    const seg = `<div class="sd-seg" style="margin:6px 0 10px">${WS_SUBJ.map(x => `<button class="${S.wsSubj === x ? 'on' : ''}" data-a="wsSubj" data-v="${x}">${x === 'Mathematics' ? 'Maths' : x}</button>`).join('')}</div>`;
-    if (!ind) return `<div class="between"><h1>Worksheets</h1></div><div class="sub" style="margin:0 2px 8px">Choose an indicator. Each one has 3 levels (Easy, Medium, Hard) with 30 worksheets each.</div>${seg}
-      <input placeholder="Search indicators" value="${esc(S.wsQ || '')}" oninput="S.wsQ=this.value;clearTimeout(window._wsT);window._wsT=setTimeout(()=>{render();const i=document.querySelector('.ws-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},350)" style="width:100%;margin-bottom:10px" class="inp ws-q">
-      <div class="sd-card">${list.length ? list.map(x => `<div class="sd-r" data-a="wsInd" data-v="${esc(x.id)}" style="cursor:pointer;display:block;${/[ހ-޿]/.test(x.text) ? 'direction:rtl;text-align:right' : ''}">${esc(x.text)}</div>`).join('') : '<div class="sd-r">No indicators found.</div>'}</div>
-      <div class="sub" style="margin:8px 2px">${list.length} indicators</div>`;
-    const w = GemsWS.make(ind, S.wsL, S.wsN, { school: 'Milandhoo School' });
+    if (!window.GemsWS || !window.ICPKIT_CURRICULUM) return '<div class="sd-empty">Loading worksheets…</div>';
+    S.wsG = S.wsG || '1'; S.wsL = S.wsL || 1; S.wsN = S.wsN || 1;
+    const subs = wsSubjects(S.wsG); if (!subs.includes(S.wsSubj)) S.wsSubj = subs[0] || '';
+    const ind = wsFind(S.wsInd);
+    if (!ind) {
+      const q = String(S.wsQ || '').toLowerCase().trim();
+      const all = S.wsG === 'GEMS' ? wsInds().filter(x => x.subj === S.wsSubj) : curInds(S.wsG, S.wsSubj);
+      const list = all.filter(x => !q || (x.text + ' ' + (x.outcome || '')).toLowerCase().includes(q));
+      const row = (x, k) => `<div class="wsx-i${isDv(x.text) ? ' rtl' : ''}" data-a="wsInd" data-v="${esc(x.id)}"><span class="n">${k}</span><span class="t">${esc(x.text)}</span><span class="go">${isDv(x.text) ? '‹' : '›'}</span></div>`;
+      let body = '';
+      if (!list.length) body = `<div class="wsx-box">No indicators found.</div>`;
+      else if (S.wsG === 'GEMS') body = `<div class="wsx-out">${list.map((x, i) => row(x, i + 1)).join('')}</div>`;
+      else {
+        let lastSt = null; const groups = [];
+        list.forEach(x => { let g = groups.find(y => y.oid === x.oid); if (!g) { g = { oid: x.oid, st: x.strand, o: x.outcome, c: x.code, items: [] }; groups.push(g); } g.items.push(x); });
+        body = groups.map(g => { const h = g.st !== lastSt ? `<div class="wsx-strand${isDv(g.st) ? ' rtl' : ''}">${esc(g.st || 'Other')}</div>` : ''; lastSt = g.st;
+          return h + `<div class="wsx-out"><div class="wsx-oh${isDv(g.o) ? ' rtl' : ''}">${g.c ? `<span class="wsx-code">${esc(g.c)}</span>` : ''}<span>${esc(g.o)}</span></div>${g.items.map((x, i) => row(x, i + 1)).join('')}</div>`; }).join('');
+      }
+      const nOut = new Set(list.map(x => x.oid).filter(Boolean)).size;
+      return wsHead('Milandhoo School · 3 levels × 30 worksheets for every indicator') +
+        `<div class="wsx-step"><i>1</i>Choose grade</div><div class="wsx-chips">${GRADES.map(g => `<button class="${S.wsG === g[0] ? 'on' : ''}" data-a="wsG" data-v="${g[0]}">${g[1]}</button>`).join('')}</div>
+        <div class="wsx-step"><i>2</i>Choose subject</div><div class="wsx-chips">${subs.map(x => `<button class="${S.wsSubj === x ? 'on' : ''}" data-a="wsSubj" data-v="${esc(x)}">${x === 'Mathematics' ? 'Maths' : esc(x)}</button>`).join('')}</div>
+        <div class="wsx-step"><i>3</i>Choose indicator</div>
+        <input placeholder="Search outcome or indicator" value="${esc(S.wsQ || '')}" oninput="S.wsQ=this.value;clearTimeout(window._wsT);window._wsT=setTimeout(()=>{render();const i=document.querySelector('.ws-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},350)" style="width:100%;margin-bottom:6px" class="inp ws-q">
+        <div class="sub" style="margin:0 2px 4px">${gName(S.wsG)} · ${esc(S.wsSubj)} · ${nOut ? nOut + ' outcomes · ' : ''}${list.length} indicators</div>${body}`;
+    }
+    const w = GemsWS.make(ind, S.wsL, S.wsN, { grade: ind.grade, outcome: ind.outcome, code: ind.code });
     window._wsDoc = GemsWS.page([w.html], 'Worksheet');
     const z = Math.min(1, Math.max(0.3, (Math.min(window.innerWidth || 400, 760) - 44) / 740));
-    return `<div class="between"><h1>Worksheets</h1><button class="sd-btn" data-a="wsBack" style="width:auto;padding:8px 14px">All indicators</button></div>
-      <div class="sd-card" style="padding:12px;${/[ހ-޿]/.test(ind.text) ? 'direction:rtl;text-align:right' : ''}"><small style="color:#64748B">${esc(ind.subj)}</small><div style="font-weight:600">${esc(ind.text)}</div></div>
-      <div class="sd-seg" style="margin:10px 0">${[1, 2, 3].map(l => `<button class="${S.wsL === l ? 'on' : ''}" data-a="wsL" data-v="${l}">${lvName[l - 1]}</button>`).join('')}</div>
-      <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-bottom:10px">${Array.from({ length: 30 }, (_, i) => `<button data-a="wsN" data-v="${i + 1}" style="border:1px solid ${S.wsN === i + 1 ? '#1B3A7A' : '#E2E8F0'};background:${S.wsN === i + 1 ? '#1B3A7A' : '#fff'};color:${S.wsN === i + 1 ? '#fff' : '#334155'};border-radius:8px;padding:6px 0;font:inherit;font-size:12px">${i + 1}</button>`).join('')}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><button class="sd-btn" data-a="wsPrint">Print / PDF</button><button class="sd-btn" data-a="wsPrintAll" style="background:#fff;color:#1B3A7A;border:1px solid #1B3A7A">All 30 (${lvName[S.wsL - 1]})</button></div>
+    return wsHead(`${ind.grade ? gName(ind.grade) + ' · ' : ''}${esc(ind.subj)}`) +
+      `<div class="between" style="margin-bottom:8px"><div class="wsx-bc">${ind.grade ? `<b>${gName(ind.grade)}</b> › ` : ''}${esc(ind.subj)}${ind.strand ? ' › ' + esc(ind.strand) : ''}</div><button class="sd-btn" data-a="wsBack" style="width:auto;padding:7px 12px">‹ Indicators</button></div>
+      ${ind.outcome ? `<div class="wsx-box${isDv(ind.outcome) ? ' rtl' : ''}"><small>${isDv(ind.outcome) ? 'ނަތީޖާ' : 'Learning outcome'}${ind.code ? ' · ' + esc(ind.code) : ''}</small>${esc(ind.outcome)}</div>` : ''}
+      <div class="wsx-box ind${isDv(ind.text) ? ' rtl' : ''}"><small>${isDv(ind.text) ? 'އިންޑިކޭޓަރު' : 'Indicator'}</small><b>${esc(ind.text)}</b></div>
+      <div class="wsx-step"><i>4</i>Choose level</div>
+      <div class="wsx-lv">${[1, 2, 3].map(l => `<button class="${S.wsL === l ? 'on' : ''}" data-a="wsL" data-v="${l}"><b>${lvName[l - 1]}</b><span style="font-family:Faruma,sans-serif;display:block">${lvDv[l - 1]}</span><span>${lvTip[l - 1]}</span></button>`).join('')}</div>
+      <div class="wsx-step"><i>5</i>Choose worksheet (1–30)</div>
+      <div class="wsx-nums">${Array.from({ length: 30 }, (_, i) => `<button class="${S.wsN === i + 1 ? 'on' : ''}" data-a="wsN" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 10px"><button class="sd-btn" data-a="wsPrint">Print / PDF</button><button class="sd-btn" data-a="wsPrintAll" style="background:#fff;color:#1B3A7A;border:1px solid #1B3A7A">All 30 · ${lvName[S.wsL - 1]}</button></div>
       <iframe id="wsPrev" style="width:100%;height:${Math.round(1130 * z)}px;border:1px solid #E2E8F0;border-radius:12px;background:#fff" srcdoc="${esc(window._wsDoc.replace('</head>', `<style>@media screen{html{zoom:${z}}body{margin:6px}}</style></head>`))}"></iframe>`;
   }
   function printDoc(html) {
@@ -12856,13 +12924,14 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
     setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Could not open printing.'); } setTimeout(() => f.remove(), 60000); }, 700);
   }
+  ACT.wsG = d => { S.wsG = d.v; S.wsInd = null; S.wsQ = ''; render(); };
   ACT.wsSubj = d => { S.wsSubj = d.v; S.wsInd = null; render(); };
   ACT.wsInd = d => { S.wsInd = d.v; S.wsN = 1; S.wsL = 1; render(); window.scrollTo(0, 0); };
   ACT.wsBack = () => { S.wsInd = null; render(); };
   ACT.wsL = d => { S.wsL = +d.v; S.wsN = 1; render(); };
   ACT.wsN = d => { S.wsN = +d.v; render(); };
   ACT.wsPrint = () => printDoc(window._wsDoc);
-  ACT.wsPrintAll = () => { const ind = wsInds().find(x => x.id === S.wsInd); if (!ind) return; toast('Making 30 worksheets…'); printDoc(GemsWS.page(Array.from({ length: 30 }, (_, i) => GemsWS.make(ind, S.wsL, i + 1).html), 'Worksheets')); };
+  ACT.wsPrintAll = () => { const ind = wsFind(S.wsInd); if (!ind) return; toast('Making 30 worksheets…'); printDoc(GemsWS.page(Array.from({ length: 30 }, (_, i) => GemsWS.make(ind, S.wsL, i + 1, { grade: ind.grade, outcome: ind.outcome, code: ind.code }).html), 'Worksheets')); };
   const prevRoute = routeMain;
   routeMain = function () { return (cur() || '') === 'ws' ? vWs() : prevRoute(); };
   Object.assign(TOP_TITLE, { ws: 'Worksheets' });
@@ -14549,17 +14618,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261216042601" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261216042601" defer></script>
-<script src="icp/icp-word-template.js?v=20261216042601" defer></script>
-<script src="icp/icp-texts.js?v=20261216042601" defer></script>
-<script src="icp/worksheets.js?v=0" defer></script>
-<script src="icp/icp-kit.js?v=20261216042601" defer></script>
-<script src="icp/icp-share.js?v=20261216042601" defer></script>
+<script src="icp/icp-curriculum.js?v=20261216053542" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261216053542" defer></script>
+<script src="icp/icp-word-template.js?v=20261216053542" defer></script>
+<script src="icp/icp-texts.js?v=20261216053542" defer></script>
+<script src="icp/worksheets.js?v=20261216053542" defer></script>
+<script src="icp/icp-kit.js?v=20261216053542" defer></script>
+<script src="icp/icp-share.js?v=20261216053542" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261216042601';
+window.GEMS_VER = '20261216053542';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;

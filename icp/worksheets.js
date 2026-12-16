@@ -120,36 +120,41 @@
 
   /* ---------- the activity makers: (level L = 1..3) -> { ins, body } ---------- */
   const N = L => [6, 8, 10][L - 1];
-  let CAP = 99;
+  let CAP = 99, GR = 2;   // GR = grade (0 = KG/Foundation … 6); bigger numbers for higher grades
   const items = (n, f) => Array.from({ length: Math.min(n, CAP) }, (_, i) => f(i)).join('');
   const qn = (i, s, cls) => `<div class="q${cls ? ' ' + cls : ''}"><b class="qn">${i + 1}</b><div class="qb">${s}</div></div>`;
+  const dig = (L) => GR <= 0 ? [1, 1, 2][L - 1] : GR <= 2 ? [1, 2, 3][L - 1] : GR <= 4 ? [2, 3, 4][L - 1] : [2, 4, 5][L - 1];   // number size by grade and level
+  const nd = d => ri(Math.pow(10, d - 1), Math.pow(10, d) - 1);
+  const colQ = (a, op, b) => `<span class="col">${a}<br>${op} ${b}<br><span class="ln">${box(Math.max(56, String(a).length * 14 + 8))}</span></span>`;
   const G = {
-    m_count: L => { const em = pick(['🍎', '⭐', '🐟', '🌸', '⚽', '🐥', '🍌', '🚗']), mx = [10, 20, 50][L - 1];
-      if (L === 1) return { ins: 'Count and write the number. · ގުނައި އަދަދު ލިޔޭ.', body: `<div class="g2">${items(6, i => qn(i, objs(em, ri(1, 10)) + ' = ' + box()))}</div>` };
+    m_count: L => { const em = pick(['🍎', '⭐', '🐟', '🌸', '⚽', '🐥', '🍌', '🚗']), mx = GR <= 0 ? [5, 10, 20][L - 1] : GR >= 3 ? [20, 100, 1000][L - 1] : [10, 20, 50][L - 1];
+      if (L === 1) return { ins: 'Count and write the number. · ގުނައި އަދަދު ލިޔޭ.', body: `<div class="g2">${items(6, i => qn(i, objs(em, ri(1, GR <= 0 ? 5 : 10)) + ' = ' + box()))}</div>` };
       if (L === 2) return { ins: 'Fill in the missing numbers. · ދޫކޮށްފައިވާ އަދަދު ލިޔޭ.', body: items(8, i => { const s = ri(1, mx - 6), arr = Array.from({ length: 6 }, (_, k) => s + k), hide = take([0, 1, 2, 3, 4, 5], 2); return qn(i, arr.map((v, k) => hide.includes(k) ? box(40) : `<span class="nb">${v}</span>`).join(' ')); }) };
-      return { ins: 'Count on or back, or skip-count. Fill in the missing numbers.', body: items(10, i => { const st = pick([1, 1, 2, 5, 10]), back = R() < .35, s = back ? ri(40, 100) : ri(1, 100 - st * 6), arr = Array.from({ length: 6 }, (_, k) => back ? s - k * st : s + k * st), hide = take([1, 2, 3, 4, 5], 3); return qn(i, `<small>${back ? 'back' : 'on'} in ${st}s:</small> ` + arr.map((v, k) => hide.includes(k) ? box(40) : `<span class="nb">${v}</span>`).join(' ')); }) }; },
+      return { ins: 'Count on or back, or skip-count. Fill in the missing numbers.', body: items(10, i => { const big = GR >= 3, st = big ? pick([2, 5, 10, 25, 50, 100]) : GR <= 0 ? 1 : pick([1, 1, 2, 5, 10]), top = big ? 1000 : GR <= 0 ? 20 : 100, back = GR > 0 && R() < .35, s = back ? ri(st * 6, top) : ri(1, top - st * 6), arr = Array.from({ length: 6 }, (_, k) => back ? s - k * st : s + k * st), hide = take([1, 2, 3, 4, 5], 3); return qn(i, `<small>${back ? 'back' : 'on'} in ${st}s:</small> ` + arr.map((v, k) => hide.includes(k) ? box(40) : `<span class="nb">${v}</span>`).join(' ')); }) }; },
     m_pv: L => ({ ins: L === 1 ? 'Count the tens (sticks) and ones (dots). Write the number.' : L === 2 ? 'Write how many tens and ones.' : 'Write the number in tens and ones, then compare with >, < or =.',
-      body: L === 3 ? items(10, i => { const a = ri(10, 99), b = ri(10, 99); return qn(i, `<span class="nb">${a}</span> = ${box(30)} tens ${box(30)} ones &nbsp;&nbsp; <span class="nb">${a}</span> ${box(30)} <span class="nb">${b}</span>`); }) :
+      body: L === 3 && GR >= 3 ? items(10, i => { const a = nd(GR >= 5 ? 5 : 4), b = nd(GR >= 5 ? 5 : 4); return qn(i, `<span class="nb">${a}</span> = ${box(110)} (expanded form) &nbsp;&nbsp; <span class="nb">${a}</span> ${box(30)} <span class="nb">${b}</span>`); }) : L === 3 ? items(10, i => { const a = ri(10, 99), b = ri(10, 99); return qn(i, `<span class="nb">${a}</span> = ${box(30)} tens ${box(30)} ones &nbsp;&nbsp; <span class="nb">${a}</span> ${box(30)} <span class="nb">${b}</span>`); }) :
         `<div class="g2">${items(N(L), i => { const n = ri(L === 1 ? 11 : 20, L === 1 ? 39 : 99); return qn(i, L === 1 ? tens(n) + ' = ' + box() : `<span class="nb">${n}</span> = ${box(30)} tens and ${box(30)} ones`); })}</div>` }),
     m_add: L => {
       if (L === 1) { const em = pick(['🍎', '⭐', '🐟', '🌸', '🎈']); return { ins: 'Add the pictures. Write the answer.', body: `<div class="g2">${items(6, i => { const a = ri(1, 5), b = ri(1, 5); return qn(i, `${objs(em, a)} + ${objs(em, b)} = ${box()}<br><small>${a} + ${b} = ____</small>`); })}</div>` }; }
-      if (L === 2) return { ins: 'Add. Use a number line or counters if you need.', body: `<div class="g3">${items(12, i => { const a = ri(10, 59), b = ri(1, 3) * 10 + ri(0, 9 - (a % 10)); return qn(i, `<span class="col">${a}<br>+ ${b}<br><span class="ln">${box(56)}</span></span>`); })}</div>` };
-      return { ins: 'Add. Remember to regroup (carry) when you need to.', body: `<div class="g3">${items(12, i => { const a = ri(100, 699), b = ri(100, 299); return qn(i, `<span class="col">${a}<br>+ ${b}<br><span class="ln">${box(60)}</span></span>`); })}</div>` }; },
+      if (GR <= 0) return { ins: L === 2 ? 'Add. Use your fingers or counters.' : 'Add. Count on from the bigger number.', body: `<div class="g3">${items(12, i => { const a = ri(1, L === 2 ? 5 : 10), b = ri(1, L === 2 ? 5 : 10); return qn(i, `${a} + ${b} = ${box()}`); })}</div>` };
+      if (L === 2 && GR <= 2) return { ins: 'Add. Use a number line or counters if you need.', body: `<div class="g3">${items(12, i => { const a = ri(10, 59), b = ri(1, 3) * 10 + ri(0, 9 - (a % 10)); return qn(i, colQ(a, '+', b)); })}</div>` };
+      const d = dig(L); return { ins: 'Add. Remember to regroup (carry) when you need to.', body: `<div class="g3">${items(12, i => { const top = Math.pow(10, d) - 1, a = ri(Math.pow(10, d - 1), Math.floor(top * .7)), b = ri(Math.max(1, Math.pow(10, d - 2)), top - a); return qn(i, colQ(a, '+', b)); })}</div>` }; },
     m_sub: L => {
       if (L === 1) { const em = pick(['🍎', '⭐', '🐟', '🎈']); return { ins: 'Cross out and write how many are left.', body: `<div class="g2">${items(6, i => { const a = ri(4, 9), b = ri(1, a - 1); return qn(i, `${objs(em, a)}<br>${a} − ${b} = ${box()}`); })}</div>` }; }
-      if (L === 2) return { ins: 'Subtract.', body: `<div class="g3">${items(12, i => { const a = ri(30, 99), bb = ri(10, a - 5); return qn(i, `<span class="col">${a}<br>− ${bb}<br><span class="ln">${box(56)}</span></span>`); })}</div>` };
-      return { ins: 'Subtract. Borrow (regroup) when you need to.', body: `<div class="g3">${items(12, i => { const a = ri(300, 999), b = ri(100, a - 100); return qn(i, `<span class="col">${a}<br>− ${b}<br><span class="ln">${box(60)}</span></span>`); })}</div>` }; },
+      if (GR <= 0) return { ins: 'Take away. Write how many are left.', body: `<div class="g3">${items(12, i => { const a = ri(3, L === 2 ? 6 : 10), b = ri(1, a - 1); return qn(i, `${a} − ${b} = ${box()}`); })}</div>` };
+      if (L === 2 && GR <= 2) return { ins: 'Subtract.', body: `<div class="g3">${items(12, i => { const a = ri(30, 99), bb = ri(10, a - 5); return qn(i, colQ(a, '−', bb)); })}</div>` };
+      const d = dig(L); return { ins: 'Subtract. Borrow (regroup) when you need to.', body: `<div class="g3">${items(12, i => { const a = nd(d), b = ri(Math.pow(10, Math.max(0, d - 2)), a - 1); return qn(i, colQ(a, '−', b)); })}</div>` }; },
     m_mult: L => {
       if (L === 1) { const em = pick(['🍎', '⭐', '🐟', '🌸']); return { ins: 'Count the equal groups. Write the multiplication.', body: items(6, i => { const g = ri(2, 4), n = ri(2, 5); return qn(i, rep(`<span class="grp">${rep(em, n)}</span>`, g) + `<br>${g} groups of ${n} = ${box()} &nbsp; ${g} × ${n} = ${box()}`); }) }; }
       if (L === 2) return { ins: 'Multiply.', body: `<div class="g3">${items(15, i => { const a = ri(2, 10), b = ri(2, 10); return qn(i, `${a} × ${b} = ${box()}`); })}</div>` };
-      return { ins: 'Multiply. Show your working.', body: `<div class="g3">${items(9, i => { const a = ri(12, 399), b = ri(2, 9); return qn(i, `<span class="col">${a}<br>× ${b}<br><span class="ln">${box(60)}</span></span>`); })}</div>` + `<div class="q"><b class="qn">10</b><div class="qb">A box has ${ri(12, 48)} pencils. How many pencils are in ${ri(2, 6)} boxes?<br>${lines(2)}</div></div>` }; },
+      return { ins: 'Multiply. Show your working.', body: `<div class="g3">${items(9, i => { const a = GR >= 5 ? ri(102, 999) : GR <= 2 ? ri(11, 49) : ri(12, 399), b = GR >= 5 ? ri(12, 49) : ri(2, 9); return qn(i, `<span class="col">${a}<br>× ${b}<br><span class="ln">${box(60)}</span></span>`); })}</div>` + `<div class="q"><b class="qn">10</b><div class="qb">A box has ${ri(12, 48)} pencils. How many pencils are in ${ri(2, 6)} boxes?<br>${lines(2)}</div></div>` }; },
     m_multiples: L => { const k = pick(L === 1 ? [2, 5, 10] : L === 2 ? [3, 4, 5, 6] : [6, 7, 8, 9]);
       let grid = '<table class="hg">'; for (let r = 0; r < 10; r++) { grid += '<tr>'; for (let c = 1; c <= 10; c++) grid += `<td>${r * 10 + c}</td>`; grid += '</tr>'; } grid += '</table>';
       return { ins: `Colour the multiples of ${k} on the 100 square. Then write the first 10 multiples of ${k}.`, body: grid + `<div class="q"><div class="qb">${items(10, () => box(40) + ' ')}</div></div>` + (L > 1 ? `<div class="q"><div class="qb">Is ${ri(20, 90)} a multiple of ${k}? ${box(60)}</div></div>` : '') }; },
     m_div: L => {
       if (L === 1) { const em = pick(['🍎', '🍪', '⭐', '🐟']); return { ins: 'Share equally. Draw the things in the boxes. Write how many each.', body: items(5, i => { const p = ri(2, 4), e = ri(2, 4); return qn(i, `${objs(em, p * e)} shared by ${p}<br>${rep('<span class="bx big"></span>', p)} each gets ${box()}`); }) }; }
       if (L === 2) return { ins: 'Divide.', body: `<div class="g3">${items(15, i => { const b = ri(2, 10), q = ri(1, 10); return qn(i, `${b * q} ÷ ${b} = ${box()}`); })}</div>` };
-      return { ins: 'Divide. Check by multiplying.', body: `<div class="g2">${items(10, i => { const b = ri(2, 9), q = ri(3, 11); return qn(i, `${b * q} ÷ ${b} = ${box()} &nbsp; check: ${box(30)} × ${b} = ${b * q}`); })}</div>` }; },
+      return { ins: 'Divide. Check by multiplying.', body: `<div class="g2">${items(10, i => { const b = GR >= 5 ? ri(11, 25) : ri(2, 9), q = GR >= 4 ? ri(12, 99) : ri(3, 11); return qn(i, `${b * q} ÷ ${b} = ${box()} &nbsp; check: ${box(30)} × ${b} = ${b * q}`); })}</div>` }; },
     m_money: L => ({ ins: L === 1 ? 'Count the coins. Write the total.' : L === 2 ? 'How much do the two things cost together?' : 'Find the change.',
       body: L === 1 ? `<div class="g2">${items(6, i => { const c = Array.from({ length: ri(2, 4) }, () => pick([1, 2, 5])); return qn(i, c.map(v => coin('Rf' + v)).join(' ') + ` = Rf ${box()}`); })}</div>` :
         L === 2 ? items(8, i => { const a = pick(EN_W), b = pick(EN_W), pa = ri(2, 30), pb = ri(2, 30); return qn(i, `${a[1]} Rf ${pa} + ${b[1]} Rf ${pb} = Rf ${box()}`); }) :
@@ -265,7 +270,7 @@
   .hr{text-align:center}.lv{border:1.5px solid #111;border-radius:6px;padding:3px 0;font-weight:700;font-size:12px}.lv.l1{background:#eef6ee}.lv.l2{background:#fff6dd}.lv.l3{background:#fbe9e6}
   .wn{margin-top:4px;font-size:11px}.stars{font-size:12px;letter-spacing:1px}
   .info{width:100%;border-collapse:collapse;margin:6px 0 5px;font-size:11.5px}.info td{border:1px solid #111;padding:4px 6px;height:24px}.info td.l{background:#f2f2f2;font-weight:600;width:15%;white-space:nowrap}
-  .lo{border:1px solid #111;border-left:5px solid #1B3A7A;padding:4px 8px;font-size:11.5px;margin-bottom:4px}.lo b{display:block;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:#1B3A7A}
+  .lo{border:1px solid #111;border-left:5px solid #1B3A7A;padding:4px 8px;font-size:11.5px;margin-bottom:4px}.lo.ind{border-left-color:#777;background:#f7f7f7;font-weight:600;font-size:12px}.lo.dv{direction:rtl;text-align:right;font-family:Faruma,sans-serif}.ws.rtl .lo.ind{border-right-color:#777}.lo b{display:block;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:#1B3A7A}
   .sec{margin-top:6px}.sh{display:flex;align-items:center;gap:8px;border-bottom:1px solid #999;padding-bottom:2px;margin-bottom:2px}
   .sh .pt{background:#111;color:#fff;font-weight:700;font-size:11px;padding:2px 8px;border-radius:3px;white-space:nowrap}.sh .ins{font-weight:700;font-size:13.5px}
   .q{display:flex;gap:8px;margin:6px 0;align-items:flex-start;break-inside:avoid}.qn{border:1.3px solid #111;border-radius:50%;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
@@ -293,6 +298,7 @@
     o = o || {}; level = Math.min(3, Math.max(1, +level || 1)); n = Math.min(30, Math.max(1, +n || 1));
     R = rng(seedOf((ind.id || ind.text) + '|' + level + '|' + n));
     const kind = o.kind || kindOf(ind), dv = kind[0] === 'd';
+    const gt = String(o.grade || ind.grade || ''); GR = /found|kg/i.test(gt) ? 0 : (+gt || 2);
     CAP = 99; const A = (G[kind] || G.e_write)(level);
     const rel = REL[kind] || [], k2 = rel.length ? rel[(n - 1) % rel.length] : null;
     let B = null; if (k2 && G[k2]) { CAP = /comp|read|write|multiples|pos|sent|order/.test(kind) ? 2 : 3; try { B = G[k2](level); } catch (e) { B = null; } CAP = 99; }
@@ -300,14 +306,15 @@
     const logo = o.logo || (typeof RB_LOGO_B64 !== 'undefined' ? 'data:image/png;base64,' + RB_LOGO_B64 : '');
     const sec = (lab, g, k) => `<div class="sec"><div class="sh"><span class="pt">${lab}</span><span class="ins">${E(g.ins)}</span></div>${g.body}</div>`;
     const html = `<div class="ws${dv ? ' rtl' : ''}">
-      <div class="hd">${logo ? `<img src="${logo}" alt="">` : '<span></span>'}<div class="hc"><div class="sn">MILANDHOO SCHOOL</div><div class="sd">މިލަންދޫ ސްކޫލް</div><div class="dp">Inclusive Education Department · GEMS · Sh. Milandhoo</div><div class="tt">${dv ? 'މަސައްކަތު ކަރުދާސް · ' : ''}Worksheet · ${E(ind.subj || '')}</div></div>
+      <div class="hd">${logo ? `<img src="${logo}" alt="">` : '<span></span>'}<div class="hc"><div class="sn">MILANDHOO SCHOOL</div><div class="sd">މިލަންދޫ ސްކޫލް</div><div class="dp">Inclusive Education Department · GEMS · Sh. Milandhoo</div><div class="tt">${dv ? 'މަސައްކަތު ކަރުދާސް · ' : ''}Worksheet · ${E(ind.subj || '')}${gt ? ' · ' + (GR ? 'Grade ' + GR : 'KG') : ''}</div></div>
         <div class="hr"><div class="lv l${level}">${LV[0]}<br><span style="font-family:Faruma;font-weight:400">${LV[1]}</span></div><div class="wn">No. ${n} / 30</div></div></div>
       <table class="info"><tr><td class="l">Name · ނަން</td><td style="width:45%">${E(o.student || '')}</td><td class="l">Class · ކުލާސް</td><td>${E(o.cls || '')}</td></tr>
         <tr><td class="l">Date · ތާރީޚް</td><td></td><td class="l">Teacher</td><td>${E(o.teacher || '')}</td></tr></table>
-      <div class="lo${TH.test(ind.text) ? ' dv' : ''}"><b>${TH.test(ind.text) ? 'ދަސްކުރާ ކަން' : 'Learning outcome'}</b>${E(ind.text)}</div>
+      ${(o.outcome || ind.outcome) ? `<div class="lo${TH.test(o.outcome || ind.outcome) ? ' dv' : ''}"><b>${TH.test(o.outcome || ind.outcome) ? 'ނަތީޖާ' : 'Learning outcome'}${(o.code || ind.code) ? ' · ' + E(o.code || ind.code) : ''}</b>${E(o.outcome || ind.outcome)}</div>` : ''}
+      <div class="lo ind${TH.test(ind.text) ? ' dv' : ''}"><b>${TH.test(ind.text) ? 'އިންޑިކޭޓަރު' : 'Indicator'}</b>${E(ind.text)}</div>
       <div class="bd">${sec(dv ? 'ބައި 1' : 'Part A', A)}${B ? sec(dv ? 'ބައި 2' : 'Part B', B) : ''}</div>
       <div class="ft"><table><tr><td class="l">Score</td><td style="width:16%">&nbsp;&nbsp;&nbsp;&nbsp;/</td><td class="l">Teacher's comment</td><td></td><td class="l">Sign</td><td style="width:14%"></td></tr></table>
-        <div class="gs">GS69 · Milandhoo School · Inclusive Department · ${E(ind.subj || '')} · ${LV[0]} · Worksheet ${n} of 30</div></div></div>`;
+        <div class="gs">GS69 · Milandhoo School · Inclusive Department · ${E(ind.subj || '')}${gt ? ' · ' + (GR ? 'Grade ' + GR : 'KG') : ''} · ${LV[0]} · Worksheet ${n} of 30</div></div></div>`;
     return { html, kind, kind2: B ? k2 : null };
   }
   // shrink the questions of a worksheet that is longer than one A4 page, so every worksheet prints on one page
