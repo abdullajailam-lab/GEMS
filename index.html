@@ -12495,6 +12495,7 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     const t = e.target.closest('[data-a]'); if (!t) return;
     const a = t.dataset.a;
     if (/^yr/.test(a) || /pdf|Pdf|export|Export/.test(a)) return;
+    if (window.gemsPastDel && window.gemsPastDel(a, t.dataset)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (/(save|Save|del|Del|add|Add|rm|Rm|set|Set|tog|Tog|mark|Mark|rest|Rest|new|New|create|edit|Edit|assign|Assign|move|clear|Clear|tick|Tick|rate|Rate|upd|Upd|Remind|remind)/.test(a)) { e.stopImmediatePropagation(); e.preventDefault(); toast(yView() + ' is read only. Switch to ' + yCur() + ' to make changes.'); }
   }, true);
 
@@ -13056,6 +13057,71 @@ const DP_HOME = { English: 'Parents practise the letter sounds or words of the w
     open2(d); if (S.pastOk) return;
     const cy = DB.yearCur || '2026';
     document.querySelectorAll('.yr-sh [data-a="yrPick"]').forEach(b => { if (b.dataset.v !== cy) { const sm = b.querySelector('small'); if (sm) sm.textContent = '🔒 Code needed · read only'; } });
+  };
+})();
+
+/* ==================== Past year: deleting needs the code (checked on the server); the year's saved copy is changed too ==================== */
+(function () {
+  const close = () => document.querySelectorAll('.yr-dim,.yr-sh').forEach(x => x.remove());
+  const edit = (code, kind, key, data) => sbReq('/rest/v1/rpc/gems_archive_edit', { method: 'POST', body: { p_code: code, p_year: yView(), p_kind: kind, p_key: key, p_data: data == null ? null : data } });
+  // run an app action on the past year's saved data, without saving it into this year
+  function onPast(fn, d) {
+    const A = DB.arch && DB.arch[yView()]; if (!A) return null;
+    const keep = { rb: DB.rb, plans: DB.plans }, sv = save;
+    DB.rb = A.rb; DB.plans = A.plans; save = () => { };
+    try { fn(d); } finally { const out = { rb: DB.rb, plans: DB.plans }; DB.rb = keep.rb; DB.plans = keep.plans; save = sv; A.rb = out.rb; A.plans = out.plans; }
+    return A;
+  }
+  const H = {
+    icpDel: { what: d => { const s = DB.students.find(x => x.id === d.v); return 'the ICP of ' + (s ? s.name : 'this student') + '. All its entries, share codes and teacher changes'; },
+      run: async (code, d) => {
+        const p0 = window.prompt; window.prompt = () => code;
+        try { await ACT.icpDel(d); } finally { window.prompt = p0; }
+        await edit(code, 'icp', d.v, null).catch(() => { });
+        return true;
+      } },
+    plDel: { what: () => 'this lesson plan',
+      run: async (code, d) => {
+        const j = await edit(code, 'plan', d.v, null); if (!j || !j.ok) return j;
+        const c0 = window.confirm; window.confirm = () => true;
+        try { onPast(ACT.plDel, d); } finally { window.confirm = c0; }
+        return true;
+      } },
+    rbDel: { what: () => 'this indicator from the report book',
+      run: async (code, d) => {
+        const A = DB.arch && DB.arch[yView()]; if (!A || !A.rb[d.id]) return { ok: false, error: 'Report book is still loading. Try again.' };
+        const before = JSON.parse(JSON.stringify(A.rb[d.id]));
+        const c0 = window.confirm; window.confirm = () => true;
+        try { onPast(ACT.rbDel, d); } finally { window.confirm = c0; }
+        const data = Object.assign({}, A.rb[d.id]); delete data.savedAt;
+        const j = await edit(code, 'rb', d.id, data).catch(e => ({ ok: false, error: e.message }));
+        if (!j || !j.ok) { A.rb[d.id] = before; return j; }
+        return true;
+      } }
+  };
+  window.gemsPastDel = (a, d) => {
+    if (!/(del|Del|rm|Rm|remove|Remove)/.test(a)) return false;
+    if (!H[a]) { toast('This cannot be deleted in ' + yView() + '.'); return true; }
+    const y = yView(), dd = Object.assign({}, d);
+    close();
+    document.body.insertAdjacentHTML('beforeend', `<div class="yr-dim" data-a="yrClose"></div><div class="yr-sh"><div class="gr"></div><h3>🔒 Delete from ${esc(y)}</h3>
+      <p>This deletes ${esc(H[a].what(dd))} from ${esc(y)}. It cannot be undone. Enter the code to delete.</p>
+      <input id="pd_in" class="pw-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+      <div class="pw-err" id="pd_err"></div>
+      <button class="sd-btn" id="pd_go" style="background:#B91C1C">Delete</button></div>`);
+    const i = document.getElementById('pd_in'), b = document.getElementById('pd_go');
+    const go = async () => {
+      if (!i.value.trim()) { document.getElementById('pd_err').textContent = 'Enter the code.'; return; }
+      b.disabled = true; b.textContent = 'Deleting…';
+      const chk = await window.gemsCode(i.value);
+      if (!chk.ok) { b.disabled = false; b.textContent = 'Delete'; i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad'); i.value = ''; document.getElementById('pd_err').textContent = chk.error || 'Wrong code. Try again.'; return; }
+      const code = i.value.trim(); close();
+      let r; try { r = await H[a].run(code, dd); } catch (e) { r = { ok: false, error: e.message }; }
+      if (r === true) { toast('Deleted from ' + y + '.'); render(); } else toast((r && r.error) || 'Could not delete.');
+    };
+    b.addEventListener('click', go); i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    setTimeout(() => i.focus(), 50);
+    return true;
   };
 })();
 
@@ -14618,17 +14684,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261216053542" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261216053542" defer></script>
-<script src="icp/icp-word-template.js?v=20261216053542" defer></script>
-<script src="icp/icp-texts.js?v=20261216053542" defer></script>
-<script src="icp/worksheets.js?v=20261216053542" defer></script>
-<script src="icp/icp-kit.js?v=20261216053542" defer></script>
-<script src="icp/icp-share.js?v=20261216053542" defer></script>
+<script src="icp/icp-curriculum.js?v=20261216184224" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261216184224" defer></script>
+<script src="icp/icp-word-template.js?v=20261216184224" defer></script>
+<script src="icp/icp-texts.js?v=20261216184224" defer></script>
+<script src="icp/worksheets.js?v=20261216184224" defer></script>
+<script src="icp/icp-kit.js?v=20261216184224" defer></script>
+<script src="icp/icp-share.js?v=20261216184224" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261216053542';
+window.GEMS_VER = '20261216184224';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
