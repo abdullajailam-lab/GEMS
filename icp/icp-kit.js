@@ -181,14 +181,51 @@
     (list || []).forEach(x => { if (x && byId[x.id] != null) { const k = tkey(x.text); if (k) out[k] = byId[x.id]; } });
     Object.assign(TK, out); return out;
   }
+  // words of an indicator, cut short so that ލިޔުން / ލިޔުންތައް or read / reads count as the same word
+  const STOP = new Set(('the and for with from that this into using their own some such have when what will able also more than then them they your about student students independently consecutive sessions session correctly teacher '
+    + 'ޖހޖހ ސޝނ ސސނ ދރވރ އމއލ ރނގޅ ކމއ މސލ އދ ކރނ ހނދ ފހރ').split(' '));
+  const wtoks = s => [...new Set(tkey(String(s || '').replace(/\([^)]*\)?/g, ' ')).replace(/[ަ-ް]/g, '').split(' ')
+    .map(w => w.slice(0, /[ހ-ޥ]/.test(w) ? 4 : 5)).filter(w => (/[ހ-ޥ]/.test(w) ? w.length >= 2 : w.length > 2) && !STOP.has(w) && !/^\d+$/.test(w)))];
+  let ET = null, ETn = -1, IDF = {};
+  function entryToks() {   // words of each written entry: its criteria plus every indicator wording linked to it; rare words count more
+    const E = window.ICP_TEXTS || [], n = Object.keys(TK).length;
+    if (ET && ETn === n) return ET;
+    ET = E.map(e => new Set(wtoks(e.c))); Object.entries(TK).forEach(([k, i]) => wtoks(k).forEach(w => ET[i] && ET[i].add(w))); ETn = n;
+    const df = {}; ET.forEach(S => S.forEach(w => { df[w] = (df[w] || 0) + 1; }));
+    IDF = {}; Object.keys(df).forEach(w => { IDF[w] = Math.log(1 + ET.length / df[w]); });
+    return ET;
+  }
+  function nearest(line, dv) {
+    const E = window.ICP_TEXTS || [], A = wtoks(line); if (A.length < 2) return -1;
+    const T = entryToks(), wt = w => IDF[w] || Math.log(1 + T.length), wa = A.reduce((a, w) => a + wt(w), 0);
+    let best = -1, bs = 0;
+    E.forEach((e, i) => {
+      if (!!e.dv !== dv) return;
+      const B = T[i]; let sh = 0, n = 0, wb = 0; B.forEach(w => { wb += wt(w); }); A.forEach(w => { if (B.has(w)) { sh += wt(w); n++; } });
+      const sc = sh / Math.sqrt(wa * Math.max(wb, 1)); if (n >= 2 && sc > bs) { bs = sc; best = i; }
+    });
+    return bs >= 0.18 ? best : -1;
+  }
+  const lcFirst = s => s ? s[0].toLowerCase() + s.slice(1) : s;
   function libGen(b) {
     const E = window.ICP_TEXTS; if (!E || !E.length) return null;
-    const hits = [];
-    lines(b.i1).concat(lines(b.i2)).forEach(l => { const i = TK[tkey(l)]; if (i != null && !hits.includes(i)) hits.push(i); });
+    const hits = [], crit = [], L = lines(b.i1).concat(lines(b.i2)), dvB = TH.test(L.join(' ') || b.o1 || '');
+    // the outcome of this goal (without "Strand:" lines and its code, e.g. "ލ 2.1:") helps find the right texts
+    const outs = [b.o1, b.o2].map(x => String(x || '').split('\n').filter(l => l.trim() && !/^\s*(Strand|Sub-strand|Topic|ދާއިރާ|ސަބް)/i.test(l)).map(l => l.replace(/^\s*[^:\s]{1,8}\s?[\d.]*\s*:\s*/, '').replace(/^[A-Z]{2,4}\d{2,4}\s+/, '')).join(' ')).filter(Boolean);
+    const byOut = () => { for (const t of outs) { const k = TK[tkey(t)]; if (k != null) return k; } for (const t of outs) { const k = nearest(t, TH.test(t)); if (k >= 0) return k; } return -1; };
+    L.forEach(l => {
+      let i = TK[tkey(l)];
+      if (i != null) { if (!hits.includes(i)) hits.push(i); crit.push(E[i].c); return; }
+      i = byOut(); if (i < 0) i = nearest(l, TH.test(l));   // not in the list: use the written texts of its outcome (or the closest), criteria from the indicator itself
+      if (i < 0) return;
+      if (!hits.includes(i)) hits.push(i);
+      const t = l.replace(/[.،]\s*$/, '');
+      crit.push(TH.test(l) ? 'ޖެހިޖެހިގެން 3 ސެޝަންގައި، ދަރިވަރު އަމިއްލައަށް ' + t + '.' : 'The student ' + lcFirst(third(t)) + ' independently in 3 consecutive sessions.');
+    });
     if (!hits.length) return null;
-    const es = hits.map(i => E[i]), dv = es.every(e => e.dv), mk = dv ? '- ' : '• ';
-    const crit = [...new Set(es.map(e => e.c))], proc = [...new Set(es.flatMap(e => e.p))].slice(0, 10);
-    return { crit: crit.length === 1 ? crit[0] : crit.map(x => mk + x).join('\n'), proc: proc.map(x => mk + x).join('\n'), meth: es[0].m };
+    const es = hits.map(i => E[i]), mk = dvB ? '- ' : '• ';
+    const cr = [...new Set(crit)], proc = [...new Set(es.flatMap(e => e.p))].slice(0, 10);
+    return { crit: cr.length === 1 ? cr[0] : cr.map(x => mk + x).join('\n'), proc: proc.map(x => mk + x).join('\n'), meth: es[0].m };
   }
   function findOut(otext, ind, subj) {
     const all = curList(), o = norm(otext).replace(/^(Strand:.*?)?(\s*Sub-strand:.*?)?/i, '');
@@ -249,9 +286,9 @@
     const crit = uniq(inds.slice(0, 6).map(x => x.replace(/[.،]$/, '') + '.').concat(picks.flatMap(p => p[2]))).slice(0, 8);
     const proc = uniq(picks.flatMap(p => p[1])).slice(0, 7);
     return {
-      crit: crit.map(x => '- ' + x).join('\n') + '\nޖެހިޖެހިގެން 3 ސެސަންގައި، 5 ފަހަރުން 4 ފަހަރު ދަރިވަރު އަމިއްލައަށް ރަނގަޅަށް ކުރުމުން ޙާޞިލުކޮށްފިކަމަށް ބެލޭނެއެވެ.',
+      crit: crit.map(x => '- ' + x).join('\n') + '\nޖެހިޖެހިގެން 3 ސެޝަންގައި، 5 ފަހަރުން 4 ފަހަރު ދަރިވަރު އަމިއްލައަށް ރަނގަޅަށް ކުރުމުން ޙާޞިލުކޮށްފިކަމަށް ބެލޭނެއެވެ.',
       proc: proc.map(x => '- ' + x).join('\n') + '\n- ކުރު ސެޝަންތައް (10–15 މިނެޓު)، ފެންނަ އެހީ (ފޮޓޯ، ކާޑު)، ތައުރީފާއި އިނާމު ދިނުން.',
-      meth: 'ވަން އޮން ވަން\nކުލާސް ގަޑީގައި\nކޮންމެ 2 ހަފުތާއަކު ތަރައްޤީ ލިޔެ، ޓާމް ނިމުމުން ބެލެނިވެރިންނާ ހިއްސާކުރުން.'
+      meth: 'ވަން އޮން ވަން\nކުލާސް ގަޑީގައި\nކޮންމެ 2 ހަފްތާއަކު ކުރިއެރުން ލިޔެ، ޓާމް ނިމުމުން ބެލެނިވެރިންނާ ހިއްސާކުރުން.'
     };
   }
   function strandOf(b, dv) {
@@ -275,7 +312,7 @@
         if (!b) return;
         const raw = [b.i1, b.o1, b.i2, b.o2].map(x => String(x || '')).join('\n'); if (!raw.trim()) return;
         const dv = TH.test(b.i1 || b.o1 || b.i2 || b.o2 || '');
-        if (b._ind === (dv ? 'dv:' : 'en:') + h(raw) && b._autoV === 3) return;
+        if (b._ind === (dv ? 'dv:' : 'en:') + h(raw) && b._autoV === 4) return;
         const c1 = findOut(b.o1, b.i1, b.subj), c2 = b.o2 ? findOut(b.o2, b.i2, b.subj) : null;
         b.o1 = fmtOutcome(b.o1, c1, dv); if (b.o2) b.o2 = fmtOutcome(b.o2, c2, dv);
         b.i1 = letterInd(b.i1, dv); if (b.i2) b.i2 = letterInd(b.i2, dv);
@@ -286,7 +323,7 @@
           const t = String(b[k] || ''), wasAuto = b._auto[k] != null && b._auto[k] === h(t);
           if (!t.trim() || isOld(k, t) || wasAuto || (fresh && TH.test(t) !== dv)) { b[k] = G[k]; b._auto[k] = h(G[k]); }
         });
-        b._ind = sig; b._autoV = 3;
+        b._ind = sig; b._autoV = 4;
       });
     } catch (e) { console.warn('ICP Kit: automatic text', e); }
     return o;
