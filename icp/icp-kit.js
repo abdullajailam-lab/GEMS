@@ -859,7 +859,17 @@
       outDel: d => {
         const i = +d.v; if (U.arm !== 'o' + i) { U.arm = 'o' + i; draw(); setTimeout(() => { if (U.arm === 'o' + i) { U.arm = ''; draw(); } }, 3000); return; }
         U.arm = ''; const b = o.outs[i];
-        if (b && b.auto) { const ts = new Set([...lines0(b.i1), ...lines0(b.i2)]); o.goals = o.goals.filter(k => { const x = indOf(k); return !(x && ts.has(x.text.trim()) && x.subj === b.subj); }); o.outs.splice(i, 1); syncGoals(o); }
+        if (b && b.auto) {
+          // remove the indicators of this goal too (compare wording loosely: "ހ." / "a)" marks, spaces and full stops do not matter), or it comes back
+          const nk = t => tkey(String(t || '').replace(/^\s*[a-zހ-ޥ][.)]\s*/i, ''));
+          const ts = [...lines0(b.i1), ...lines0(b.i2)].map(nk).filter(Boolean), all = ts.join(' | ');
+          const gone = k => { const x = indOf(k); if (!x) return false; const t = nk(x.text); return !!t && (ts.includes(t) || all.includes(t) || ts.some(l => l.length > 12 && t.includes(l))); };
+          const drop = o.goals.filter(gone);
+          o.goals = o.goals.filter(k => !drop.includes(k));
+          drop.forEach(k => { if (o.goalPerson) delete o.goalPerson[k]; if (o.goalSubj) delete o.goalSubj[k]; });
+          o.outs.splice(i, 1); syncGoals(o);
+          if (o.outs.some(x => x.auto && x.subj === b.subj && String(x.o1 || '') === String(b.o1 || '') && String(x.i1 || '') === String(b.i1 || ''))) { o.outs = o.outs.filter(x => !(x.auto && x.subj === b.subj && String(x.o1 || '') === String(b.o1 || '') && String(x.i1 || '') === String(b.i1 || ''))); }
+        }
         else o.outs.splice(i, 1);
         changed(); draw();
       },
