@@ -1,6 +1,5 @@
 /* GEMS worksheets: for any indicator, 3 levels (Easy / Medium / Hard) × 30 worksheets, made from activity types.
    GemsWS.make(ind, level, n, opts) -> { html, kind }  — ind = { id, subj, text }, level 1..3, n 1..30
-   opts: grade, outcome, code, student, cls, teacher, icp (label as ICP goal/indicator), acad (student's academic level 1..4)
    The same indicator, level and number always give the same worksheet. */
 (function (root) {
   'use strict';
@@ -311,11 +310,11 @@
         <div class="hr"><div class="lv l${level}">${LV[0]}<br><span style="font-family:Faruma;font-weight:400">${LV[1]}</span></div><div class="wn">No. ${n} / 30</div></div></div>
       <table class="info"><tr><td class="l">Name · ނަން</td><td style="width:45%">${E(o.student || '')}</td><td class="l">Class · ކުލާސް</td><td>${E(o.cls || '')}</td></tr>
         <tr><td class="l">Date · ތާރީޚް</td><td></td><td class="l">Teacher</td><td>${E(o.teacher || '')}</td></tr></table>
-      ${(o.outcome || ind.outcome) ? `<div class="lo${TH.test(o.outcome || ind.outcome) ? ' dv' : ''}"><b>${TH.test(o.outcome || ind.outcome) ? (o.icp ? 'އައި.ސީ.ޕީ ގޯލް' : 'ނަތީޖާ') : (o.icp ? 'ICP goal' : 'Learning outcome')}${(o.code || ind.code) ? ' · ' + E(o.code || ind.code) : ''}</b>${E(o.outcome || ind.outcome)}</div>` : ''}
-      <div class="lo ind${TH.test(ind.text) ? ' dv' : ''}"><b>${TH.test(ind.text) ? 'އިންޑިކޭޓަރު' : (o.icp ? 'ICP indicator' : 'Indicator')}</b>${E(ind.text)}</div>
+      ${(o.outcome || ind.outcome) ? `<div class="lo${TH.test(o.outcome || ind.outcome) ? ' dv' : ''}"><b>${TH.test(o.outcome || ind.outcome) ? 'ނަތީޖާ' : 'Learning outcome'}${(o.code || ind.code) ? ' · ' + E(o.code || ind.code) : ''}</b>${E(o.outcome || ind.outcome)}</div>` : ''}
+      <div class="lo ind${TH.test(ind.text) ? ' dv' : ''}"><b>${TH.test(ind.text) ? 'އިންޑިކޭޓަރު' : 'Indicator'}</b>${E(ind.text)}</div>
       <div class="bd">${sec(dv ? 'ބައި 1' : 'Part A', A)}${B ? sec(dv ? 'ބައި 2' : 'Part B', B) : ''}</div>
       <div class="ft"><table><tr><td class="l">Score</td><td style="width:16%">&nbsp;&nbsp;&nbsp;&nbsp;/</td><td class="l">Teacher's comment</td><td></td><td class="l">Sign</td><td style="width:14%"></td></tr></table>
-        <div class="gs">GS69 · Milandhoo School · Inclusive Department · ${E(ind.subj || '')}${gt ? ' · ' + (GR ? 'Grade ' + GR : 'KG') : ''} · ${LV[0]}${o.acad ? ' · Academic level L' + o.acad : ''}${o.icp ? ' · ICP' : ''} · Worksheet ${n} of 30</div></div></div>`;
+        <div class="gs">GS69 · Milandhoo School · Inclusive Department · ${E(ind.subj || '')}${gt ? ' · ' + (GR ? 'Grade ' + GR : 'KG') : ''} · ${LV[0]} · Worksheet ${n} of 30</div></div></div>`;
     return { html, kind, kind2: B ? k2 : null };
   }
   // shrink the questions of a worksheet that is longer than one A4 page, so every worksheet prints on one page

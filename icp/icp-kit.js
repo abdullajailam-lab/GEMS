@@ -312,22 +312,18 @@
         if (!b) return;
         const raw = [b.i1, b.o1, b.i2, b.o2].map(x => String(x || '')).join('\n'); if (!raw.trim()) return;
         const dv = TH.test(b.i1 || b.o1 || b.i2 || b.o2 || '');
-        if (b._ind === (dv ? 'dv:' : 'en:') + h(raw) && b._autoV === 5) return;
+        if (b._ind === (dv ? 'dv:' : 'en:') + h(raw) && b._autoV === 4) return;
         const c1 = findOut(b.o1, b.i1, b.subj), c2 = b.o2 ? findOut(b.o2, b.i2, b.subj) : null;
         b.o1 = fmtOutcome(b.o1, c1, dv); if (b.o2) b.o2 = fmtOutcome(b.o2, c2, dv);
         b.i1 = letterInd(b.i1, dv); if (b.i2) b.i2 = letterInd(b.i2, dv);
         const ind = [b.i1, b.o1, b.i2, b.o2].map(x => String(x || '')).join('\n'), sig = (dv ? 'dv:' : 'en:') + h(ind);
         const fresh = b._ind !== sig && b._ind !== (dv ? 'dv:' : 'en:') + h(raw);
-        /* Assessment criteria, procedures and assessment method are written by the mainstream (class) teacher: no automatic text.
-           Text that GEMS wrote automatically before is cleared; text a teacher typed stays. */
-        b._auto = b._auto || {};
+        const G = dv ? genDV(b) : genEN(b); b._auto = b._auto || {};
         ['crit', 'proc', 'meth'].forEach(k => {
           const t = String(b[k] || ''), wasAuto = b._auto[k] != null && b._auto[k] === h(t);
-          if (t.trim() && (wasAuto || isOld(k, t))) b[k] = '';
-          delete b._auto[k];
+          if (!t.trim() || isOld(k, t) || wasAuto || (fresh && TH.test(t) !== dv)) { b[k] = G[k]; b._auto[k] = h(G[k]); }
         });
-        void fresh;
-        b._ind = sig; b._autoV = 5;
+        b._ind = sig; b._autoV = 4;
       });
     } catch (e) { console.warn('ICP Kit: automatic text', e); }
     return o;
@@ -754,7 +750,7 @@
         ${OF.filter(([k]) => !(x.no2 && (k === 'o2' || k === 'i2'))).map(([k, l, d]) => F(`outs.${i}.${k}`, l, d, 'ta') + ((k === 'i1' || k === 'i2') ? chips(x, k) : '') + (k === 'i1' && !x.auto ? (x.no2 ? `<button class="ick-btn g w" style="margin:8px 0" data-k="o2Add" data-v="${i}">+ Add outcome 2 and indicators</button>` : '') : '')).join('')}</div>`).join('');
       const canPick = !opt.subject || SUBJ4.includes(opt.subject);
       const hideP = n => Array.isArray(opt.hideParts) && opt.hideParts.includes(n);
-      const pick = !canPick ? '' : `<button class="ick-pick" data-k="pk"><b>＋</b><span><b>Choose outcomes and indicators</b><small>From the national curriculum · the outcome with its strand and code fills in by itself</small></span></button>`;
+      const pick = !canPick ? '' : `<button class="ick-pick" data-k="pk"><b>＋</b><span><b>Choose outcomes and indicators</b><small>From the national curriculum · the outcome, criteria, procedures and methods fill in by themselves</small></span></button>`;
       const pIdx = !lockS ? -1 : ['english', 'dhivehi', 'mathematics', 'islam', 'quran', 'others'].indexOf(lockS);
       const presMine = (x, i) => !lockS || (pIdx < 0 && String(x.n || '').trim().toLowerCase() === lockS);
       const hasMineX = (o.presX || []).some(presMine);
@@ -765,7 +761,7 @@
       return `<div class="ick-hero"><div><small>Individualized Curriculum Plan · ${E(o.term)}, ${E(o.year)}</small><div class="nm">${E(o.info.name || 'New student')}</div><small>${E(school().name)}</small></div><div class="ick-ring" style="--v:${Math.round(done / 12 * 100)}"><div><b>${done}/12</b><small>parts</small></div></div>${act}</div>
       ${opt.onSave ? '<button class="ick-btn w" style="margin-top:12px" data-k="save">Save</button>' : ''}
       ${pick}
-      <div class="ick-note">For the ICP you only choose indicators (part 7). The outcome with its strand and code fills in by itself. Assessment criteria, procedures and assessment method are written by the mainstream teachers through the shared link (you can also type them).</div>
+      <div class="ick-note">For the ICP you only choose indicators (part 7). The outcome with its strand and code, assessment criteria, procedures and methods fill in by themselves, in English or Dhivehi. You can edit every box.</div>
       ${SEC(1, 'Student details', 'ދަރިވަރުގެ މަޢުލޫމާތު', parts[0], sec1)}
       ${hideP(2) ? '' : SEC(2, 'Medical alerts, background and history', 'ދަރިވަރާއި ގުޅޭގޮތުން ފާހަގަކުރެވޭ މުހިއްމު ކަންކަން', parts[1], (opt.medicalLabel ? (opt.medicalNote ? `<div class="ick-note" style="margin-top:4px">${opt.medicalNote}</div>` : '') + F('medical', opt.medicalLabel, '', 'ta') : medBoxes()))}
       ${hideP(3) ? '' : SEC(3, 'Categories of complex learning profile', 'ޝާމިލުކުރުމުގެ ގިންތިތައް', parts[2], sec3)}
