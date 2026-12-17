@@ -364,3 +364,5 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 -- 2026-12-17 migration icpkit_fill_progress: fill_progress() for GEMS lists each mainstream teacher entry (student, subject, teacher, done = part 7 criteria/procedures/method filled).
 
 -- 2026-12-17 migration icpkit_foundation_stage: ks_of(student) gives 0 for LKG/UKG/KG classes, else key stage 1-4; key stage functions use it; ks_create allows 0 ('Foundation stage').
+
+-- 2026-12-17 migration icpkit_share_save_null_safe: empty medical/text parts no longer turn the whole ICP into null on save (fixes 'null value in column data' for ICPs started from a key stage link); never writes an empty ICP.
