@@ -14345,10 +14345,10 @@ ACT.rbSign = d => {
   function ksCard() {
     ksLoad();
     const rows = KSI.map(([n, g]) => { const r = (KS.list || []).find(x => x.ks === n) || {}, L = r.link;
-      return `<div style="padding:12px 0;border-top:1px solid #E2E8F0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b>Key stage ${n}</b> <span class="sub" style="font-size:12.5px">· ${g}</span><div class="sub" style="font-size:12px">${r.icps || 0} ICP${r.icps === 1 ? '' : 's'}${L ? ` · ${r.teachers || 0} teacher${r.teachers === 1 ? '' : 's'} · opened ${L.uses || 0} times` : ''}</div></div>
+      return `<div style="padding:12px 0;border-top:1px solid #E2E8F0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b>Key stage ${n}</b> <span class="sub" style="font-size:12.5px">· ${g}</span><div class="sub" style="font-size:12px">${r.students || 0} student${r.students === 1 ? '' : 's'} · ${r.icps || 0} ICP${r.icps === 1 ? '' : 's'}${L ? ` · ${r.teachers || 0} teacher${r.teachers === 1 ? '' : 's'} · opened ${L.uses || 0} times` : ''}</div></div>
         ${L ? '' : `<button class="sd-btn" style="width:auto;padding:8px 14px" data-a="ksMake" data-v="${n}">Make link</button>`}</div>
         ${L ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="sd-btn" style="width:auto;padding:7px 12px" data-a="ksSend" data-v="${n}">Send link</button><button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#1B3A7A;border:1px solid #1B3A7A" data-a="ksCopy" data-v="${n}">Copy link</button>${L.mine ? `<button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#1B3A7A;border:1px solid #CBD5E1" data-a="ksNew" data-v="${n}">${KS.arm === 'n' + n ? 'Tap again: old link stops' : 'New link'}</button><button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#B91C1C;border:1px solid #CBD5E1" data-a="ksDel" data-v="${n}">${KS.arm === 'd' + n ? 'Tap again to remove' : 'Remove'}</button>` : ''}</div>` : ''}</div>`; }).join('');
-    return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><b style="font-size:15px">Links for mainstream teachers</b><div class="sub" style="font-size:12.5px;margin-top:2px">One link for each key stage. A teacher opens it, types their name and subject, chooses a student and fills that ICP.</div>
+    return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><b style="font-size:15px">Links for mainstream teachers</b><div class="sub" style="font-size:12.5px;margin-top:2px">One link for each key stage. A teacher opens it, types their name and subject, chooses any student of those grades and fills that ICP. If the student has no ICP yet, it is started with the student's details.</div>
       ${KS.err ? `<div class="sub" style="color:#B91C1C;margin-top:6px">${esc(KS.err)}</div>` : ''}${KS.list ? rows : '<div class="sub" style="margin-top:8px">Loading…</div>'}</div>`;
   }
   const ksL = n => ((KS.list || []).find(x => x.ks === +n) || {}).link;
@@ -14778,17 +14778,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217120500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217120500" defer></script>
-<script src="icp/icp-word-template.js?v=20261217120500" defer></script>
-<script src="icp/icp-texts.js?v=20261217120500" defer></script>
-<script src="icp/worksheets.js?v=20261217120500" defer></script>
-<script src="icp/icp-kit.js?v=20261217120500" defer></script>
-<script src="icp/icp-share.js?v=20261217120500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217120000" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217120000" defer></script>
+<script src="icp/icp-word-template.js?v=20261217120000" defer></script>
+<script src="icp/icp-texts.js?v=20261217120000" defer></script>
+<script src="icp/worksheets.js?v=20261217120000" defer></script>
+<script src="icp/icp-kit.js?v=20261217120000" defer></script>
+<script src="icp/icp-share.js?v=20261217120000" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261217120500';
+window.GEMS_VER = '20261217120000';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;

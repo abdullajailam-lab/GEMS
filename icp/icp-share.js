@@ -289,8 +289,8 @@
         ${M.err ? `<div class="ick-note" style="background:#FDECEC;border-color:#F5C2C2;color:#991B1B">${E(M.err)}</div>` : ''}
         <div class="icks">${all.length > 6 ? `<input id="ksQ" placeholder="Search student or class" value="${E(M.q || '')}" autocomplete="off" style="width:100%;margin-bottom:10px;padding:11px 12px;border:1px solid #CBD5E1;border-radius:12px;font:inherit;box-sizing:border-box">` : ''}
         ${M.busy ? '<div class="mu">Loading…</div>' : list.length ? list.map(s => { const h = s.cls !== last ? `<div class="mu" style="margin:12px 2px 6px;font-weight:700;color:#1E3A8A">${E(s.cls || 'No class')}</div>` : ''; last = s.cls;
-          return h + `<button class="ick-btn g w" data-c="ksOpen" data-v="${E(s.id)}" style="display:flex;justify-content:space-between;align-items:center;text-align:left;margin-bottom:6px"><span><b>${E(s.name)}</b></span><span style="font-size:12px;color:${s.mine ? '#15803D' : '#64748B'}">${s.mine ? '✓ You filled' : 'Open ›'}</span></button>`; }).join('')
-          : `<div class="mu">${all.length ? 'No student matches.' : 'No ICPs in this key stage yet.'}</div>`}</div>`;
+          return h + `<button class="ick-btn g w" data-c="ksOpen" data-v="${E(s.id)}" style="display:flex;justify-content:space-between;align-items:center;text-align:left;margin-bottom:6px"><span><b>${E(s.name)}</b></span><span style="font-size:12px;color:${s.mine ? '#15803D' : s.icp ? '#64748B' : '#B45309'}">${s.mine ? '✓ You filled' : s.icp ? 'Open ›' : 'No ICP yet · Start ›'}</span></button>`; }).join('')
+          : `<div class="mu">${all.length ? 'No student matches.' : 'No students in this key stage.'}</div>`}</div>`;
     }
     async function loadList() {
       M.busy = true; M.view = 'list'; draw();

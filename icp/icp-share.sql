@@ -358,3 +358,5 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 -- 2026-12-17 migrations icpkit_one_link_per_student + icpkit_share_list_link_of: shares.link_of; link_join(code, pin, name, subject) gives each teacher their own entry under the student's link; session_share also checks the link; share_create does not count teachers' entries; share_list returns link_of.
 
 -- 2026-12-17 migration icpkit_key_stage_links: shares.ks; ks_create/ks_list (GEMS), ks_join/ks_students/ks_open (mainstream teachers). KS1 = grades 1-3, KS2 = 4-6, KS3 = 7-8, KS4 = 9-10 (grade from the class name). Each teacher gets their own entry per student under the key stage link.
+
+-- 2026-12-17 migrations icpkit_ks_all_students + icpkit_ks_open_fix_conflict: key stage lists show every current student of those grades; opening one without an ICP starts it with the student's details; ks_list also counts students.
