@@ -750,7 +750,7 @@
         ${OF.filter(([k]) => !(x.no2 && (k === 'o2' || k === 'i2'))).map(([k, l, d]) => F(`outs.${i}.${k}`, l, d, 'ta') + ((k === 'i1' || k === 'i2') ? chips(x, k) : '') + (k === 'i1' && !x.auto ? (x.no2 ? `<button class="ick-btn g w" style="margin:8px 0" data-k="o2Add" data-v="${i}">+ Add outcome 2 and indicators</button>` : '') : '')).join('')}</div>`).join('');
       const canPick = !opt.subject || SUBJ4.includes(opt.subject);
       const hideP = n => Array.isArray(opt.hideParts) && opt.hideParts.includes(n);
-      const pick = !canPick ? '' : `<button class="ick-pick" data-k="pk"><b>＋</b><span><b>Choose outcomes and indicators</b><small>From the national curriculum · the outcome, criteria, procedures and methods fill in by themselves</small></span></button>`;
+      const pick = (!canPick || opt.hidePick) ? '' : `<button class="ick-pick" data-k="pk"><b>＋</b><span><b>Choose outcomes and indicators</b><small>From the national curriculum · the outcome, criteria, procedures and methods fill in by themselves</small></span></button>`;
       const pIdx = !lockS ? -1 : ['english', 'dhivehi', 'mathematics', 'islam', 'quran', 'others'].indexOf(lockS);
       const presMine = (x, i) => !lockS || (pIdx < 0 && String(x.n || '').trim().toLowerCase() === lockS);
       const hasMineX = (o.presX || []).some(presMine);
@@ -761,7 +761,7 @@
       return `<div class="ick-hero"><div><small>Individualized Curriculum Plan · ${E(o.term)}, ${E(o.year)}</small><div class="nm">${E(o.info.name || 'New student')}</div><small>${E(school().name)}</small></div><div class="ick-ring" style="--v:${Math.round(done / 12 * 100)}"><div><b>${done}/12</b><small>parts</small></div></div>${act}</div>
       ${opt.onSave ? '<button class="ick-btn w" style="margin-top:12px" data-k="save">Save</button>' : ''}
       ${pick}
-      <div class="ick-note">For the ICP you only choose indicators (part 7). The outcome with its strand and code, assessment criteria, procedures and methods fill in by themselves, in English or Dhivehi. You can edit every box.</div>
+      ${opt.hidePick ? '' : `<div class="ick-note">For the ICP you only choose indicators (part 7). The outcome with its strand and code, assessment criteria, procedures and methods fill in by themselves, in English or Dhivehi. You can edit every box.</div>`}
       ${SEC(1, 'Student details', 'ދަރިވަރުގެ މަޢުލޫމާތު', parts[0], sec1)}
       ${hideP(2) ? '' : SEC(2, 'Medical alerts, background and history', 'ދަރިވަރާއި ގުޅޭގޮތުން ފާހަގަކުރެވޭ މުހިއްމު ކަންކަން', parts[1], (opt.medicalLabel ? (opt.medicalNote ? `<div class="ick-note" style="margin-top:4px">${opt.medicalNote}</div>` : '') + F('medical', opt.medicalLabel, '', 'ta') : medBoxes()))}
       ${hideP(3) ? '' : SEC(3, 'Categories of complex learning profile', 'ޝާމިލުކުރުމުގެ ގިންތިތައް', parts[2], sec3)}
