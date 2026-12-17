@@ -410,3 +410,5 @@ begin
 end $$;
 
 -- 2026-12-17 migration icpkit_part7_save_teacher_name: share_save records the teacher's own name (msBy = author). One link per student for all mainstream teachers = a share with teacher_label 'All mainstream teachers', no subject, 180 days; the link carries code.PIN after '#'.
+
+-- 2026-12-17 migration icpkit_part7_mainstream_add_outcomes: share_save takes data.subj (the teacher's subject); mainstream teachers can add outcome rows (_add) and indicator keys for their subject, edit crit/proc/meth, and remove only rows/keys they added (_by = share, msBy = their name; msGoals remembers their keys). Nothing else in the ICP can change.

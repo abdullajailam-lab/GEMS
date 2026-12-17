@@ -281,7 +281,7 @@
         }
         if (!r.ok) throw new Error(r.error || 'Could not save.');
         M.version = r.version; M.savedAt = new Date(); M.dirty = !same(clone(ed.get()), data);
-        if (r.icp) { M.base = clone(r.icp); M.d.icp = clone(r.icp); }
+        if (r.icp) { M.base = clone(r.icp); M.d.icp = clone(r.icp); const typing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.p7 != null; if (!typing && !M.dirty && !M.pk) mountEditor(); }
         status(); if (M.dirty) saveT = setTimeout(() => save(), 1500);
       } catch (e) { M.saving = false; M.err = e.message || 'Could not save.'; status(); }
     }
@@ -289,30 +289,46 @@
     const P7 = [['crit', 'Assessment criteria', 'ވަޒަންކުރާ މިންގަނޑު'], ['proc', 'Procedures / method / teaching strategy', 'ލަނޑުދަނޑި ހާސިލުކުރުމަށް ރޭވިފައިވާ ގޮތް'], ['meth', 'Assessment method & schedule', 'ވަޒަންކުރާ ގޮތް އަދި ތާވަލު']];
     const isDvT = t => /[ހ-޿]/.test(t || '');
     const isLink = () => M.d && M.d.teacher_label === 'All mainstream teachers' && !M.d.subject;
-    const subjNow = () => M.d.subject || (isLink() ? M.pick : null) || null;
+    const subjNow = () => M.d.subject || M.pick || null;
     const mineOut = o => !subjNow() || String(o.subj || '').toLowerCase() === String(subjNow()).toLowerCase();
     function vP7() {
       const ic = M.cur || {};
-      if (isLink()) {
-        const subs = [...new Set((ic.outs || []).map(o => o && o.subj).filter(Boolean))];
-        if (!M.pick && subs.length === 1) M.pick = subs[0];
-        const named = !!myName();
+      if (!M.d.subject) {
+        const subs = [...new Set(['English', 'Mathematics', 'Dhivehi'].concat((ic.outs || []).map(o => o && o.subj).filter(Boolean)))];
+        const named = !isLink() || !!myName();
         const head = `<div class="icks"><h3>Before you start</h3>
-          <label class="ick-f"><span>Your name</span><input id="ctName" value="${E(myName())}" placeholder="e.g. Ms Lamha"></label>
-          <div class="mu" style="margin-top:8px">Your subject</div><div class="btns">${subs.map(x => `<button class="ick-btn sm ${M.pick === x ? '' : 'g'}" data-c="pick" data-v="${E(x)}">${E(x)}</button>`).join('') || '<span class="mu">No outcomes yet.</span>'}</div>
+          ${isLink() ? `<label class="ick-f"><span>Your name</span><input id="ctName" value="${E(myName())}" placeholder="e.g. Ms Lamha"></label>` : ''}
+          <div class="mu" style="margin-top:8px">Your subject</div><div class="btns">${subs.map(x => `<button class="ick-btn sm ${M.pick === x ? '' : 'g'}" data-c="pick" data-v="${E(x)}">${E(x === 'Mathematics' ? 'Maths' : x)}</button>`).join('')}</div>
           ${!named ? '<div class="ick-note">Type your name first. It is saved with what you write.</div>' : !M.pick ? '<div class="ick-note">Choose your subject.</div>' : ''}</div>`;
         if (!named || !M.pick) return head;
         M.d._head = head;
       }
       const outs = (ic.outs || []).map((o, i) => [o, i]).filter(([o]) => o && mineOut(o));
-      const pre = isLink() ? (M.d._head || '') : '';
-      if (!outs.length) return pre + `<div class="icks"><h3>Part 7 · ${E(subjNow() || 'your subject')}</h3><div class="mu">There are no ${E(M.d.subject || '')} outcomes in this ICP yet. The inclusive education teacher adds them; then they show here for you to fill.</div></div>`;
+      const pre = !M.d.subject ? (M.d._head || '') : '';
+      const addBox = vAdd();
+      if (!outs.length) return pre + `<div class="icks"><h3>Part 7 · ${E(subjNow() || 'your subject')}</h3><div class="mu">There are no ${E(subjNow() || '')} outcomes in this ICP yet. Add the outcomes and indicators you will work on, then fill the boxes.</div>${addBox}</div>`;
       return pre + `<div class="icks"><h3>Part 7 · fill for ${E(subjNow() || 'your outcomes')}</h3><div class="mu">For each outcome, write the assessment criteria, the procedures / teaching strategy and the assessment method. It saves to GEMS by itself.</div>
         ${outs.map(([o, i], n) => { const dv = isDvT((o.o1 || '') + (o.i1 || '')); return `<div style="border:1px solid #E2E8F0;border-radius:14px;padding:12px;margin-top:12px;background:#fff">
-          <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="background:#1E3A8A;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px">${n + 1}</b><span class="mu">${E(o.subj || '')}${o.grade ? ' · ' + E(o.grade) : ''}${o.person ? ' · ' + E(o.person) : ''}</span></div>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="background:#1E3A8A;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px">${n + 1}</b><span class="mu" style="flex:1">${E(o.subj || '')}${o.grade ? ' · ' + E(o.grade) : ''}${o.person ? ' · ' + E(o.person) : ''}</span>${ownRow(o) ? `<button class="ick-btn g sm" data-c="rmRow" data-v="${i}">Remove</button>` : ''}</div>
           <div ${dv ? 'dir="rtl" class="dv"' : ''} style="white-space:pre-wrap;font-size:13.5px;line-height:1.5"><b>${E(o.o1 || '')}</b>${o.i1 ? '\n' + E(o.i1) : ''}${o.o2 ? '\n\n<b>' + E(o.o2) + '</b>' : ''}${o.i2 ? '\n' + E(o.i2) : ''}</div>
           ${P7.map(([f, en, dvL]) => `<label class="ick-f" style="margin-top:10px"><span>${en} · <span class="dv">${dvL}</span></span><textarea data-p7="${i}" data-f="${f}" rows="4" ${dv ? 'dir="rtl" class="dv"' : ''}>${E(o[f] || '')}</textarea></label>`).join('')}
-        </div>`; }).join('')}</div>`;
+        </div>`; }).join('')}${addBox}</div>`;
+    }
+    /* adding outcomes and indicators from the national curriculum (this teacher's subject only) */
+    const ownRow = o => o && (o._add || (o._by && String(o.msBy || '').toLowerCase() === String(who()).toLowerCase()));
+    const GRS = [['Foundation', 'KG'], ['1', 'G1'], ['2', 'G2'], ['3', 'G3'], ['4', 'G4'], ['5', 'G5'], ['6', 'G6']];
+    const stuGrade = () => { const n = K().gradeNum(((M.cur || {}).info || {}).grade || (M.d.student || {}).grade || ''); return n == null ? '1' : n === 0 ? 'Foundation' : String(Math.min(6, n)); };
+    function vAdd() {
+      if (!M.pk) return `<button class="ick-btn w" style="margin-top:12px" data-c="pkOpen">+ Add outcomes and indicators (${E(subjNow() === 'Mathematics' ? 'Maths' : subjNow() || '')})</button>`;
+      const g = M.pk.g || stuGrade(), sb = subjNow(), cur = (window.ICPKIT_CURRICULUM || []).filter(o => o.g === g && o.s === sb && (o.ind || []).length);
+      const have = new Set((M.cur.goals || []));
+      return `<div style="border:2px solid #1E3A8A;border-radius:14px;padding:12px;margin-top:12px;background:#F8FAFF">
+        <b>Add ${E(sb)} outcomes and indicators</b><div class="mu">Tick the indicators you will work on, then tap Add.</div>
+        <div class="btns">${GRS.map(([v, l]) => `<button class="ick-btn sm ${v === g ? '' : 'g'}" data-c="pkG" data-v="${v}">${l}${v === stuGrade() ? ' ★' : ''}</button>`).join('')}</div>
+        <div style="max-height:60vh;overflow:auto;margin-top:8px">${cur.map(o => { const dv = isDvT(o.o); return `<div style="border:1px solid #E2E8F0;border-radius:10px;margin-bottom:8px;background:#fff">
+          <div style="padding:8px 10px;background:#F1F5FB;font-size:13px;font-weight:600" ${dv ? 'dir="rtl" class="dv"' : ''}>${o.c ? E(o.c) + ' · ' : ''}${E(o.o)}</div>
+          ${o.ind.map((t, i) => { const key = o.id + '#' + i, on = M.pk.sel.has(key), had = have.has(key); return `<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 10px;font-size:13px;${dv ? 'flex-direction:row-reverse;text-align:right' : ''}"><input type="checkbox" data-pk="${E(key)}" ${on || had ? 'checked' : ''} ${had ? 'disabled' : ''}><span ${dv ? 'dir="rtl" class="dv"' : ''}>${E(t)}${had ? ' <i class="mu">(in the ICP)</i>' : ''}</span></label>`; }).join('')}</div>`; }).join('') || '<div class="mu">No outcomes for this grade.</div>'}</div>
+        <div class="btns"><button class="ick-btn sm" data-c="pkAdd">Add ${M.pk.sel.size || ''} selected</button><button class="ick-btn g sm" data-c="pkClose">Cancel</button></div></div>`;
     }
     function vRead() {
       let P = []; try { P = K().pages(M.cur, { school: { name: M.d.school || (M.cur || {})._school || 'Milandhoo School' } }); } catch (e) { P = []; }
@@ -320,11 +336,14 @@
         <style>${K().css ? K().css() : ''}</style><div class="ick-pv ct-pv" style="margin-top:10px">${P.map(p => `<div class="pg"><div>${p}</div></div>`).join('') || '<div class="mu">Nothing to show yet.</div>'}</div></details>`;
     }
     function fitRead() { const w = el.querySelector('.ct-pv'); if (!w) return; const s = Math.min(1, (w.getBoundingClientRect().width || 360) / 794); w.querySelectorAll('.pg').forEach(p => { p.style.height = (1123 * s) + 'px'; p.firstElementChild.style.transform = `scale(${s})`; }); }
+    function redrawKeep() { const y = window.scrollY; M._keep = true; mountEditor(); M._keep = false; window.scrollTo(0, y); }
     function mountEditor() {
-      const box = el.querySelector('#ctKit'); if (!box) return;
-      M.cur = clone(M.d.icp || {}); M.base = clone(M.cur); M.dirty = false;
+      const box0 = el.querySelector('#ctKit'); if (!box0) return;
+      const box = box0.cloneNode(false); box0.parentNode.replaceChild(box, box0);   // fresh listeners each time
+      if (!M._keep) { M.cur = clone(M.d.icp || {}); M.base = clone(M.cur); M.dirty = false; }
       box.innerHTML = `<div class="ick">${vP7()}${vRead()}</div>`;
       const det = box.querySelector('details'); if (det) det.addEventListener('toggle', fitRead);
+      box.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.pk && M.pk) { if (t.checked) M.pk.sel.add(t.dataset.pk); else M.pk.sel.delete(t.dataset.pk); const a = box.querySelector('[data-c=pkAdd]'); if (a) a.textContent = 'Add ' + (M.pk.sel.size || '') + ' selected'; } });
       const nm = box.querySelector('#ctName'); if (nm) nm.addEventListener('change', () => { try { localStorage.setItem(NK, nm.value.trim()); } catch (e) { } const w = el.querySelector('#ctWho'); if (w) w.value = nm.value.trim(); mountEditor(); });
       box.addEventListener('input', e => {
         const t = e.target; if (!t.dataset || t.dataset.p7 == null) return;
@@ -332,7 +351,9 @@
         M.dirty = true; M.err = ''; status(); clearTimeout(saveT); saveT = setTimeout(() => save(), 3000);
       });
       ed = {
-        get: () => ({ outs: (M.cur.outs || []).filter(mineOut).map(o => ({ subj: o.subj, o1: o.o1, o2: o.o2, crit: o.crit || '', proc: o.proc || '', meth: o.meth || '' })) }),
+        get: () => { const sb = subjNow(), gs = M.cur.goalSubj || {};
+          return { subj: sb, outs: (M.cur.outs || []).filter(mineOut).map(o => o._add ? { _add: true, subj: o.subj, grade: o.grade || '', o1: o.o1 || '', i1: o.i1 || '', o2: o.o2 || '', i2: o.i2 || '', no2: !!o.no2, crit: o.crit || '', proc: o.proc || '', meth: o.meth || '' } : ({ subj: o.subj, o1: o.o1, o2: o.o2, crit: o.crit || '', proc: o.proc || '', meth: o.meth || '' })),
+            goals: (M.cur.goals || []).filter(x => String(gs[x] || '').toLowerCase() === String(sb || '').toLowerCase()) }; },
         set: icp => { const typing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.p7 != null; M.d.icp = icp; if (!typing) mountEditor(); else { M.cur = clone(icp); } },
         toast: m => { try { K()._toast(m); } catch (e) { } }, destroy: () => { }
       };
@@ -369,6 +390,24 @@
       const c = b.dataset.c, val = id => ((el.querySelector('#' + id) || {}).value || '').trim();
       if (c === 'saveNow') { M.dirty = true; return save(); }
       if (c === 'pick') { if (M.dirty) await save(); M.pick = b.dataset.v; return mountEditor(); }
+      if (c === 'pkOpen') { M.pk = { g: stuGrade(), sel: new Set() }; return redrawKeep(); }
+      if (c === 'pkClose') { M.pk = null; return redrawKeep(); }
+      if (c === 'pkG') { M.pk.g = b.dataset.v; return redrawKeep(); }
+      if (c === 'pkAdd') {
+        const keys = [...M.pk.sel]; if (!keys.length) return K()._toast('Tick at least one indicator.');
+        const tmp = K().create({}); K().addIndicators(tmp, keys, { person: who() }); K().autoFill(tmp);
+        const sb = subjNow();
+        tmp.outs.forEach(r => { r.subj = sb; r._add = true; r.person = who(); r.crit = r.crit || ''; r.proc = r.proc || ''; r.meth = r.meth || ''; r._keys = keys.filter(x => { const ii = K().indicator(x); return ii && r.o1 && r.o1.includes(ii.code || '@@'); }); M.cur.outs = (M.cur.outs || []).concat([r]); });
+        M.cur.goals = [...new Set((M.cur.goals || []).concat(keys))]; M.cur.goalSubj = Object.assign({}, M.cur.goalSubj || {}); keys.forEach(x => { M.cur.goalSubj[x] = sb; });
+        M.pk = null; M.dirty = true; redrawKeep(); save(); return;
+      }
+      if (c === 'rmRow') {
+        const i = +b.dataset.v, r = (M.cur.outs || [])[i]; if (!r || !ownRow(r)) return;
+        if (!confirm('Remove this outcome and its indicators from the ICP?')) return;
+        const mg = M.cur.msGoals || {}, drop = new Set((r._keys || []).concat(Object.keys(mg).filter(x => { const ii = K().indicator(x); return String((mg[x] || {}).who || '').toLowerCase() === who().toLowerCase() && ii && r.o1 && r.o1.includes(ii.code || '@@'); })));
+        M.cur.outs.splice(i, 1); M.cur.goals = (M.cur.goals || []).filter(x => !drop.has(x));
+        M.dirty = true; redrawKeep(); save(); return;
+      }
       if (c === 'go') {
         const code = val('ctC'), pin = val('ctP'); if (!code || !pin) { M.err = 'Type the code and the PIN.'; return draw(); }
         M.busy = true; M.err = ''; M.code = code; draw();
