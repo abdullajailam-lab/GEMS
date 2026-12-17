@@ -11796,7 +11796,7 @@ function delPurge() {
       else other += o;
     });
     const a = attOf(id);
-    const acts = `<div class="sd-acts"><button class="${tab === 'edit' ? 'on' : ''}" data-a="sdTab" data-v="${tab === 'edit' ? 'profile' : 'edit'}">${ic('edit')}${tab === 'edit' ? 'Close edit' : 'Edit'}</button><button data-a="stack" data-v="reportbook:${esc(id)}">${ic('book')}Report book</button><button data-a="sdPdf" data-v="${esc(id)}">${ic('pdf')}PDF</button></div>`;
+    const acts = `<div class="sd-acts"><button class="${tab === 'edit' ? 'on' : ''}" data-a="sdTab" data-v="${tab === 'edit' ? 'profile' : 'edit'}">${ic('edit')}${tab === 'edit' ? 'Close edit' : 'Edit'}</button><button data-a="stack" data-v="reportbook:${esc(id)}">${ic('book')}Report book</button><button data-a="sdPdf" data-v="${esc(id)}">${ic('pdf')}PDF</button><button data-a="stDel" data-v="${esc(id)}" style="color:#B91C1C">🗑 Delete</button></div>`;
     const seg = `<div class="sd-seg">${[['profile', 'Profile'], ['goals', 'Goals'], ['acad', 'Academic'], ['att', 'Attendance'], ['read', 'Reading']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="sdTab" data-v="${k}">${l}</button>`).join('')}</div>`;
     const hide = x => `<div style="display:none">${x}</div>`;
     let body;
@@ -14853,17 +14853,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217122500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217122500" defer></script>
-<script src="icp/icp-word-template.js?v=20261217122500" defer></script>
-<script src="icp/icp-texts.js?v=20261217122500" defer></script>
-<script src="icp/worksheets.js?v=20261217122500" defer></script>
-<script src="icp/icp-kit.js?v=20261217122500" defer></script>
-<script src="icp/icp-share.js?v=20261217122500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217123000" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217123000" defer></script>
+<script src="icp/icp-word-template.js?v=20261217123000" defer></script>
+<script src="icp/icp-texts.js?v=20261217123000" defer></script>
+<script src="icp/worksheets.js?v=20261217123000" defer></script>
+<script src="icp/icp-kit.js?v=20261217123000" defer></script>
+<script src="icp/icp-share.js?v=20261217123000" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261217122500';
+window.GEMS_VER = '20261217123000';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
@@ -14887,6 +14887,41 @@ window.GEMS_VER = '20261217122500';
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   window.addEventListener('online', check);
   setInterval(check, 10 * 60 * 1000);
+})();
+</script>
+<script>
+/* ==================== Delete a student: only with the code (checked on the server) ==================== */
+(function () {
+  const prev = ACT.stDel;
+  const shut = () => document.querySelectorAll('.sd-del-dim,.sd-del-sh').forEach(e => e.remove());
+  ACT.stDel = d => {
+    const st = DB.students.find(x => x.id === d.v); if (!st) return;
+    shut();
+    document.body.insertAdjacentHTML('beforeend', `<div class="yr-dim sd-del-dim"></div><div class="yr-sh sd-del-sh"><div class="gr"></div><h3>🔒 Delete student</h3>
+      <p>This deletes <b>${esc(st.name)}</b>${clsName(st.cls) ? ' (' + esc(clsName(st.cls)) + ')' : ''} and their attendance. Enter the code to delete.</p>
+      <input id="sdd_in" class="pw-in" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••">
+      <div class="pw-err" id="sdd_err"></div>
+      <button class="sd-btn" id="sdd_go" style="background:#B91C1C">Delete student</button>
+      <button class="sd-btn" id="sdd_no" style="background:#fff;color:#1B3A7A;border:1px solid #CBD5E1;margin-top:8px">Cancel</button></div>`);
+    const i = document.getElementById('sdd_in'), b = document.getElementById('sdd_go'), er = document.getElementById('sdd_err');
+    document.querySelector('.sd-del-dim').onclick = shut; document.getElementById('sdd_no').onclick = shut;
+    const go = async () => {
+      if (!i.value.trim()) { er.textContent = 'Enter the code.'; return; }
+      b.disabled = true; b.textContent = 'Checking…';
+      const chk = window.gemsCode ? await window.gemsCode(i.value) : { ok: false, error: 'Could not check the code.' };
+      if (!chk.ok) { b.disabled = false; b.textContent = 'Delete student'; i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad'); i.value = ''; er.textContent = chk.error || 'Wrong code. Try again.'; return; }
+      shut();
+      const c0 = window.confirm; window.confirm = () => true;
+      try { prev(d); } finally { window.confirm = c0; }
+      if (!DB.students.some(x => x.id === d.v)) {
+        toast(st.name + ' deleted');
+        if (Array.isArray(S.stack) && String(S.stack[S.stack.length - 1] || '').indexOf(d.v) >= 0) S.stack.pop();
+        render();
+      }
+    };
+    b.addEventListener('click', go); i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    setTimeout(() => i.focus(), 50);
+  };
 })();
 </script>
 </body>
