@@ -312,18 +312,22 @@
         if (!b) return;
         const raw = [b.i1, b.o1, b.i2, b.o2].map(x => String(x || '')).join('\n'); if (!raw.trim()) return;
         const dv = TH.test(b.i1 || b.o1 || b.i2 || b.o2 || '');
-        if (b._ind === (dv ? 'dv:' : 'en:') + h(raw) && b._autoV === 4) return;
+        if (b._ind === (dv ? 'dv:' : 'en:') + h(raw) && b._autoV === 5) return;
         const c1 = findOut(b.o1, b.i1, b.subj), c2 = b.o2 ? findOut(b.o2, b.i2, b.subj) : null;
         b.o1 = fmtOutcome(b.o1, c1, dv); if (b.o2) b.o2 = fmtOutcome(b.o2, c2, dv);
         b.i1 = letterInd(b.i1, dv); if (b.i2) b.i2 = letterInd(b.i2, dv);
         const ind = [b.i1, b.o1, b.i2, b.o2].map(x => String(x || '')).join('\n'), sig = (dv ? 'dv:' : 'en:') + h(ind);
         const fresh = b._ind !== sig && b._ind !== (dv ? 'dv:' : 'en:') + h(raw);
-        const G = dv ? genDV(b) : genEN(b); b._auto = b._auto || {};
+        /* Assessment criteria, procedures and assessment method are written by the mainstream (class) teacher: no automatic text.
+           Text that GEMS wrote automatically before is cleared; text a teacher typed stays. */
+        b._auto = b._auto || {};
         ['crit', 'proc', 'meth'].forEach(k => {
           const t = String(b[k] || ''), wasAuto = b._auto[k] != null && b._auto[k] === h(t);
-          if (!t.trim() || isOld(k, t) || wasAuto || (fresh && TH.test(t) !== dv)) { b[k] = G[k]; b._auto[k] = h(G[k]); }
+          if (t.trim() && (wasAuto || isOld(k, t))) b[k] = '';
+          delete b._auto[k];
         });
-        b._ind = sig; b._autoV = 4;
+        void fresh;
+        b._ind = sig; b._autoV = 5;
       });
     } catch (e) { console.warn('ICP Kit: automatic text', e); }
     return o;

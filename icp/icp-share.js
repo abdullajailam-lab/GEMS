@@ -240,10 +240,10 @@
     function expired(r) { try { sessionStorage.removeItem(TK); } catch (e) { } if (ed) { try { ed.destroy(); } catch (e) { } ed = null; } M.view = 'form'; M.err = (r && r.error) || 'Your access has ended. Enter the code and PIN again.'; draw(); }
     async function save(tries) {
       clearTimeout(saveT); if (!ed || M.saving) { if (M.saving) saveT = setTimeout(() => save(), 1500); return; }
-      const data = clone(ed.get()); if (!M.dirty && same(data, M.base)) { status(); return; }
+      const data = clone(ed.get()); if (!M.dirty) { status(); return; }
       M.saving = true; M.err = ''; status();
       try {
-        const r = await call('icpkit_share_save', { token: tok(), data, version: M.version, author: who(), summary: changeSummary(M.base, data) });
+        const r = await call('icpkit_share_save', { token: tok(), data, version: M.version, author: who(), summary: (data.outs || []).filter(x => { const b = ((M.base && M.base.outs) || []).find(y => y && y.subj === x.subj && y.o1 === x.o1 && y.o2 === x.o2) || {}; return ['crit', 'proc', 'meth'].some(f => String(b[f] || '') !== String(x[f] || '')); }).map(x => 'Part 7 · ' + (x.subj || '') + ': ' + String(x.o1 || '').split('\n').pop().slice(0, 120)) });
         M.saving = false;
         if (!r) throw new Error('Could not save. Check the internet and try again.');
         if (r.expired) return expired(r);
@@ -255,23 +255,48 @@
         }
         if (!r.ok) throw new Error(r.error || 'Could not save.');
         M.version = r.version; M.savedAt = new Date(); M.dirty = !same(clone(ed.get()), data);
-        if (r.icp) { M.base = clone(r.icp); if (!same(r.icp.goals, data.goals) || !same(r.icp.outs, data.outs)) { ed.set(merge3(data, ed.get(), r.icp)); } }
+        if (r.icp) { M.base = clone(r.icp); }
         status(); if (M.dirty) saveT = setTimeout(() => save(), 1500);
       } catch (e) { M.saving = false; M.err = e.message || 'Could not save.'; status(); }
     }
+    /* the class teacher fills only part 7 (Assessment criteria, Procedures, Assessment method) of their subject's outcomes; the rest of the ICP is shown to read */
+    const P7 = [['crit', 'Assessment criteria', 'ވަޒަންކުރާ މިންގަނޑު'], ['proc', 'Procedures / method / teaching strategy', 'ލަނޑުދަނޑި ހާސިލުކުރުމަށް ރޭވިފައިވާ ގޮތް'], ['meth', 'Assessment method & schedule', 'ވަޒަންކުރާ ގޮތް އަދި ތާވަލު']];
+    const isDvT = t => /[ހ-޿]/.test(t || '');
+    const mineOut = o => !M.d.subject || String(o.subj || '').toLowerCase() === String(M.d.subject).toLowerCase();
+    function vP7() {
+      const ic = M.cur || {}, outs = (ic.outs || []).map((o, i) => [o, i]).filter(([o]) => o && mineOut(o));
+      if (!outs.length) return `<div class="icks"><h3>Part 7 · ${E(M.d.subject || 'your subject')}</h3><div class="mu">There are no ${E(M.d.subject || '')} outcomes in this ICP yet. The inclusive education teacher adds them; then they show here for you to fill.</div></div>`;
+      return `<div class="icks"><h3>Part 7 · fill for ${E(M.d.subject || 'your outcomes')}</h3><div class="mu">For each outcome, write the assessment criteria, the procedures / teaching strategy and the assessment method. It saves to GEMS by itself.</div>
+        ${outs.map(([o, i], n) => { const dv = isDvT((o.o1 || '') + (o.i1 || '')); return `<div style="border:1px solid #E2E8F0;border-radius:14px;padding:12px;margin-top:12px;background:#fff">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="background:#1E3A8A;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px">${n + 1}</b><span class="mu">${E(o.subj || '')}${o.grade ? ' · ' + E(o.grade) : ''}${o.person ? ' · ' + E(o.person) : ''}</span></div>
+          <div ${dv ? 'dir="rtl" class="dv"' : ''} style="white-space:pre-wrap;font-size:13.5px;line-height:1.5"><b>${E(o.o1 || '')}</b>${o.i1 ? '\n' + E(o.i1) : ''}${o.o2 ? '\n\n<b>' + E(o.o2) + '</b>' : ''}${o.i2 ? '\n' + E(o.i2) : ''}</div>
+          ${P7.map(([f, en, dvL]) => `<label class="ick-f" style="margin-top:10px"><span>${en} · <span class="dv">${dvL}</span></span><textarea data-p7="${i}" data-f="${f}" rows="4" ${dv ? 'dir="rtl" class="dv"' : ''}>${E(o[f] || '')}</textarea></label>`).join('')}
+        </div>`; }).join('')}</div>`;
+    }
+    function vRead() {
+      let P = []; try { P = K().pages(M.cur, { school: { name: M.d.school || (M.cur || {})._school || 'Milandhoo School' } }); } catch (e) { P = []; }
+      return `<details class="icks" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Full ICP from the inclusive education teacher (read only)</summary>
+        <style>${K().css ? K().css() : ''}</style><div class="ick-pv ct-pv" style="margin-top:10px">${P.map(p => `<div class="pg"><div>${p}</div></div>`).join('') || '<div class="mu">Nothing to show yet.</div>'}</div></details>`;
+    }
+    function fitRead() { const w = el.querySelector('.ct-pv'); if (!w) return; const s = Math.min(1, (w.getBoundingClientRect().width || 360) / 794); w.querySelectorAll('.pg').forEach(p => { p.style.height = (1123 * s) + 'px'; p.firstElementChild.style.transform = `scale(${s})`; }); }
     function mountEditor() {
-      const d = M.d, box = el.querySelector('#ctKit'); if (!box) return;
-      if (ed) { try { ed.destroy(); } catch (e) { } }
-      ed = K().mount(box, {
-        icp: clone(d.icp), school: { name: d.school || (d.icp || {})._school || 'Milandhoo School' }, teacher: { name: d.teacher_label || who(), role: 'Class teacher' },
-        student: { name: (d.student || {}).name || '', grade: (d.student || {}).grade || '' }, subject: d.subject || null, hideParts: [3, 9], medicalLabel: 'According to the class Teacher/s', medicalNote: 'Write your points here, one on each line. They are added in the ICP under <b>“According to the class Teacher/s”</b>.',
-        onChange: () => { M.dirty = true; M.err = ''; status(); clearTimeout(saveT); saveT = setTimeout(() => save(), 3000); },
-        onSave: () => { M.dirty = true; save(); }
+      const box = el.querySelector('#ctKit'); if (!box) return;
+      M.cur = clone(M.d.icp || {}); M.base = clone(M.cur); M.dirty = false;
+      box.innerHTML = `<div class="ick">${vP7()}${vRead()}</div>`;
+      const det = box.querySelector('details'); if (det) det.addEventListener('toggle', fitRead);
+      box.addEventListener('input', e => {
+        const t = e.target; if (!t.dataset || t.dataset.p7 == null) return;
+        const o = (M.cur.outs || [])[+t.dataset.p7]; if (!o) return; o[t.dataset.f] = t.value;
+        M.dirty = true; M.err = ''; status(); clearTimeout(saveT); saveT = setTimeout(() => save(), 3000);
       });
-      M.base = clone(d.icp); M.dirty = false;
-      setTimeout(() => { if (ed && !M.dirty) M.base = clone(ed.get()); }, 1200);
+      ed = {
+        get: () => ({ outs: (M.cur.outs || []).filter(mineOut).map(o => ({ subj: o.subj, o1: o.o1, o2: o.o2, crit: o.crit || '', proc: o.proc || '', meth: o.meth || '' })) }),
+        set: icp => { const typing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.p7 != null; M.d.icp = icp; if (!typing) mountEditor(); else { M.cur = clone(icp); } },
+        toast: m => { try { K()._toast(m); } catch (e) { } }, destroy: () => { }
+      };
       status();
     }
+    window.addEventListener('resize', fitRead);
     function vForm() {
       return `<div class="icks" style="max-width:460px;margin:20px auto"><h3>Open a shared ICP</h3><div class="mu">No account is needed. Type the code and the PIN from the inclusive education teacher.</div>
         <label class="ick-f"><span>ICP code</span><input id="ctC" value="${E(M.code)}" placeholder="XXXXX-XXXXX" autocomplete="off" style="text-transform:uppercase;letter-spacing:.08em"></label>
@@ -285,9 +310,9 @@
       return `<div class="ct-top"><div><small>Shared ICP · shared by ${E(d.owner_name || 'the inclusive education teacher')}</small><div class="nm">${E((d.student || {}).name || '')}</div><small>${E((d.student || {}).grade || '')}</small></div>
           <div class="ct-sj">${sj ? E(sj) : 'All subjects'}</div></div>
         <div class="ct-help"><b>What you can do</b><ul>
-          <li>Fill in the parts of this ICP for your class${sj ? ` and <b>${E(sj)}</b>` : ''}. This page shows <b>only what you fill</b>. Other teachers' entries are not shown here.</li>
-          <li>In part 7, choose, edit, add or remove ${sj ? `<b>${E(sj)}</b>` : 'your'} indicators and goals.</li>
-          <li>Everything you fill <b>saves straight to GEMS</b> by itself, under your name. The inclusive education teacher sees all entries together in GEMS.</li></ul></div>
+          <li>In <b>part 7</b>, fill the <b>Assessment criteria</b>, <b>Procedures / teaching strategy</b> and <b>Assessment method</b> for each ${sj ? `<b>${E(sj)}</b> ` : ''}outcome.</li>
+          <li>The rest of the ICP is filled by the inclusive education teacher. You can read it below.</li>
+          <li>What you write <b>saves straight to GEMS</b> by itself, under your name.</li></ul></div>
         ${ic.lastBy ? `<div class="mu" style="margin:6px 2px 0">Last saved by ${E(ic.lastBy)}${ic.lastByAt ? ' · ' + E(fmt(ic.lastByAt)) + ' ' + E(tm(ic.lastByAt)) : ''}</div>` : ''}`;
     }
     function draw() {

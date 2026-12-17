@@ -354,3 +354,57 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 -- 2026-12-15 icpkit_medical_class_teacher_section: mainstream teachers can fill part 2 again;
 --   their points go under the one heading "According to the class Teacher/s:" (put_ct_lines),
 --   replacing only that teacher's own earlier points. Parts 3 and 9 stay hidden/blocked.
+
+-- 2026-12-17 migration icpkit_mainstream_part7_only:
+--   Mainstream (class) teachers see the whole ICP read-only and fill only part 7:
+--   Assessment criteria (crit), Procedures (proc) and Assessment method & schedule (meth) of the term outcomes of their subject.
+--   teacher_view() returns the full GEMS ICP. share_save() writes only crit/proc/meth of matching outcome rows; nothing else can change.
+create or replace function icpkit_private.out_key(o jsonb) returns text language sql immutable set search_path to '' as $$
+  select lower(trim(coalesce(o->>'subj', ''))) || '|' || regexp_replace(lower(trim(coalesce(o->>'o1', ''))), '\s+', ' ', 'g') || '|' || regexp_replace(lower(trim(coalesce(o->>'o2', ''))), '\s+', ' ', 'g')
+$$;
+
+create or replace function icpkit_private.teacher_view(s icpkit_private.shares, g jsonb) returns jsonb
+language sql stable set search_path to '' as $$
+  select coalesce(g, '{}'::jsonb) || jsonb_build_object('kit', 1)
+$$;
+
+create or replace function icpkit_private.share_save(token text, data jsonb, version text, author text, summary jsonb) returns jsonb
+language plpgsql security definer set search_path to '' as $$
+declare s icpkit_private.shares; g public.gems_icps; cur jsonb; m jsonb; sj text; lbl text; who text; n integer; nowv timestamptz := clock_timestamp(); outs_new jsonb; nch integer := 0;
+begin
+  s := icpkit_private.session_share(token);
+  if s.id is null then return jsonb_build_object('ok', false, 'expired', true, 'error', 'Your access has ended. Enter the code and PIN again.'); end if;
+  if not icpkit_private.can_share(s.owner) then return jsonb_build_object('ok', false, 'error', 'Sharing is paused for this ICP.'); end if;
+  if jsonb_typeof(data) <> 'object' or octet_length(data::text) > 3000000 then return jsonb_build_object('ok', false, 'error', 'This ICP is too large to save.'); end if;
+  select count(*) into n from icpkit_private.items i where i.share_id = s.id and i.kind = 'edit' and i.created_at > now() - interval '1 day';
+  if n >= 300 then return jsonb_build_object('ok', false, 'error', 'Too many saves today. Please try again tomorrow.'); end if;
+  select * into g from public.gems_icps x where x.student_id = s.student_id for update;
+  if g.student_id is null then return jsonb_build_object('ok', false, 'error', 'This ICP is not available right now.'); end if;
+
+  sj := s.subject; lbl := coalesce(nullif(trim(s.teacher_label), ''), 'Class teacher');
+  who := left(coalesce(nullif(trim(author), ''), lbl), 120);
+  cur := g.data;
+
+  -- part 7 only: crit / proc / meth of the outcome rows of this teacher's subject
+  select coalesce(jsonb_agg(
+           case when d.d is not null and (sj is null or lower(coalesce(t.o->>'subj', '')) = lower(sj))
+                then (t.o - '_auto') || coalesce((select jsonb_object_agg(e.key, to_jsonb(left(e.value, 8000))) from jsonb_each_text(d.d) e where e.key in ('crit', 'proc', 'meth')), '{}'::jsonb)
+                     || jsonb_build_object('msBy', lbl)
+                else t.o end order by t.ord), '[]'::jsonb)
+    into outs_new
+    from jsonb_array_elements(case when jsonb_typeof(cur->'outs') = 'array' then cur->'outs' else '[]'::jsonb end) with ordinality t(o, ord)
+    left join lateral (select x as d from jsonb_array_elements(case when jsonb_typeof(data->'outs') = 'array' then data->'outs' else '[]'::jsonb end) x
+                        where icpkit_private.out_key(x) = icpkit_private.out_key(t.o) limit 1) d on true;
+
+  select count(*) into nch from jsonb_array_elements(outs_new) with ordinality a(o, i) join jsonb_array_elements(coalesce(cur->'outs', '[]'::jsonb)) with ordinality b(o, i) on a.i = b.i
+   where coalesce(a.o->>'crit', '') <> coalesce(b.o->>'crit', '') or coalesce(a.o->>'proc', '') <> coalesce(b.o->>'proc', '') or coalesce(a.o->>'meth', '') <> coalesce(b.o->>'meth', '');
+  if nch = 0 then return jsonb_build_object('ok', true, 'unchanged', true, 'version', g.updated_at, 'icp', icpkit_private.teacher_view(s, cur)); end if;
+
+  m := jsonb_set(cur, '{outs}', outs_new) || jsonb_build_object('gemsSaved', to_char(nowv at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), 'lastBy', who, 'lastByAt', to_char(nowv at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'));
+  update public.gems_icps x set data = m, updated_at = nowv where x.student_id = s.student_id;
+  insert into icpkit_private.items (share_id, owner, student_id, kind, author, payload, status)
+  values (s.id, s.owner, s.student_id, 'edit', who, jsonb_build_object('added', '[]'::jsonb, 'removed', '[]'::jsonb,
+    'summary', case when jsonb_typeof(summary) = 'array' then (select coalesce(jsonb_agg(left(t, 200)), '[]'::jsonb) from (select jsonb_array_elements_text(summary) t limit 40) q) else jsonb_build_array(nch || ' part 7 outcome(s) updated') end), 'new');
+  insert into icpkit_private.log (share_id, owner, event, detail) values (s.id, s.owner, 'filled part 7', who);
+  return jsonb_build_object('ok', true, 'version', nowv, 'icp', icpkit_private.teacher_view(s, m));
+end $$;
