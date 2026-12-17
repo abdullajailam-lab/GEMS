@@ -146,15 +146,12 @@
       const url = LK ? linkOf(LK) : '';
       const row = s => `<div class="sh"><b>${E(s.teacher_label || 'Teacher')}${s.subject ? `<span class="st">${E(s.subject)}</span>` : ''}</b><div class="mu">Opened ${s.uses || 0} time${s.uses === 1 ? '' : 's'}${s.last_used_at ? ', last ' + E(fmt(s.last_used_at)) : ''}${s.new_items ? ` · <b style="display:inline;color:#1E3A8A">${s.new_items} new</b>` : ''}</div>
         <div class="btns"><button class="ick-btn g sm ${U.arm === s.id ? 'ick-arm' : ''}" data-s="revoke" data-v="${s.id}">${U.arm === s.id ? 'Tap again to remove' : 'Remove'}</button><button class="ick-btn g sm" data-s="log" data-v="${s.id}">Log</button></div><div id="icksLog${s.id}"></div></div>`;
-      slot.innerHTML = `<div class="icks"><h3>Link for mainstream teachers</h3><div class="mu">One link for this student. Send it to all of ${E(st().name || 'the student')}'s mainstream teachers. Each teacher opens it, types their name and subject, and fills the ICP. Their entries go straight into this ICP under their name.</div>
+      const byLink = U.list.filter(s => isAct(s) && s.link_of);
+      const KSN = { 1: 'Key stage 1 (Grades 1–3)', 2: 'Key stage 2 (Grades 4–6)', 3: 'Key stage 3 (Grades 7–8)', 4: 'Key stage 4 (Grades 9–10)' };
+      slot.innerHTML = `<div class="icks"><h3>Mainstream teachers</h3><div class="mu">${cfg.ks ? `Mainstream teachers open this ICP with the <b>${KSN[cfg.ks]}</b> link. Make and send the key stage links on the <b>ICP</b> page (More › ICP).` : 'This student is not in a key stage (Grades 1–10), so mainstream teachers cannot open this ICP with a key stage link. Check the class name.'} Their entries go straight into this ICP under their name.</div>
         ${U.err ? `<div class="ick-note" style="background:#FDECEC;border-color:#F5C2C2;color:#991B1B">${E(U.err)}</div>` : ''}
-        ${LK ? `<input readonly value="${E(url)}" onclick="this.select()" style="width:100%;margin-top:10px;font-size:12px;padding:9px;border:1px solid #CBD5E1;border-radius:10px;box-sizing:border-box">
-          <div class="mu" style="margin-top:4px">Works until ${E(fmt(LK.expires_at))} · opened ${LK.uses || 0} time${LK.uses === 1 ? '' : 's'}</div>
-          <div class="btns"><button class="ick-btn sm" data-s="lshare">Send link</button><button class="ick-btn sm" data-s="lcopy">Copy link</button></div>
-          <div class="btns"><button class="ick-btn g sm ${U.arm2 === LK.id ? 'ick-arm' : ''}" data-s="renew" data-v="${LK.id}">${U.arm2 === LK.id ? 'Tap again: the old link stops working' : 'Make a new link'}</button><button class="ick-btn g sm ${U.arm === LK.id ? 'ick-arm' : ''}" data-s="revoke" data-v="${LK.id}">${U.arm === LK.id ? 'Tap again: all teachers lose access' : 'Remove link'}</button></div>`
-        : `<button class="ick-btn w" style="margin-top:10px" data-s="mklink" ${U.busy ? 'disabled' : ''}>${U.busy ? 'Please wait…' : 'Make the link'}</button>`}
-        ${LK ? `<h3 style="margin-top:16px">Teachers who opened the link (${teachers.length})</h3>${teachers.length ? teachers.map(row).join('') : '<div class="mu">Nobody yet.</div>'}` : ''}
-        ${others.length ? `<details style="margin-top:10px"><summary class="mu">Older codes (${others.length})</summary>${others.map(row).join('')}</details>` : ''}
+        <h3 style="margin-top:16px">Teachers who opened this ICP (${byLink.length})</h3>${byLink.length ? byLink.map(row).join('') : '<div class="mu">Nobody yet.</div>'}
+        ${others.length || LK ? `<details style="margin-top:10px"><summary class="mu">Older codes and links (${others.length + (LK ? 1 : 0)})</summary>${(LK ? [LK] : []).concat(others).map(row).join('')}</details>` : ''}
         <h3 style="margin-top:16px">Changes from mainstream teachers ${waiting.length ? `<span class="st">${waiting.length} new</span>` : ''}</h3>
         ${U.items.length ? U.items.slice(0, 40).map(i => `<div class="it"><b>${E(KIND[i.kind] || i.kind)}</b> <span class="mu">· ${E(i.author || i.teacher_label || '')} · ${E(fmt(i.created_at))}</span>${i.status !== 'new' ? `<span class="st">${E(i.status === 'approved' ? 'Added to ICP' : i.status === 'rejected' ? 'Not accepted' : 'Seen')}</span>` : ''}
           <div class="tx" dir="auto">${E(itemText(i))}</div>${i.kind === 'signature' && (i.payload || {}).sig ? `<img src="${E(i.payload.sig)}" alt="Signature" style="height:44px;border:1px solid #E3E8F1;border-radius:8px;background:#fff">` : ''}
@@ -230,7 +227,11 @@
     if (typeof el === 'string') el = document.querySelector(el);
     css(); if (K()._injectCss) K()._injectCss();
     const hk = /[#&]k=([A-Za-z0-9]{10})\.(\d{4,8})/.exec(location.hash) || [];
-    const TK = hk[1] ? 'icpkit-ct-token-' + hk[1] : 'icpkit-ct-token', NK = 'icpkit-ct-name', SK = 'icpkit-ct-subj';
+    const kh = /[#&]ks=([A-Za-z0-9]{10})\.(\d{4,8})/.exec(location.hash) || [];
+    const KST = kh[1] ? 'icpkit-ks-' + kh[1] : '';
+    const ksTok = () => { try { return KST ? sessionStorage.getItem(KST) : null; } catch (e) { return null; } };
+    const KSG = { 1: 'Grades 1–3', 2: 'Grades 4–6', 3: 'Grades 7–8', 4: 'Grades 9–10' };
+    const TK = kh[1] ? 'icpkit-ct-token-ks-' + kh[1] : hk[1] ? 'icpkit-ct-token-' + hk[1] : 'icpkit-ct-token', NK = 'icpkit-ct-name', SK = 'icpkit-ct-subj';
     const mySubj = () => { try { return localStorage.getItem(SK) || ''; } catch (e) { return ''; } };
     rpc(cfg, 'icp_text_keys', {}).then(m => { if (m && K().setTextKeys) K().setTextKeys(m); }).catch(() => { });   // written texts for indicators
     const M = { view: 'form', code: new URLSearchParams(location.search).get('code') || '', err: '', busy: false, d: null, base: null, version: null, dirty: false, saving: false, savedAt: null, note: '' };
@@ -245,7 +246,7 @@
       b.className = 'ct-st ' + (M.saving ? 'busy' : M.err ? 'bad' : M.dirty ? 'wait' : 'ok');
       b.textContent = M.saving ? 'Saving to GEMS…' : M.err ? M.err : M.dirty ? 'Changes not saved yet…' : M.savedAt ? '✓ Saved to GEMS at ' + tm(M.savedAt) : '✓ Up to date with GEMS';
     }
-    function expired(r) { try { sessionStorage.removeItem(TK); } catch (e) { } if (ed) { try { ed.destroy(); } catch (e) { } ed = null; } M.view = 'form'; M.err = hk[1] ? '' : ((r && r.error) || 'Your access has ended. Enter the code and PIN again.'); draw(); }
+    function expired(r) { try { sessionStorage.removeItem(TK); } catch (e) { } if (kh[1]) { M.view = 'form'; try { sessionStorage.removeItem(KST); } catch (e) { } M.err = ''; return draw(); } if (ed) { try { ed.destroy(); } catch (e) { } ed = null; } M.view = 'form'; M.err = hk[1] ? '' : ((r && r.error) || 'Your access has ended. Enter the code and PIN again.'); draw(); }
     async function save(tries) {
       clearTimeout(saveT); if (!ed || M.saving) { if (M.saving) saveT = setTimeout(() => save(), 1500); return; }
       const data = clone(ed.get()); if (!M.dirty && same(data, M.base)) { status(); return; }
@@ -280,9 +281,27 @@
       setTimeout(() => { if (ed && !M.dirty) M.base = clone(ed.get()); }, 1200);
       status();
     }
+    function vList() {
+      const L = M.ks || {}, q = String(M.q || '').toLowerCase().trim(), all = L.students || [];
+      const list = all.filter(s => !q || (s.name + ' ' + (s.cls || '')).toLowerCase().includes(q));
+      let last = null;
+      return `<div class="ct-top"><div><small>ICPs · ${E(L.ks ? 'Key stage ' + L.ks + ' · ' + KSG[L.ks] : '')}</small><div class="nm">Choose a student</div><small>${E(L.teacher_label || '')} · ${E(L.subject || '')}</small></div><button class="ick-btn g sm" data-c="ksOut" style="background:#fff">Change</button></div>
+        ${M.err ? `<div class="ick-note" style="background:#FDECEC;border-color:#F5C2C2;color:#991B1B">${E(M.err)}</div>` : ''}
+        <div class="icks">${all.length > 6 ? `<input id="ksQ" placeholder="Search student or class" value="${E(M.q || '')}" autocomplete="off" style="width:100%;margin-bottom:10px;padding:11px 12px;border:1px solid #CBD5E1;border-radius:12px;font:inherit;box-sizing:border-box">` : ''}
+        ${M.busy ? '<div class="mu">Loading…</div>' : list.length ? list.map(s => { const h = s.cls !== last ? `<div class="mu" style="margin:12px 2px 6px;font-weight:700;color:#1E3A8A">${E(s.cls || 'No class')}</div>` : ''; last = s.cls;
+          return h + `<button class="ick-btn g w" data-c="ksOpen" data-v="${E(s.id)}" style="display:flex;justify-content:space-between;align-items:center;text-align:left;margin-bottom:6px"><span><b>${E(s.name)}</b></span><span style="font-size:12px;color:${s.mine ? '#15803D' : '#64748B'}">${s.mine ? '✓ You filled' : 'Open ›'}</span></button>`; }).join('')
+          : `<div class="mu">${all.length ? 'No student matches.' : 'No ICPs in this key stage yet.'}</div>`}</div>`;
+    }
+    async function loadList() {
+      M.busy = true; M.view = 'list'; draw();
+      try { const r = await call('icpkit_ks_students', { token: ksTok() }); M.busy = false;
+        if (!r || !r.ok) { try { sessionStorage.removeItem(KST); } catch (e) { } M.view = 'form'; M.err = ''; return draw(); }
+        M.ks = r; M.err = ''; draw(); }
+      catch (e) { M.busy = false; M.err = e.message; draw(); }
+    }
     function vJoin() {
       const S3 = [['English', 'English'], ['Mathematics', 'Maths'], ['Dhivehi', 'Dhivehi'], ['Islam', 'Islam'], ['Quran', 'Quran'], ['Others', 'Other subject'], ['', 'Class teacher (all subjects)']];
-      return `<div class="icks" style="max-width:460px;margin:20px auto"><h3>Open the ICP</h3><div class="mu">Type your name and choose your subject. Next time, use the same name and subject to continue your work.</div>
+      return `<div class="icks" style="max-width:460px;margin:20px auto"><h3>${kh[1] ? 'Open ICPs' : 'Open the ICP'}</h3><div class="mu">Type your name and choose your subject.${kh[1] ? ' Then choose a student.' : ''} Next time, use the same name and subject to continue your work.</div>
         <label class="ick-f"><span>Your name</span><input id="ctN" value="${E(myName())}" placeholder="e.g. Ms Lamha" autocomplete="name"></label>
         <label class="ick-f"><span>Your subject</span><input id="ctS" list="ctSL" value="${E(mySubj())}" placeholder="Type or choose, e.g. English" autocomplete="off"><datalist id="ctSL">${S3.filter(([v]) => v).map(([v]) => `<option value="${v}">`).join('')}</datalist></label>
         <div class="mu" style="margin-top:4px">English, Mathematics and Dhivehi have the national curriculum to choose indicators from. For another subject, type its name.</div>
@@ -301,11 +320,13 @@
       const d = M.d, sj = d.subject, ic = d.icp || {};
       return `<div class="ct-top"><div><small>Shared ICP · shared by ${E(d.owner_name || 'the inclusive education teacher')}</small><div class="nm">${E((d.student || {}).name || '')}</div><small>${E((d.student || {}).grade || '')}</small></div>
           <div class="ct-sj">${sj ? E(sj) : 'All subjects'}</div></div>
+        ${kh[1] ? `<button class="ick-btn g w" data-c="ksBack" style="margin-top:8px">‹ All students</button>` : ''}
         
         ${ic.lastBy ? `<div class="mu" style="margin:6px 2px 0">Last saved by ${E(ic.lastBy)}${ic.lastByAt ? ' · ' + E(fmt(ic.lastByAt)) + ' ' + E(tm(ic.lastByAt)) : ''}</div>` : ''}`;
     }
     function draw() {
-      if (M.view === 'form') { if (ed) { try { ed.destroy(); } catch (e) { } ed = null; } el.innerHTML = `<div class="ick">${hk[1] ? vJoin() : vForm()}</div>`; return; }
+      if (M.view === 'list') { if (ed) { try { ed.destroy(); } catch (e) { } ed = null; } el.innerHTML = `<div class="ick">${vList()}</div>`; const qi = el.querySelector('#ksQ'); if (qi) qi.oninput = () => { M.q = qi.value; const p = qi.selectionStart; draw(); const n = el.querySelector('#ksQ'); if (n) { n.focus(); n.setSelectionRange(p, p); } }; return; }
+      if (M.view === 'form') { if (ed) { try { ed.destroy(); } catch (e) { } ed = null; } el.innerHTML = `<div class="ick">${hk[1] || kh[1] ? vJoin() : vForm()}</div>`; return; }
       el.innerHTML = `<div class="ick">${vTop()}</div><div class="ick ct-bar"><label>Saving as <input id="ctWho" value="${E(who())}" placeholder="Your name"></label><span id="ctStatus" class="ct-st ok"></span><button class="ick-btn sm" data-c="saveNow">Save now</button></div><div id="ctKit"></div>`;
       const w = el.querySelector('#ctWho'); if (w) w.oninput = () => { try { localStorage.setItem(NK, w.value.trim()); } catch (e) { } };
       mountEditor();
@@ -315,6 +336,16 @@
       const b = e.target.closest('[data-c]'); if (!b || !el.contains(b)) return; e.preventDefault();
       const c = b.dataset.c, val = id => ((el.querySelector('#' + id) || {}).value || '').trim();
       if (c === 'saveNow') { M.dirty = true; return save(); }
+      if (c === 'ksOut') { try { sessionStorage.removeItem(KST); } catch (x) { } M.ks = null; M.view = 'form'; return draw(); }
+      if (c === 'ksBack') { if (M.dirty) { clearTimeout(saveT); await save(); } return loadList(); }
+      if (c === 'ksOpen') {
+        M.busy = true; draw();
+        try { const r = await call('icpkit_ks_open', { token: ksTok(), student_id: b.dataset.v }); M.busy = false;
+          if (!r || !r.ok) { if (r && r.expired) { try { sessionStorage.removeItem(KST); } catch (x) { } M.view = 'form'; } M.err = (r && r.error) || 'Could not open the ICP.'; return draw(); }
+          try { sessionStorage.setItem(TK, r.token); } catch (x) { } window.scrollTo(0, 0); open(r); }
+        catch (x) { M.busy = false; M.err = x.message; draw(); }
+        return;
+      }
       if (c === 'join') {
         const nm = val('ctN'); let sj = val('ctS').replace(/\s+/g, ' ');
         const known = { english: 'English', maths: 'Mathematics', math: 'Mathematics', mathematics: 'Mathematics', dhivehi: 'Dhivehi', islam: 'Islam', quran: 'Quran', "qur'an": 'Quran' };
@@ -323,6 +354,10 @@
         if (nm.length < 2) { M.err = 'Type your name.'; return draw(); }
         try { localStorage.setItem(NK, nm); localStorage.setItem(SK, sj); } catch (x) { }
         M.busy = true; M.err = ''; draw();
+        if (kh[1]) {
+          try { const r = await call('icpkit_ks_join', { code: kh[1], pin: kh[2], name: nm, subject: sj }); M.busy = false; if (!r || !r.ok) { M.err = (r && r.error) || 'Could not open.'; return draw(); } try { sessionStorage.setItem(KST, r.token); } catch (x) { } return loadList(); }
+          catch (x) { M.busy = false; M.err = x.message; return draw(); }
+        }
         try { const r = await call('icpkit_link_join', { code: hk[1], pin: hk[2], name: nm, subject: sj || null }); M.busy = false; if (!r || !r.ok) { M.err = (r && r.error) || 'Could not open the ICP.'; return draw(); } try { sessionStorage.setItem(TK, r.token); } catch (x) { } open(r); }
         catch (x) { M.busy = false; M.err = x.message; draw(); }
         return;
@@ -337,7 +372,10 @@
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && M.view === 'form' && (e.target.id === 'ctP' || e.target.id === 'ctN')) { const g = el.querySelector('[data-c=go],[data-c=join]'); if (g) g.click(); } });
     window.addEventListener('beforeunload', e => { if (M.dirty || M.saving) { e.preventDefault(); e.returnValue = ''; } });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && M.dirty) save(); });
-    (async () => { if (tok()) { try { const r = await call('icpkit_share_get', { token: tok() }); if (r && r.ok) return open(r); } catch (e) { } try { sessionStorage.removeItem(TK); } catch (e) { } } draw(); })();
+    (async () => {
+      if (kh[1]) { if (ksTok()) return loadList(); return draw(); }
+      if (tok()) { try { const r = await call('icpkit_share_get', { token: tok() }); if (r && r.ok) return open(r); } catch (e) { } try { sessionStorage.removeItem(TK); } catch (e) { } } draw();
+    })();
   }
 
   root.IcpShare = { teacherPanel, classTeacherPage, applyItem, msPart, setMsPart, merge3, mergeIcp, changeSummary, _rpc: rpc };
