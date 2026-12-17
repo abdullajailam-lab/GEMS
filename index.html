@@ -14317,6 +14317,45 @@ ACT.rbSign = d => {
       if (!local || String(r.data.gemsSaved || '') >= String(local.gemsSaved || '')) cachePut(sid, r.data);
     }
   };
+  /* the indicators added in the student part go into the ICP by themselves.
+     o.gemsAdded remembers what was already taken in, so an indicator a teacher removed from the ICP does not come back. */
+  function autoAdd(o, s, person) {
+    if (!o || !s || !kitOk()) return 0;
+    let keys = []; try { keys = gemsKeys(s); } catch (e) { return 0; }
+    try { const D = IcpKit.create({}); Object.keys(D).forEach(k => { if (o[k] == null || (Array.isArray(D[k]) && !Array.isArray(o[k])) || (D[k] && typeof D[k] === 'object' && !Array.isArray(D[k]) && (typeof o[k] !== 'object' || Array.isArray(o[k])))) o[k] = D[k]; }); } catch (e) { }
+    o.goals = o.goals || [];
+    const first = !Array.isArray(o.gemsAdded), done = new Set(o.gemsAdded || []);
+    const missing = keys.filter(k => !o.goals.includes(k) && !done.has(k) && IcpKit.indicator(k));
+    if (missing.length) IcpKit.addIndicators(o, missing, { person: person || '' });
+    const rec = [...new Set([...done, ...keys])];
+    const recCh = first || rec.length !== done.size;
+    o.gemsAdded = rec;
+    return missing.length || (recCh ? -1 : 0);
+  }
+  window.gemsIcpAutoAdd = autoAdd;
+  const sigOf = s => JSON.stringify((s.goals || []).slice().sort());
+  const lastSig = {};
+  let bgT = null, bgBusy = false;
+  async function bgSync() {
+    if (bgBusy || !kitOk() || !DB || !DB.students) return; bgBusy = true;
+    try {
+      for (const st of DB.students) {
+        const sg = sigOf(st); if (lastSig[st.id] === sg) continue;
+        const had = lastSig[st.id] !== undefined; lastSig[st.id] = sg;
+        if (!had || !(st.goals || []).length) continue;          // first look at this student: only remember
+        const person = (tchOf(st.tch) || {}).name || '';
+        if (ed && hostSid === st.id) { let n = 0; ed.update(o => { n = autoAdd(o, st, person); }); if (n) { keep(st.id, ed.get()); drawBar(); if (n > 0) ed.toast(n + ' indicator' + (n === 1 ? '' : 's') + ' from the student part added to the ICP'); } continue; }
+        let o = cache()[st.id];
+        if (!o) { try { const r = await cloudRow(st.id); o = r && r.data; } catch (e) { o = null; } }
+        if (!o) continue;                                         // no ICP yet: it starts with all the student's indicators when it is made
+        ensureKeys(o);
+        const n = autoAdd(o, st, person);
+        if (n) { keep(st.id, o); if (n > 0 && typeof toast === 'function') toast(n + ' indicator' + (n === 1 ? '' : 's') + ' added to ' + st.name + '’s ICP'); }
+      }
+    } finally { bgBusy = false; }
+  }
+  (function () { const sv = save; save = function () { const r = sv.apply(this, arguments); clearTimeout(bgT); bgT = setTimeout(() => { bgSync().catch(() => { }); }, 2500); return r; }; })();
+  setTimeout(() => { (DB.students || []).forEach(st => { if (lastSig[st.id] === undefined) lastSig[st.id] = sigOf(st); }); }, 6000);
 
   /* ---- 5. the ICP page (stack 'icp:<student id>'). The editor lives in its own box, kept across re-renders. ---- */
   let ed = null, host = null, hostSid = null, opening = null;
@@ -14375,7 +14414,10 @@ ACT.rbSign = d => {
     }
     const kitBox = host.querySelector('.gi-kit'); kitBox.innerHTML = '';
     ed = IcpKit.mount(kitBox, opts);
-    if (!icp) { ed.update(o => fromStudent(o, s, false)); const keys = gemsKeys(s); if (keys.length) ed.addIndicators(keys, tname); setTimeout(() => { silent = false; }, 900); }
+    if (!icp) { ed.update(o => fromStudent(o, s, false)); const keys = gemsKeys(s); if (keys.length) ed.addIndicators(keys, tname); ed.update(o => { o.gemsAdded = keys.slice(); }); setTimeout(() => { silent = false; }, 900); }
+    if (icp) { let n = 0; ed.update(o => { n = autoAdd(o, s, tname); }); if (n) { keep(sid, ed.get()); if (n > 0) ed.toast(n + ' indicator' + (n === 1 ? '' : 's') + ' from the student part added to the ICP'); } }
+    lastSig[sid] = sigOf(s);
+    if (!icp) { }
     else if (filledNow || JSON.stringify(ed.get().goalSubj || {}) !== JSON.stringify(icp.goalSubj || {}) || JSON.stringify(ed.get()._cur || []) !== JSON.stringify(icp._cur || [])) keep(sid, ed.get());
     drawBar();
     if (cloudErr) ed.toast('Could not reach the cloud, so this ICP is from this device.');
@@ -14400,7 +14442,7 @@ ACT.rbSign = d => {
       const s = DB.students.find(x => x.id === hostSid); if (!s) return;
       const have = new Set(ed.get().goals || []), keys = gemsKeys(s).filter(k => !have.has(k));
       if (!keys.length) return;
-      ed.addIndicators(keys, (tchOf(s.tch) || {}).name || '');
+      ed.addIndicators(keys, (tchOf(s.tch) || {}).name || ''); ed.update(o => { o.gemsAdded = [...new Set([...(o.gemsAdded || []), ...keys])]; });
       keep(hostSid, ed.get()); drawBar(); ed.toast(keys.length + ' indicator' + (keys.length === 1 ? '' : 's') + ' added to part 7');
     }
   });
@@ -14886,13 +14928,13 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217071500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217071500" defer></script>
-<script src="icp/icp-word-template.js?v=20261217071500" defer></script>
-<script src="icp/icp-texts.js?v=20261217071500" defer></script>
-<script src="icp/worksheets.js?v=20261217071500" defer></script>
-<script src="icp/icp-kit.js?v=20261217071500" defer></script>
-<script src="icp/icp-share.js?v=20261217071500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217073000" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217073000" defer></script>
+<script src="icp/icp-word-template.js?v=20261217073000" defer></script>
+<script src="icp/icp-texts.js?v=20261217073000" defer></script>
+<script src="icp/worksheets.js?v=20261217073000" defer></script>
+<script src="icp/icp-kit.js?v=20261217073000" defer></script>
+<script src="icp/icp-share.js?v=20261217073000" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
