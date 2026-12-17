@@ -14475,11 +14475,46 @@ ACT.rbSign = d => {
     return box.innerHTML;
   };
 
+  /* Read the student's "Categories of Complex Learning Profile" text into the ICP tick table: { cats: { index: 'D' | 'S' }, other } */
+  function gemsNeedCats(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim(), cats = {}, other = [];
+    if (!t) return { cats, other: '' };
+    const RULES = [
+      [0, /\bLD\b|learning\s*dis\w*|learning\s*delay/gi],
+      [1, /gift|talent/gi],
+      [2, /adhd|attention\s*deficit|hyperactiv/gi],
+      [3, /physical\s*(impair|disab)\w*|\bCP\b|cerebral\s*pals/gi],
+      [4, /hear\w*|deaf/gi],
+      [5, /visual|vision|blind/gi],
+      [6, /(?<!above\s+average\s+)(intel+ectual|interlectual|intelectual)/gi],
+      [7, /\basd\b|autis\w*/gi],
+      [8, /down\s*syndrome/gi]];
+    const OTHERS = [['Speech and language delay', /speech|speaking|language/gi], ['Multiple disabilities', /multiple\s*disab/gi], ['Sensory processing issues', /sensory/gi], ['Behaviour', /behaviou?r|anger/gi]];
+    const MARK = /(diag?o?n?o?s\w*|digonos\w*|diagnos\w*)|(sus+pe?c\w*)/gi;
+    const hasMark = /diag|digon|sus+pe?c/i.test(t);
+    // clauses: sentences, and a "Note:" starts a new one
+    const clauses = t.split(/(?<=\.)\s+(?=[A-Z])|\bNote\s*:/);
+    const put = (i, v) => { if (cats[i] !== 'D') cats[i] = v; };
+    clauses.forEach(c => {
+      const marks = []; let m; MARK.lastIndex = 0;
+      while ((m = MARK.exec(c))) marks.push([m.index, m[1] ? 'D' : 'S']);
+      const st = p => { let v = null; marks.forEach(([q, k]) => { if (q <= p) v = k; }); if (v) return v; const a = marks.find(([q]) => q > p); return a ? a[1] : null; };
+      RULES.forEach(([i, re]) => { re.lastIndex = 0; let x; while ((x = re.exec(c))) { const v = st(x.index); if (v) put(i, v); } });
+      OTHERS.forEach(([n, re]) => { re.lastIndex = 0; let x; while ((x = re.exec(c))) { { const v = st(x.index); if (v) put(9, v); } if (!other.includes(n)) other.push(n); } });
+    });
+    return { cats, other: other.join(', ') };
+  }
+  window.gemsNeedCats = gemsNeedCats;
   function fromStudent(o, s, force) {
     const set = (obj, k, v) => { v = String(v == null ? '' : v).trim(); if (v && (force || !String(obj[k] || '').trim()) && obj[k] !== v) { obj[k] = v; ch = true; } };
     let ch = false;
     o.info = o.info || {}; o.pres = o.pres || {};
     set(o.info, 'name', s.name); set(o.info, 'nid', s.nid); set(o.info, 'index', s.indexNo); set(o.info, 'grade', clsName(s.cls)); set(o.info, 'regProg', s.program);
+    // Categories of Complex Learning Profile: ticks (Diagnosed / Suspected) from the student's profile text
+    const nc = gemsNeedCats(s.need);
+    o.cats = o.cats && typeof o.cats === 'object' ? o.cats : {};
+    if (Object.keys(nc.cats).length && (force || !Object.values(o.cats).some(Boolean)) && JSON.stringify(o.cats) !== JSON.stringify(nc.cats)) { o.cats = nc.cats; ch = true; }
+    set(o, 'catOther', nc.other);
     const r = typeof aprForStudent === 'function' ? aprForStudent(s.name) : null;
     if (r) {
       aprTerms(r); set(o.info, 'age', r.age);
@@ -14492,9 +14527,9 @@ ACT.rbSign = d => {
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-gi="fill"]'); if (!b || !ed) return;
     const s = DB.students.find(x => x.id === hostSid); if (!s) return;
-    if (!confirm('Put the student details and the academic present level from the student page into this ICP? What is in those boxes now will be replaced. You can still edit them after.')) return;
+    if (!confirm('Put the student details, the learning profile ticks (Diagnosed / Suspected) and the academic present level from the student page into this ICP? What is in those boxes now will be replaced. You can still edit them after.')) return;
     let ch = false; ed.update(o => { ch = fromStudent(o, s, true); });
-    keep(hostSid, ed.get()); ed.toast(ch ? 'Student details and present level updated' : 'Already the same as the student page');
+    keep(hostSid, ed.get()); ed.toast(ch ? 'Student details, profile ticks and present level updated' : 'Already the same as the student page');
   });
 
   /* ---- 7. when the kit files finish loading, draw again so the goal counts and the ICP page use them ---- */
@@ -14788,13 +14823,13 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217010500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217010500" defer></script>
-<script src="icp/icp-word-template.js?v=20261217010500" defer></script>
-<script src="icp/icp-texts.js?v=20261217010500" defer></script>
-<script src="icp/worksheets.js?v=20261217010500" defer></script>
-<script src="icp/icp-kit.js?v=20261217010500" defer></script>
-<script src="icp/icp-share.js?v=20261217010500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217064800" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217064800" defer></script>
+<script src="icp/icp-word-template.js?v=20261217064800" defer></script>
+<script src="icp/icp-texts.js?v=20261217064800" defer></script>
+<script src="icp/worksheets.js?v=20261217064800" defer></script>
+<script src="icp/icp-kit.js?v=20261217064800" defer></script>
+<script src="icp/icp-share.js?v=20261217064800" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
