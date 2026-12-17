@@ -14360,12 +14360,73 @@ ACT.rbSign = d => {
   const ksArm = (k, f) => { if (KS.arm !== k) { KS.arm = k; render(); setTimeout(() => { if (KS.arm === k) { KS.arm = ''; render(); } }, 3500); return false; } KS.arm = ''; return true; };
   ACT.ksNew = async d => { const L = ksL(d.v); if (!L || !ksArm('n' + d.v)) return; try { await sbReq('/rest/v1/rpc/icpkit_share_renew', { method: 'POST', body: { share_id: L.id } }); toast('New link made. Send it again; the old one stops working.'); } catch (e) { toast('Could not make a new link.'); } ksLoad(true); };
   ACT.ksDel = async d => { const L = ksL(d.v); if (!L || !ksArm('d' + d.v)) return; try { await sbReq('/rest/v1/rpc/icpkit_share_revoke', { method: 'POST', body: { share_id: L.id } }); toast('Link removed. Teachers of this key stage can no longer open ICPs.'); } catch (e) { toast('Could not remove the link.'); } ksLoad(true); };
+  /* ---------- Mainstream teachers' progress: who should fill each ICP subject (2027 allocation) and who has done it ---------- */
+  // Subject teachers for ICP subjects, from "Leading Teachers, Class Teachers & Subject Teachers Allocation 2027" (Milandhoo School).
+  // [subject, grades, sections (null = all sections of those grades), teacher]
+  const ALLOC = [
+    ['English', [1], ['A'], 'Fathimath Nava'], ['English', [1], ['B'], 'Mariyam Zeena'], ['English', [2], ['A'], 'Mohamed Afrah'],
+    ['English', [3], ['A'], 'Ahmed Majdhee'], ['English', [3], ['B'], 'Fathimath Shifa'], ['English', [4], ['A'], 'Mariyam Wasma'],
+    ['English', [4], ['B'], 'Mariyam Sajaya'], ['English', [5], ['A'], 'Aminath Sajuha'], ['English', [5], ['B'], 'Aishath Asma'],
+    ['English', [6], null, 'Unaisha Shakeeb'], ['English', [7], ['A'], 'Unaisha Shakeeb'], ['English', [7], ['B'], 'Mohamed Saaih'],
+    ['English', [8], null, 'Hussain Nazwaan'], ['English', [9], ['A', 'B'], 'Mohamed Saaih'], ['English', [9], ['C'], 'Ahmed Munsif'], ['English', [10], null, 'Ahmed Munsif'],
+    ['Mathematics', [1], null, 'Ibrahim Azim'], ['Mathematics', [3], null, 'Aishath Mubeena'], ['Mathematics', [6], null, 'Ahmed Husham'],
+    ['Mathematics', [7], null, 'Hassan Rasheedh'], ['Mathematics', [8], null, 'Adam Saeed'], ['Mathematics', [9], null, 'Adam Akram Mohamed (core) / Ahmed Naseer (ext)'],
+    ['Mathematics', [10], null, 'Adam Saeed (core) / Ahmed Naseer (ext)'],
+    ['Dhivehi', [1, 3], null, 'Aishath Fazna'], ['Dhivehi', [2], null, 'Fathmath Hudha'], ['Dhivehi', [4, 5], null, 'Aminath Faruha'],
+    ['Dhivehi', [6], null, 'Rasheedha Hassan'], ['Dhivehi', [7], ['B'], 'Rasheedha Hassan'], ['Dhivehi', [7], ['A'], 'Amsoodha Moosa'], ['Dhivehi', [8], null, 'Amsoodha Moosa'],
+    ['Dhivehi', [9], ['B'], 'Lomrath Ali'], ['Dhivehi', [10], ['A'], 'Lomrath Ali'], ['Dhivehi', [9], ['A'], 'Judha Abdul Aleem'], ['Dhivehi', [10], ['B', 'C'], 'Judha Abdul Aleem'],
+    ['Islam', [1, 2, 3], null, 'Fathmath Hudha'], ['Islam', [4, 5, 6], null, 'Mohamed Nizam'], ['Islam', [7, 8], null, 'Aminath Shareefa'],
+    ['Islam', [9], ['A'], 'Fariyaal Moosa'], ['Islam', [10], null, 'Fariyaal Moosa'], ['Islam', [9], ['B'], 'Hanima Mohamed'],
+    ['Quran', [1, 2, 3, 7], null, 'Fathimath Maziya'], ['Quran', [4, 5, 6], null, 'Mariyam Mazina'], ['Quran', [8, 9, 10], null, 'Ahmed Firaaq']];
+  const PSUBJ = [['English', 'Eng'], ['Mathematics', 'Maths'], ['Dhivehi', 'Dhi'], ['Islam', 'Islam'], ['Quran', 'Quran']];
+  const gradeSec = st => { const m = /^\s*(?:grade\s*)?(\d{1,2})\s*([A-Za-z]?)/i.exec(clsName(st.cls) || ''); return m ? [+m[1], (m[2] || '').toUpperCase()] : [0, '']; };
+  const ksOfG = g => g >= 1 && g <= 3 ? 1 : g >= 4 && g <= 6 ? 2 : g >= 7 && g <= 8 ? 3 : g >= 9 && g <= 10 ? 4 : 0;
+  const allocFor = (st, subj) => { const [g, sec] = gradeSec(st); const a = ALLOC.find(x => x[0] === subj && x[1].includes(g) && (!x[2] || x[2].includes(sec))); return a ? a[3] : ''; };
+  const normSubj = v => { const t = String(v || '').toLowerCase(); return /^eng/.test(t) ? 'English' : /^math/.test(t) ? 'Mathematics' : /^dhi/.test(t) ? 'Dhivehi' : /^islam/.test(t) ? 'Islam' : /^qur/.test(t) ? 'Quran' : ''; };
+  const PG = { rows: null, t: 0, busy: false };
+  async function pgLoad(force) {
+    if (PG.busy || (!force && PG.rows && Date.now() - PG.t < 60000) || !(typeof sbActive === 'function' && sbActive())) return;
+    PG.busy = true;
+    try { const r = await sbReq('/rest/v1/rpc/icpkit_fill_progress', { method: 'POST', body: {} }); PG.rows = Array.isArray(r) ? r : []; PG.t = Date.now(); PG.err = ''; }
+    catch (e) { PG.err = 'Could not load the progress. Check the internet.'; }
+    PG.busy = false; if ((cur() || '') === 'icpList') render();
+  }
+  const cellOf = (st, subj) => { const r = (PG.rows || []).filter(x => x.sid === st.id && normSubj(x.subj) === subj); return { done: r.some(x => x.done), started: r.length > 0, who: [...new Set(r.map(x => x.who))].join(', ') }; };
+  const MK = c => c.done ? '<span style="color:#15803D;font-weight:800">✓</span>' : c.started ? '<span style="color:#B45309;font-weight:800">◐</span>' : '<span style="color:#CBD5E1;font-weight:800">○</span>';
+  function progCard() {
+    pgLoad();
+    const ks = S.pgKs || 1, view = S.pgView || 'stu';
+    const studs = DB.students.filter(x => !(x.leftIn && x.leftIn <= DB.yearCur) && ksOfG(gradeSec(x)[0]) === ks).sort((a, b) => (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '', undefined, { numeric: true }) || a.name.localeCompare(b.name));
+    const chips = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px">${[1, 2, 3, 4].map(n => `<button class="chip ${ks === n ? 'on' : ''}" data-a="pgKs" data-v="${n}">KS${n}</button>`).join('')}<span style="flex:1"></span><button class="chip ${view === 'stu' ? 'on' : ''}" data-a="pgView" data-v="stu">By student</button><button class="chip ${view === 'tch' ? 'on' : ''}" data-a="pgView" data-v="tch">By teacher</button></div>`;
+    const legend = `<div class="sub" style="font-size:11.5px;margin-bottom:6px"><b style="color:#15803D">✓</b> complete (part 7 criteria, procedures and method filled) · <b style="color:#B45309">◐</b> started · <b style="color:#94A3B8">○</b> not yet</div>`;
+    let body;
+    if (!PG.rows) body = `<div class="sub">${PG.err ? esc(PG.err) : 'Loading…'}</div>`;
+    else if (!studs.length) body = '<div class="sub">No students in this key stage.</div>';
+    else if (view === 'stu') {
+      const tot = PSUBJ.map(([sj]) => studs.filter(st => cellOf(st, sj).done).length);
+      body = `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #E2E8F0;border-radius:12px"><table style="border-collapse:collapse;width:100%;min-width:560px;font-size:12.5px">
+        <thead><tr style="background:#F1F5FB"><th style="text-align:left;padding:8px;position:sticky;left:0;background:#F1F5FB">Student</th>${PSUBJ.map(([, l], i) => `<th style="padding:8px;text-align:left">${l}<div style="font-weight:500;color:#64748B;font-size:11px">${tot[i]}/${studs.length} ✓</div></th>`).join('')}</tr></thead>
+        <tbody>${studs.map(st => `<tr style="border-top:1px solid #E2E8F0"><td style="padding:7px 8px;position:sticky;left:0;background:#fff;min-width:130px"><b style="font-weight:600">${esc(st.name)}</b><div style="color:#64748B;font-size:11px">${esc(clsName(st.cls) || '')}</div></td>
+          ${PSUBJ.map(([sj]) => { const c = cellOf(st, sj), t = allocFor(st, sj); return `<td style="padding:7px 8px;vertical-align:top">${MK(c)} <span style="font-size:11.5px;color:${t ? '#0F172A' : '#94A3B8'}">${esc(t || 'not in the list')}</span>${c.who && (!t || !t.toLowerCase().includes(c.who.split(',')[0].trim().toLowerCase())) ? `<div style="font-size:10.5px;color:#64748B">filled by ${esc(c.who)}</div>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+    } else {
+      const T = {};
+      studs.forEach(st => PSUBJ.forEach(([sj, l]) => { const t = allocFor(st, sj) || '(not in the list)'; const k = t + '|' + sj; T[k] = T[k] || { t, l, n: 0, d: 0, s: 0, cls: new Set() }; const c = cellOf(st, sj); T[k].n++; if (c.done) T[k].d++; else if (c.started) T[k].s++; T[k].cls.add(clsName(st.cls)); }));
+      const L = Object.values(T).sort((a, b) => (a.d / a.n) - (b.d / b.n) || a.t.localeCompare(b.t));
+      body = L.map(x => `<div style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-top:1px solid #E2E8F0"><div><b style="font-weight:600">${esc(x.t)}</b><div class="sub" style="font-size:11.5px">${esc(x.l)} · ${esc([...x.cls].filter(Boolean).sort().join(', '))}</div></div>
+        <div style="text-align:right;white-space:nowrap"><b style="color:${x.d === x.n ? '#15803D' : '#0F172A'}">${x.d}/${x.n}</b><div class="sub" style="font-size:11px">${x.d === x.n ? '✓ complete' : (x.n - x.d) + ' to go' + (x.s ? ' · ' + x.s + ' started' : '')}</div></div></div>`).join('');
+    }
+    return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Mainstream teachers' progress</b><button class="chip" data-a="pgRefresh">Refresh</button></div>
+      <div class="sub" style="font-size:12.5px;margin-top:2px">Who should fill each ICP subject (Teachers Allocation 2027) and who has finished.</div>${chips}${legend}${body}</div>`;
+  }
+  ACT.pgKs = d => { S.pgKs = +d.v; render(); };
+  ACT.pgView = d => { S.pgView = d.v; render(); };
+  ACT.pgRefresh = () => { pgLoad(true); toast('Refreshing…'); };
   function vIcpList() {
     loadList();
     const made = DB.students.filter(s => madeAt(s.id)).sort(byCls);
     const list = made.filter(qMatch);
     return `<div class="sp-h3" style="margin-bottom:12px"><div class="sp-h3t"><div><div class="k">Individualized Curriculum Plans</div><div class="m">${made.length} ICP${made.length === 1 ? '' : 's'}</div><div class="d" style="color:#FDE68A;font-size:12.5px;margin-top:2px">This year’s ICPs are already done. Create one here only when you need it.</div></div></div></div>
-      ${sbSession() ? ksCard() : ''}
+      ${sbSession() ? ksCard() + progCard() : ''}
       <button class="btn full" data-a="stack" data-v="icpNew" style="margin-bottom:12px">${typeof ico === 'function' ? ico('plus', 18) : '+'}Create ICP</button>
       ${made.length > 6 ? findBox('Search ICPs') : ''}
       ${list.length ? `<div class="mo-card">${list.map(s => icpRow(s, true)).join('')}</div>` : `<div class="sd-empty">${made.length ? 'No ICP matches.' : 'No ICPs yet. Tap Create ICP when you need one.'}</div>`}`;
@@ -14778,17 +14839,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217120000" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217120000" defer></script>
-<script src="icp/icp-word-template.js?v=20261217120000" defer></script>
-<script src="icp/icp-texts.js?v=20261217120000" defer></script>
-<script src="icp/worksheets.js?v=20261217120000" defer></script>
-<script src="icp/icp-kit.js?v=20261217120000" defer></script>
-<script src="icp/icp-share.js?v=20261217120000" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217121500" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217121500" defer></script>
+<script src="icp/icp-word-template.js?v=20261217121500" defer></script>
+<script src="icp/icp-texts.js?v=20261217121500" defer></script>
+<script src="icp/worksheets.js?v=20261217121500" defer></script>
+<script src="icp/icp-kit.js?v=20261217121500" defer></script>
+<script src="icp/icp-share.js?v=20261217121500" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261217120000';
+window.GEMS_VER = '20261217121500';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;

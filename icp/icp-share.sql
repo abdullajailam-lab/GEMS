@@ -360,3 +360,5 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 -- 2026-12-17 migration icpkit_key_stage_links: shares.ks; ks_create/ks_list (GEMS), ks_join/ks_students/ks_open (mainstream teachers). KS1 = grades 1-3, KS2 = 4-6, KS3 = 7-8, KS4 = 9-10 (grade from the class name). Each teacher gets their own entry per student under the key stage link.
 
 -- 2026-12-17 migrations icpkit_ks_all_students + icpkit_ks_open_fix_conflict: key stage lists show every current student of those grades; opening one without an ICP starts it with the student's details; ks_list also counts students.
+
+-- 2026-12-17 migration icpkit_fill_progress: fill_progress() for GEMS lists each mainstream teacher entry (student, subject, teacher, done = part 7 criteria/procedures/method filled).
