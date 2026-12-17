@@ -14405,36 +14405,38 @@ ACT.rbSign = d => {
     catch (e) { PG.err = 'Could not load the progress. Check the internet.'; }
     PG.busy = false; if ((cur() || '') === 'icpList') render();
   }
-  const cellOf = (st, subj) => { const r = (PG.rows || []).filter(x => x.sid === st.id && normSubj(x.subj) === subj); return { done: r.some(x => x.done), started: r.length > 0, who: [...new Set(r.map(x => x.who))].join(', ') }; };
-  const MK = c => c.done ? '<span style="color:#15803D;font-weight:800">✓</span>' : c.started ? '<span style="color:#B45309;font-weight:800">◐</span>' : '<span style="color:#CBD5E1;font-weight:800">○</span>';
+  // a subject is needed when the GEMS teacher added indicators in that subject for the student (student part)
+  const needOf = st => { const set = new Set(); (st.goals || []).forEach(id => { const g = indById(id); if (!g) return; const sj = normSubj(g.subj) || (isDv(g.text) ? 'Dhivehi' : 'English'); set.add(sj); }); return set; };
+  const cellOf = (st, subj) => { const r = (PG.rows || []).filter(x => x.sid === st.id && normSubj(x.subj) === subj); return { done: r.some(x => x.done), started: r.length > 0, need: needOf(st).has(subj) || r.length > 0, who: [...new Set(r.map(x => x.who))].join(', ') }; };
+  const MK = c => !c.need ? '<span style="color:#CBD5E1;font-weight:800">—</span>' : c.done ? '<span style="color:#15803D;font-weight:800">✓</span>' : c.started ? '<span style="color:#B45309;font-weight:800">◐</span>' : '<span style="color:#DC2626;font-weight:800">✗</span>';
   function progCard() {
     pgLoad();
     const ks = S.pgKs == null ? 1 : S.pgKs, view = S.pgView || 'stu';
     const studs = DB.students.filter(x => !(x.leftIn && x.leftIn <= DB.yearCur) && ksOfSt(x) === ks).sort((a, b) => (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '', undefined, { numeric: true }) || a.name.localeCompare(b.name));
     const chips = `<div class="pg-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px">${[0, 1, 2, 3, 4].map(n => `<button class="chip ${ks === n ? 'on' : ''}" data-a="pgKs" data-v="${n}">${n === 0 ? 'Foundation' : 'KS' + n}</button>`).join('')}<span style="flex:1"></span><button class="chip ${view === 'stu' ? 'on' : ''}" data-a="pgView" data-v="stu">By student</button><button class="chip ${view === 'tch' ? 'on' : ''}" data-a="pgView" data-v="tch">By teacher</button></div>`;
-    const legend = `<div class="sub" style="font-size:11.5px;margin-bottom:6px"><b style="color:#15803D">✓</b> complete (part 7 criteria, procedures and method filled) · <b style="color:#B45309">◐</b> started · <b style="color:#94A3B8">○</b> not yet</div>`;
+    const legend = `<div class="sub" style="font-size:11.5px;margin-bottom:6px"><b style="color:#15803D">✓</b> complete (ICP goal added, part 7 filled) · <b style="color:#B45309">◐</b> started · <b style="color:#DC2626">✗</b> not complete · <b style="color:#94A3B8">—</b> not needed (no indicators in this subject in the student part)</div>`;
     let body;
     if (!PG.rows) body = `<div class="sub">${PG.err ? esc(PG.err) : 'Loading…'}</div>`;
     else if (!studs.length) body = '<div class="sub">No students in this key stage.</div>';
     else if (view === 'stu') {
-      const tot = PSUBJ.map(([sj]) => studs.filter(st => cellOf(st, sj).done).length);
+      const tot = PSUBJ.map(([sj]) => studs.filter(st => cellOf(st, sj).done).length), nd = PSUBJ.map(([sj]) => studs.filter(st => cellOf(st, sj).need).length);
       body = `<div class="pg-tbl" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #E2E8F0;border-radius:12px"><table style="border-collapse:collapse;width:100%;min-width:560px;font-size:12.5px">
-        <thead><tr style="background:#F1F5FB"><th style="text-align:left;padding:8px;position:sticky;left:0;background:#F1F5FB">Student</th>${PSUBJ.map(([, l], i) => `<th style="padding:8px;text-align:left">${l}<div style="font-weight:500;color:#64748B;font-size:11px">${tot[i]}/${studs.length} ✓</div></th>`).join('')}</tr></thead>
+        <thead><tr style="background:#F1F5FB"><th style="text-align:left;padding:8px;position:sticky;left:0;background:#F1F5FB">Student</th>${PSUBJ.map(([, l], i) => `<th style="padding:8px;text-align:left">${l}<div style="font-weight:500;color:#64748B;font-size:11px">${nd[i] ? tot[i] + '/' + nd[i] + ' ✓' : 'not needed'}</div></th>`).join('')}</tr></thead>
         <tbody>${studs.map(st => `<tr style="border-top:1px solid #E2E8F0"><td style="padding:7px 8px;position:sticky;left:0;background:#fff;min-width:130px"><b style="font-weight:600">${esc(st.name)}</b><div style="color:#64748B;font-size:11px">${esc(clsName(st.cls) || '')}</div></td>
-          ${PSUBJ.map(([sj]) => { const c = cellOf(st, sj), t = allocFor(st, sj); return `<td style="padding:7px 8px;vertical-align:top">${MK(c)} <span style="font-size:11.5px;color:${t ? '#0F172A' : '#94A3B8'}">${esc(t || 'not in the list')}</span>${c.who && (!t || !t.toLowerCase().includes(c.who.split(',')[0].trim().toLowerCase())) ? `<div style="font-size:10.5px;color:#64748B">filled by ${esc(c.who)}</div>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
-        <div class="pg-cards"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${PSUBJ.map(([, l], i) => `<span style="font-size:11.5px;background:#F1F5FB;border-radius:999px;padding:3px 9px;color:#1B3A7A"><b>${l}</b> ${tot[i]}/${studs.length} ✓</span>`).join('')}</div>
+          ${PSUBJ.map(([sj]) => { const c = cellOf(st, sj), t = allocFor(st, sj); return !c.need ? `<td style="padding:7px 8px;vertical-align:top;color:#94A3B8;font-size:11.5px">— not needed</td>` : `<td style="padding:7px 8px;vertical-align:top">${MK(c)} <span style="font-size:11.5px;color:${t ? '#0F172A' : '#94A3B8'}">${esc(t || 'not in the list')}</span>${c.who && (!t || !t.toLowerCase().includes(c.who.split(',')[0].trim().toLowerCase())) ? `<div style="font-size:10.5px;color:#64748B">filled by ${esc(c.who)}</div>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="pg-cards"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${PSUBJ.map(([, l], i) => `<span style="font-size:11.5px;background:#F1F5FB;border-radius:999px;padding:3px 9px;color:#1B3A7A"><b>${l}</b> ${nd[i] ? tot[i] + '/' + nd[i] + ' ✓' : '—'}</span>`).join('')}</div>
         ${studs.map(st => `<div style="border:1px solid #E2E8F0;border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff">
           <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-weight:700;font-size:14px;line-height:1.3">${esc(st.name)}</b><span style="flex:0 0 auto;font-size:11.5px;color:#64748B;background:#F1F5FB;border-radius:6px;padding:2px 7px">${esc(clsName(st.cls) || '')}</span></div>
-          ${PSUBJ.map(([sj, l]) => { const c = cellOf(st, sj), t = allocFor(st, sj); return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #F1F5F9;font-size:12.5px"><span style="width:16px;text-align:center">${MK(c)}</span><span style="width:46px;color:#64748B;font-weight:600">${l}</span><span style="flex:1;color:${t ? '#0F172A' : '#94A3B8'}">${esc(t || 'not in the list')}${c.who && (!t || !t.toLowerCase().includes(c.who.split(',')[0].trim().toLowerCase())) ? ` <span style="color:#64748B">· filled by ${esc(c.who)}</span>` : ''}</span></div>`; }).join('')}</div>`).join('')}</div>`;
+          ${PSUBJ.map(([sj, l]) => { const c = cellOf(st, sj), t = allocFor(st, sj); return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #F1F5F9;font-size:12.5px;${c.need ? '' : 'opacity:.55'}"><span style="width:16px;text-align:center">${MK(c)}</span><span style="width:46px;color:#64748B;font-weight:600">${l}</span><span style="flex:1;color:${!c.need ? '#94A3B8' : t ? '#0F172A' : '#94A3B8'}">${!c.need ? 'not needed' : esc(t || 'not in the list')}${c.who && (!t || !t.toLowerCase().includes(c.who.split(',')[0].trim().toLowerCase())) ? ` <span style="color:#64748B">· filled by ${esc(c.who)}</span>` : ''}</span></div>`; }).join('')}</div>`).join('')}</div>`;
     } else {
       const T = {};
-      studs.forEach(st => PSUBJ.forEach(([sj, l]) => { const t = allocFor(st, sj) || '(not in the list)'; const k = t + '|' + sj; T[k] = T[k] || { t, l, n: 0, d: 0, s: 0, cls: new Set() }; const c = cellOf(st, sj); T[k].n++; if (c.done) T[k].d++; else if (c.started) T[k].s++; T[k].cls.add(clsName(st.cls)); }));
+      studs.forEach(st => PSUBJ.forEach(([sj, l]) => { const c = cellOf(st, sj); if (!c.need) return; const t = allocFor(st, sj) || '(not in the list)'; const k = t + '|' + sj; T[k] = T[k] || { t, l, n: 0, d: 0, s: 0, cls: new Set() }; T[k].n++; if (c.done) T[k].d++; else if (c.started) T[k].s++; T[k].cls.add(clsName(st.cls)); }));
       const L = Object.values(T).sort((a, b) => (a.d / a.n) - (b.d / b.n) || a.t.localeCompare(b.t));
-      body = L.map(x => `<div style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-top:1px solid #E2E8F0"><div><b style="font-weight:600">${esc(x.t)}</b><div class="sub" style="font-size:11.5px">${esc(x.l)} · ${esc([...x.cls].filter(Boolean).sort().join(', '))}</div></div>
-        <div style="text-align:right;white-space:nowrap"><b style="color:${x.d === x.n ? '#15803D' : '#0F172A'}">${x.d}/${x.n}</b><div class="sub" style="font-size:11px">${x.d === x.n ? '✓ complete' : (x.n - x.d) + ' to go' + (x.s ? ' · ' + x.s + ' started' : '')}</div></div></div>`).join('');
+      body = !L.length ? '<div class="sub">No student in this key stage has indicators yet, so no mainstream ICP goals are needed.</div>' : L.map(x => `<div style="display:flex;justify-content:space-between;gap:8px;padding:9px 2px;border-top:1px solid #E2E8F0"><div><b style="font-weight:600">${esc(x.t)}</b><div class="sub" style="font-size:11.5px">${esc(x.l)} · ${esc([...x.cls].filter(Boolean).sort().join(', '))}</div></div>
+        <div style="text-align:right;white-space:nowrap"><b style="color:${x.d === x.n ? '#15803D' : '#0F172A'}">${x.d}/${x.n}</b><div class="sub" style="font-size:11px"><span style="color:${x.d === x.n ? '#15803D' : '#DC2626'}">${x.d === x.n ? '✓ complete' : (x.n - x.d) + ' not complete' + (x.s ? ' · ' + x.s + ' started' : '')}</span></div></div></div>`).join('');
     }
     return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Mainstream teachers' progress</b><button class="chip" data-a="pgRefresh">Refresh</button></div>
-      <div class="sub" style="font-size:12.5px;margin-top:2px">Who should fill each ICP subject (Teachers Allocation 2027) and who has finished.</div>${chips}${legend}${body}</div>`;
+      <div class="sub" style="font-size:12.5px;margin-top:2px">A subject is needed when the student has indicators in it (student part). Shows who should add the ICP goal (Teachers Allocation 2027) and who has finished.</div>${chips}${legend}${body}</div>`;
   }
   (function () { const st = document.createElement('style'); st.textContent = `.pg-cards{display:none}@media (max-width:700px){.pg-tbl{display:none}.pg-cards{display:block}.pg-chips .chip{padding:6px 11px;font-size:13px}}`; document.head.appendChild(st); })();
   ACT.pgKs = d => { S.pgKs = +d.v; render(); };
@@ -14858,17 +14860,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217150800" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217150800" defer></script>
-<script src="icp/icp-word-template.js?v=20261217150800" defer></script>
-<script src="icp/icp-texts.js?v=20261217150800" defer></script>
-<script src="icp/worksheets.js?v=20261217150800" defer></script>
-<script src="icp/icp-kit.js?v=20261217150800" defer></script>
-<script src="icp/icp-share.js?v=20261217150800" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217151500" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217151500" defer></script>
+<script src="icp/icp-word-template.js?v=20261217151500" defer></script>
+<script src="icp/icp-texts.js?v=20261217151500" defer></script>
+<script src="icp/worksheets.js?v=20261217151500" defer></script>
+<script src="icp/icp-kit.js?v=20261217151500" defer></script>
+<script src="icp/icp-share.js?v=20261217151500" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261217150800';
+window.GEMS_VER = '20261217151500';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
