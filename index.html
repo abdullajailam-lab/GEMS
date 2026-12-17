@@ -5281,7 +5281,7 @@ function rbPages(ids) {
       ['Term Ended Date:', rbShortDate(r.end), 'ޓާމުގެ ކިޔެވުން ނިމުނު ތާރީޚް:'],
       ["Mother's Name:", s.guardian || '', 'ބެލެނިވެރިޔާގެ ނަން:'],
     ];
-    const coverFooter = `${DB.schoolCode || 'GS69'} - ${head.school} - ${DB.yearCur || '2026'} - Inclusive Department - Phone: ${DB.schoolPhone || '6540541'}`;
+    const coverFooter = `${DB.schoolCode || 'GS69'} - ${head.school} - ${(typeof yView === 'function' && yView()) || DB.yearCur || '2026'} - Inclusive Department - Phone: ${DB.schoolPhone || '6540541'}`;
     const coverFb = RB_SUBJ.filter(sb => (r.comments[sb] || '').trim()).map(sb => [sb, r.comments[sb]]);
     out.push(Object.assign({ kind: 'cover', who, info: [], cols: null, rows: [], cover: { rows: coverRows, footer: coverFooter } }, head));
     /* Second page, as in the school's Excel report book: general comment, teachers and signatures */
@@ -14635,6 +14635,7 @@ ACT.rbSign = d => {
   let P = (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })();
   let loadedAt = 0, loading = false;
   const keep = () => { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) { } };
+  window.gemsProgSwap = o => { const old = P; P = o || {}; return old; };   // year backup: use a past year's progress for a moment
   async function load(force) {
     if (loading || typeof sbActive !== 'function' || !sbActive() || (!force && Date.now() - loadedAt < 30000)) return;
     loading = true;
@@ -14913,13 +14914,13 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261218014500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261218014500" defer></script>
-<script src="icp/icp-word-template.js?v=20261218014500" defer></script>
-<script src="icp/icp-texts.js?v=20261218014500" defer></script>
-<script src="icp/worksheets.js?v=20261218014500" defer></script>
-<script src="icp/icp-kit.js?v=20261218014500" defer></script>
-<script src="icp/icp-share.js?v=20261218014500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261218023000" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261218023000" defer></script>
+<script src="icp/icp-word-template.js?v=20261218023000" defer></script>
+<script src="icp/icp-texts.js?v=20261218023000" defer></script>
+<script src="icp/worksheets.js?v=20261218023000" defer></script>
+<script src="icp/icp-kit.js?v=20261218023000" defer></script>
+<script src="icp/icp-share.js?v=20261218023000" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* ==================== Light and dark mode (More → Appearance), saved on this phone ==================== */
@@ -14979,7 +14980,7 @@ html.gm-dark .hm-hero img,html.gm-dark .sp-h3 img,html.gm-dark .at-sum img{filte
 </script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261218014500';
+window.GEMS_VER = '20261218023000';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
@@ -15003,6 +15004,151 @@ window.GEMS_VER = '20261218014500';
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   window.addEventListener('online', check);
   setInterval(check, 10 * 60 * 1000);
+})();
+</script>
+<script>
+/* ==================== Save a past year as one ZIP: a folder for each student with all their PDFs, and the school reports ==================== */
+(function () {
+  const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {   // files: [{path, bytes}] · stored (no compression), UTF-8 names
+    const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+    const u16 = (v, a, o) => { a[o] = v & 255; a[o + 1] = (v >>> 8) & 255; }, u32 = (v, a, o) => { u16(v & 0xFFFF, a, o); u16(v >>> 16, a, o + 2); };
+    const now = new Date(), dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+    files.forEach(f => {
+      const nm = enc.encode(f.path), b = f.bytes, c = crc32(b), h = new Uint8Array(30 + nm.length);
+      u32(0x04034b50, h, 0); u16(20, h, 4); u16(0x0800, h, 6); u16(0, h, 8); u16(dt, h, 10); u16(dd, h, 12); u32(c, h, 14); u32(b.length, h, 18); u32(b.length, h, 22); u16(nm.length, h, 26); u16(0, h, 28); h.set(nm, 30);
+      const ce = new Uint8Array(46 + nm.length);
+      u32(0x02014b50, ce, 0); u16(20, ce, 4); u16(20, ce, 6); u16(0x0800, ce, 8); u16(0, ce, 10); u16(dt, ce, 12); u16(dd, ce, 14); u32(c, ce, 16); u32(b.length, ce, 20); u32(b.length, ce, 24); u16(nm.length, ce, 28); u32(0, ce, 38); u32(off, ce, 42); ce.set(nm, 46);
+      parts.push(h, b); cen.push(ce); off += h.length + b.length;
+    });
+    const csz = cen.reduce((a, x) => a + x.length, 0), end = new Uint8Array(22);
+    u32(0x06054b50, end, 0); u16(files.length, end, 8); u16(files.length, end, 10); u32(csz, end, 12); u32(off, end, 16);
+    return new Blob([...parts, ...cen, end], { type: 'application/zip' });
+  }
+  const clean = t => String(t || '').replace(/[\\/:*?"<>|#&'%]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Untitled';
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  async function backup(Y, show) {
+    const on = typeof sbActive === 'function' && sbActive();
+    if (!on) throw new Error('Sign in and connect to the internet first.');
+    show('Loading ' + Y + ' data…');
+    const rows = await sbAll('/rest/v1/gems_year_archive?select=kind,key,data&year=eq.' + encodeURIComponent(Y) + '&order=kind,key');
+    let syRows = (DB.sy || {})[Y];
+    if (!syRows || !Object.keys(syRows).length) { const r = await sbAll('/rest/v1/gems_student_years?select=student_id,data&year=eq.' + encodeURIComponent(Y) + '&order=student_id'); syRows = {}; (r || []).forEach(x => syRows[x.student_id] = x.data || {}); }
+    const A = { rb: {}, plans: [], apl: [], rdx: { recs: {}, lvl: {}, know: {} }, prog: {}, st: {}, groups: [] };
+    (rows || []).forEach(r => {
+      const d = r.data || {};
+      if (r.kind === 'rb' && d.data) A.rb[r.key] = Object.assign({}, d.data, { savedAt: d.saved_at });
+      else if (r.kind === 'plan' && d.data && !d.deleted) A.plans.push(d.data);
+      else if (r.kind === 'perf' && d.data) A.apl.push(Object.assign({ id: d.id || r.key }, d.data));
+      else if (r.kind === 'progress') A.prog[r.key] = d.data || d;
+      else if (r.kind === 'student') A.st[r.key] = d;
+      else if (r.kind === 'group') A.groups.push({ id: d.id || r.key, name: d.name || '', tch: d.teacher_id || '' });
+      else if (r.kind === 'reading' && d.data && d.data.id) { const x = d.data, kn = x.id.startsWith('know|'), lv = x.id.startsWith('lvl|'); (kn ? A.rdx.know : lv ? A.rdx.lvl : A.rdx.recs)[kn || lv ? x.sid : x.id] = x; }
+    });
+
+    // the app looks at that year for a moment (nothing is saved or sent while it does)
+    const K = { students: DB.students, att: DB.att, classes: DB.classes, rb: DB.rb, plans: DB.plans, apl: DB.apl, rdx: DB.rdx, aplImported: DB.aplImported };
+    const KF = { save, render, sbUpsert, exportFile, exportBlob, confirm: window.confirm };
+    const KS = { year: S.year, ar: S.ar, draft: S.draft, stack: S.stack, progTch: S.progTch, bgY: S.bgY, chP: S.chP };
+    const ids = Object.keys(syRows);
+    const files = [], log = [];
+    let folder = '', cur = '', keepP = null;
+    try {
+    document.body.classList.add('bk-run');
+    const live = DB.students;
+    DB.students = live.filter(s => syRows[s.id]).map(s => Object.assign({}, s, syRows[s.id], A.st[s.id] || {}, { name: s.name, leftIn: '', cls: (syRows[s.id] || {}).cls || s.cls }));
+    const att = {}; for (const k in K.att) if (k.startsWith(Y + '-')) att[k] = K.att[k]; DB.att = att;
+    const gm = {}; (K.classes || []).forEach(c => gm[c.id] = Object.assign({}, c)); A.groups.forEach(g => gm[g.id] = Object.assign({}, gm[g.id] || {}, g)); DB.classes = Object.values(gm);
+    DB.rb = A.rb; DB.plans = A.plans; DB.apl = A.apl; DB.rdx = A.rdx; DB.aplImported = 'v2';
+    keepP = window.gemsProgSwap ? window.gemsProgSwap(A.prog) : null;
+    S.year = Y; S.draft = null; S.stack = []; S.progTch = ''; S.bgY = Y;
+    const take = async (name, blob, ext) => { try { const b = await blob; if (!b) return; const by = new Uint8Array(await (b instanceof Blob ? b : new Blob([b])).arrayBuffer()); if (by.length) files.push({ path: folder + clean(name) + '.' + (ext || 'pdf'), bytes: by }); } catch (e) { } };
+    save = () => { }; render = () => { }; sbUpsert = () => Promise.resolve([]); window.confirm = () => true;
+    exportFile = (n, b) => take(cur || n, b, 'pdf'); exportBlob = (n, b, e) => take(cur || n, b, e || 'pdf');
+    const run = async (label, fn) => { cur = label; const n = files.length; try { await fn(); await wait(30); } catch (e) { } cur = ''; return files.length > n; };
+      const list = DB.students.slice().sort((a, b) => (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '', undefined, { numeric: true }) || a.name.localeCompare(b.name));
+      for (let i = 0; i < list.length; i++) {
+        const st = list[i], c = clsName(st.cls);
+        folder = 'GEMS ' + Y + '/Students/' + clean((c ? c + ' - ' : '') + st.name) + '/';
+        show('Student ' + (i + 1) + ' of ' + list.length + ': ' + st.name);
+        const got = [];
+        if (await run('Student profile', () => ACT.sdPdf({ v: st.id }))) got.push('profile');
+        if (A.rb[st.id] && await run('Report book ' + Y, async () => exportBlob('x', await rbPdfBlob([st.id]), 'pdf'))) got.push('report book');
+        if ((A.prog[st.id] || A.rb[st.id]) && await run('Progress ' + Y, () => ACT.progPdf({ v: st.id }))) got.push('progress');
+        const ap = typeof aprForStudent === 'function' ? aprForStudent(st.name) : null;
+        if (ap && await run('Academic performance', () => ACT.aprPdf({ id: ap.id }))) got.push('academic performance');
+        if ((st.goals || []).length && await run('ICP goals', () => ACT.goalsPdf({ v: st.id }))) got.push('ICP goals');
+        S.ar = { from: Y + '-01-01', to: Y + '-12-31', scope: 'student', ids: [st.id] };
+        if (Object.values(att).some(m => m && m[st.id]) && await run('Attendance ' + Y, () => ACT.arPdf())) got.push('attendance');
+        log.push(st.name + (c ? ' (' + c + ')' : '') + ': ' + (got.join(', ') || 'no files'));
+      }
+      folder = 'GEMS ' + Y + '/School reports/';
+      show('School reports…');
+      const sch = [['All students ' + Y, () => ACT.allStPdf()], ['Student profile summary ' + Y, () => ACT.prAllPdf()], ['Students by programme and profile ' + Y, () => ACT.countsPdf()],
+        ['Programme summary ' + Y, () => ACT.p3CardPdf({ v: 'prog' })], ['Learning profile summary ' + Y, () => ACT.p3CardPdf({ v: 'profile' })],
+        ['Academic performance ' + Y, () => ACT.aprAllPdf()], ['Student progress ' + Y, () => ACT.progAllPdf()],
+        ['Attendance ' + Y + ' all students', () => { S.ar = { from: Y + '-01-01', to: Y + '-12-31', scope: 'group', ids: DB.classes.map(x => x.id) }; return ACT.arPdf(); }],
+        ['Budget ' + Y, () => ACT.bgPdf()], ['Academic calendar ' + Y, () => ACT.calPdf()]];
+      for (const [n, f] of sch) log.push('School · ' + n + ': ' + ((await run(n, f)) ? 'saved' : 'nothing to save'));
+      folder = 'GEMS ' + Y + '/Lesson plans/';
+      for (const pl of A.plans) await run(((pl.date || '') + ' ' + (pl.title || 'Lesson plan')).trim(), () => ACT.plPdf({ v: pl.id }));
+    } finally {
+      Object.assign(DB, K); Object.assign(S, KS);
+      document.body.classList.remove('bk-run');
+      save = KF.save; render = KF.render; sbUpsert = KF.sbUpsert; exportFile = KF.exportFile; exportBlob = KF.exportBlob; window.confirm = KF.confirm;
+      if (window.gemsProgSwap) window.gemsProgSwap(keepP);
+    }
+    const txt = 'GEMS ' + Y + ' backup · Milandhoo School\nMade ' + new Date().toLocaleString('en-GB') + ' · ' + files.length + ' PDF files\n\n' + log.join('\n') + '\n';
+    files.unshift({ path: 'GEMS ' + Y + '/Contents.txt', bytes: new TextEncoder().encode(txt) });
+    return { blob: zip(files), n: files.length - 1, students: ids.length };
+  }
+
+  const bst = document.createElement('style'); bst.textContent = 'body.bk-run #toast{display:none!important}'; document.head.appendChild(bst);
+  const shut = () => document.querySelectorAll('.bk-dim,.bk-sh').forEach(e => e.remove());
+  ACT.bkOpen = () => {
+    const cy = DB.yearCur || '2026', ys = Object.keys(DB.sy || {}).filter(y => y < cy).sort().reverse();
+    if (!ys.length) return toast('There is no earlier year to save yet.');
+    shut();
+    document.body.insertAdjacentHTML('beforeend', `<div class="yr-dim bk-dim"></div><div class="yr-sh bk-sh"><div class="gr"></div><h3>🗂 Save ${esc(ys[0])} as ZIP</h3>
+      <p>Makes one ZIP file: a folder for each student with their profile, report book, progress, academic performance, ICP goals and attendance PDFs, plus a School reports folder. Use a laptop; it takes a few minutes. Enter the code to start.</p>
+      ${ys.length > 1 ? `<select id="bk_y" class="pw-in" style="letter-spacing:0;font-size:16px">${ys.map(y => `<option>${esc(y)}</option>`).join('')}</select>` : ''}
+      <input id="bk_in" class="pw-in" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••">
+      <div class="pw-err" id="bk_err"></div>
+      <button class="sd-btn" id="bk_go">Make ZIP</button>
+      <button class="sd-btn" id="bk_no" style="background:#fff;color:#1B3A7A;border:1px solid #CBD5E1;margin-top:8px">Cancel</button></div>`);
+    const i = document.getElementById('bk_in'), b = document.getElementById('bk_go'), er = document.getElementById('bk_err');
+    document.querySelector('.bk-dim').onclick = () => { if (!b.disabled) shut(); }; document.getElementById('bk_no').onclick = () => { if (!b.disabled) shut(); };
+    const go = async () => {
+      if (!i.value.trim()) { er.textContent = 'Enter the code.'; return; }
+      b.disabled = true; b.textContent = 'Checking…';
+      const chk = window.gemsCode ? await window.gemsCode(i.value) : { ok: false };
+      if (!chk.ok) { b.disabled = false; b.textContent = 'Make ZIP'; i.value = ''; er.textContent = chk.error || 'Wrong code. Try again.'; return; }
+      const Y = (document.getElementById('bk_y') || {}).value || ys[0];
+      i.style.display = 'none'; document.getElementById('bk_no').style.display = 'none'; er.style.color = '#1E3A8A';
+      const show = t => { er.textContent = t; b.textContent = 'Working… keep this page open'; };
+      try {
+        const r = await backup(Y, show);
+        show('Saving the ZIP…');
+        await exportBlob('GEMS ' + Y + ' backup', r.blob, 'zip');
+        shut(); toast('ZIP saved: ' + r.n + ' PDFs for ' + r.students + ' students');
+      } catch (e) { b.disabled = false; b.textContent = 'Try again'; er.style.color = ''; er.textContent = (e && e.message) || 'Could not make the ZIP.'; i.style.display = ''; document.getElementById('bk_no').style.display = ''; }
+      try { render(); } catch (e) { }
+    };
+    b.addEventListener('click', go); i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    setTimeout(() => i.focus(), 50);
+  };
+  window.gemsYearBackup = backup;
+  const prevMore = vMore;
+  vMore = function () {
+    const h = prevMore.apply(this, arguments);
+    if (h.includes('data-a="bkOpen"')) return h;
+    const cy = DB.yearCur || '2026', y = Object.keys(DB.sy || {}).filter(x => x < cy).sort().pop();
+    if (!y) return h;
+    const row = `<div class="mo-r" data-a="bkOpen" data-v=""><div class="mo-ic"><svg viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg></div><b>Save ${esc(y)} as ZIP</b><span class="mo-ch">›</span></div>`;
+    return h.replace('<div class="mo-sec">Settings</div><div class="mo-card">', '<div class="mo-sec">Settings</div><div class="mo-card">' + row);
+  };
 })();
 </script>
 <script>
