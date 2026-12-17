@@ -284,7 +284,8 @@
       const S3 = [['English', 'English'], ['Mathematics', 'Maths'], ['Dhivehi', 'Dhivehi'], ['Islam', 'Islam'], ['Quran', 'Quran'], ['Others', 'Other subject'], ['', 'Class teacher (all subjects)']];
       return `<div class="icks" style="max-width:460px;margin:20px auto"><h3>Open the ICP</h3><div class="mu">Type your name and choose your subject. Next time, use the same name and subject to continue your work.</div>
         <label class="ick-f"><span>Your name</span><input id="ctN" value="${E(myName())}" placeholder="e.g. Ms Lamha" autocomplete="name"></label>
-        <label class="ick-f"><span>Your subject</span><select id="ctS">${S3.map(([v, l]) => `<option value="${v}" ${mySubj() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="ick-f"><span>Your subject</span><input id="ctS" list="ctSL" value="${E(mySubj())}" placeholder="Type or choose, e.g. English" autocomplete="off"><datalist id="ctSL">${S3.filter(([v]) => v).map(([v]) => `<option value="${v}">`).join('')}</datalist></label>
+        <div class="mu" style="margin-top:4px">English, Mathematics and Dhivehi have the national curriculum to choose indicators from. For another subject, type its name.</div>
         ${M.err ? `<div class="ick-note" style="background:#FDECEC;border-color:#F5C2C2;color:#991B1B">${E(M.err)}</div>` : ''}
         <button class="ick-btn w" style="margin-top:12px" data-c="join" ${M.busy ? 'disabled' : ''}>${M.busy ? 'Opening…' : 'Open ICP'}</button></div>`;
     }
@@ -315,7 +316,10 @@
       const c = b.dataset.c, val = id => ((el.querySelector('#' + id) || {}).value || '').trim();
       if (c === 'saveNow') { M.dirty = true; return save(); }
       if (c === 'join') {
-        const nm = val('ctN'), sj = (el.querySelector('#ctS') || {}).value || '';
+        const nm = val('ctN'); let sj = val('ctS').replace(/\s+/g, ' ');
+        const known = { english: 'English', maths: 'Mathematics', math: 'Mathematics', mathematics: 'Mathematics', dhivehi: 'Dhivehi', islam: 'Islam', quran: 'Quran', "qur'an": 'Quran' };
+        sj = known[sj.toLowerCase()] || sj;
+        if (!sj) { M.err = 'Type or choose your subject.'; return draw(); }
         if (nm.length < 2) { M.err = 'Type your name.'; return draw(); }
         try { localStorage.setItem(NK, nm); localStorage.setItem(SK, sj); } catch (x) { }
         M.busy = true; M.err = ''; draw();
