@@ -366,3 +366,8 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 -- 2026-12-17 migration icpkit_foundation_stage: ks_of(student) gives 0 for LKG/UKG/KG classes, else key stage 1-4; key stage functions use it; ks_create allows 0 ('Foundation stage').
 
 -- 2026-12-17 migration icpkit_share_save_null_safe: empty medical/text parts no longer turn the whole ICP into null on save (fixes 'null value in column data' for ICPs started from a key stage link); never writes an empty ICP.
+
+-- 2026-12-18: delete a student from the current year only (app sets left_in); bot reminder skips leavers
+-- gems_tg_remind: "s.id not in (select id from gems_removed_students)" now also requires
+--   coalesce(nullif(s.left_in,''),'9999') > (current year from gems_indicator_years '_current')
+-- data fix: Ahmed Naaf, Aina binth Ismail, Hawwa Maya Rasheed brought back from their 2026 record with left_in = '2027'

@@ -8799,6 +8799,8 @@ async function aprAfterPull() {
   if (!sbActive()) return;
   let cloudRows = [];
   try { cloudRows = (await sbReq('/rest/v1/' + SB_REMOVED + '?select=id,name')) || []; } catch (e) { return; }
+  const cloudIds = new Set(cloudRows.map(r => r.id));
+  DB.removedStudents = aprRemovedLocal().filter(r => !r.synced || cloudIds.has(r.id));   // restored in the cloud: forget it here too
   const local = aprRemovedLocal();
   for (const rec of local) {
     if (!rec.synced) { try { await aprCloudRemove(rec); rec.synced = true; } catch (e) { } }
@@ -14911,13 +14913,13 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261218011500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261218011500" defer></script>
-<script src="icp/icp-word-template.js?v=20261218011500" defer></script>
-<script src="icp/icp-texts.js?v=20261218011500" defer></script>
-<script src="icp/worksheets.js?v=20261218011500" defer></script>
-<script src="icp/icp-kit.js?v=20261218011500" defer></script>
-<script src="icp/icp-share.js?v=20261218011500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261218014500" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261218014500" defer></script>
+<script src="icp/icp-word-template.js?v=20261218014500" defer></script>
+<script src="icp/icp-texts.js?v=20261218014500" defer></script>
+<script src="icp/worksheets.js?v=20261218014500" defer></script>
+<script src="icp/icp-kit.js?v=20261218014500" defer></script>
+<script src="icp/icp-share.js?v=20261218014500" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* ==================== Light and dark mode (More → Appearance), saved on this phone ==================== */
@@ -14977,7 +14979,7 @@ html.gm-dark .hm-hero img,html.gm-dark .sp-h3 img,html.gm-dark .at-sum img{filte
 </script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261218011500';
+window.GEMS_VER = '20261218014500';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
@@ -15004,6 +15006,33 @@ window.GEMS_VER = '20261218011500';
 })();
 </script>
 <script>
+/* ==================== Delete a student from this year only: earlier years keep the student, their record and attendance ==================== */
+(function () {
+  const hard = ACT.stDel;
+  const yNow = () => DB.yearCur || '2026';
+  window.gemsStPast = id => { const y = yNow(); return Object.keys(DB.sy || {}).filter(k => k < y && DB.sy[k] && DB.sy[k][id]).sort(); };
+  ACT.stDel = d => {
+    const st = DB.students.find(x => x.id === d.v); if (!st) return;
+    const past = window.gemsStPast(st.id), y = yNow();
+    if (!past.length || (typeof yPast === 'function' && yPast())) return hard(d);
+    if (!confirm('Delete ' + st.name + ' from ' + y + '? ' + past.join(', ') + ' stays as it is.')) return;
+    st.leftIn = y;
+    for (const k in DB.att) if (k.startsWith(y + '-') && DB.att[k]) delete DB.att[k][st.id];
+    if (DB.sy && DB.sy[y]) delete DB.sy[y][st.id];
+    save();
+    if (typeof sbActive === 'function' && sbActive()) {
+      const id = encodeURIComponent(st.id);
+      sbUpsert('gems_students', [sbStudentRow(st)], 'id')
+        .then(() => sbReq('/rest/v1/gems_student_years?id=eq.' + encodeURIComponent(y + '|' + st.id), { method: 'DELETE' }))
+        .then(() => sbReq('/rest/v1/gems_attendance?student_id=eq.' + id + '&date=gte.' + y + '-01-01', { method: 'DELETE' }))
+        .catch(() => toast('Saved on this phone. It will go to the cloud when online.'));
+    }
+    if (Array.isArray(S.stack) && S.stack.length) S.stack.pop();
+    S.draft = null; toast(st.name + ' deleted from ' + y + ' · still in ' + past[past.length - 1]); render();
+  };
+})();
+</script>
+<script>
 /* ==================== Delete a student: only with the code (checked on the server) ==================== */
 (function () {
   const prev = ACT.stDel;
@@ -15012,7 +15041,9 @@ window.GEMS_VER = '20261218011500';
     const st = DB.students.find(x => x.id === d.v); if (!st) return;
     shut();
     document.body.insertAdjacentHTML('beforeend', `<div class="yr-dim sd-del-dim"></div><div class="yr-sh sd-del-sh"><div class="gr"></div><h3>🔒 Delete student</h3>
-      <p>This deletes <b>${esc(st.name)}</b>${clsName(st.cls) ? ' (' + esc(clsName(st.cls)) + ')' : ''} and their attendance. Enter the code to delete.</p>
+      <p>${(() => { const pa = window.gemsStPast ? window.gemsStPast(st.id) : [], y = DB.yearCur || '2026'; return pa.length
+        ? `This deletes <b>${esc(st.name)}</b>${clsName(st.cls) ? ' (' + esc(clsName(st.cls)) + ')' : ''} from <b>${esc(y)}</b> only. Their ${esc(pa.join(', '))} record and attendance stay. Enter the code to delete.`
+        : `This deletes <b>${esc(st.name)}</b>${clsName(st.cls) ? ' (' + esc(clsName(st.cls)) + ')' : ''} and their attendance. Enter the code to delete.`; })()}</p>
       <input id="sdd_in" class="pw-in" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••">
       <div class="pw-err" id="sdd_err"></div>
       <button class="sd-btn" id="sdd_go" style="background:#B91C1C">Delete student</button>
@@ -15027,7 +15058,8 @@ window.GEMS_VER = '20261218011500';
       shut();
       const c0 = window.confirm; window.confirm = () => true;
       try { prev(d); } finally { window.confirm = c0; }
-      if (!DB.students.some(x => x.id === d.v)) {
+      if (!DB.students.some(x => x.id === d.v && !(x.leftIn && x.leftIn <= (DB.yearCur || '2026')))) {
+        if (DB.students.some(x => x.id === d.v)) return;   // deleted from this year only: the toast is already shown
         toast(st.name + ' deleted');
         if (Array.isArray(S.stack) && String(S.stack[S.stack.length - 1] || '').indexOf(d.v) >= 0) S.stack.pop();
         render();
