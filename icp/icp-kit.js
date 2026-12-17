@@ -318,11 +318,13 @@
         b.i1 = letterInd(b.i1, dv); if (b.i2) b.i2 = letterInd(b.i2, dv);
         const ind = [b.i1, b.o1, b.i2, b.o2].map(x => String(x || '')).join('\n'), sig = (dv ? 'dv:' : 'en:') + h(ind);
         const fresh = b._ind !== sig && b._ind !== (dv ? 'dv:' : 'en:') + h(raw);
-        const G = dv ? genDV(b) : genEN(b); b._auto = b._auto || {};
-        ['crit', 'proc', 'meth'].forEach(k => {
-          const t = String(b[k] || ''), wasAuto = b._auto[k] != null && b._auto[k] === h(t);
-          if (!t.trim() || isOld(k, t) || wasAuto || (fresh && TH.test(t) !== dv)) { b[k] = G[k]; b._auto[k] = h(G[k]); }
-        });
+        if (!HAND) {
+          const G = dv ? genDV(b) : genEN(b); b._auto = b._auto || {};
+          ['crit', 'proc', 'meth'].forEach(k => {
+            const t = String(b[k] || ''), wasAuto = b._auto[k] != null && b._auto[k] === h(t);
+            if (!t.trim() || isOld(k, t) || wasAuto || (fresh && TH.test(t) !== dv)) { b[k] = G[k]; b._auto[k] = h(G[k]); }
+          });
+        }
         b._ind = sig; b._autoV = 4;
       });
     } catch (e) { console.warn('ICP Kit: automatic text', e); }
@@ -379,7 +381,7 @@
         if (per === 2 && B0 && !B) i--;
         const p = prev[sj + '|' + oKey(A.o) + '|' + (A.who || '')] || prev[sj + '|' + oKey(A.o)] || {}, dv = sj === 'Dhivehi';
         const b = { auto: 1, subj: sj, grade: A.gl, person: A.who || p.person || person, o1: A.o, i1: dv ? A.ind.join('\n') : A.ind.map(t => '• ' + t).join('\n'), o2: B ? B.o : '', i2: B ? B.ind.map(t => '• ' + t).join('\n') : '', no2: !B };
-        ['crit', 'proc', 'meth'].forEach(k => { b[k] = (p[k] || '').trim() ? p[k] : (dv ? SYNC_DV[k] : DEF[k]); });
+        ['crit', 'proc', 'meth'].forEach(k => { b[k] = (p[k] || '').trim() ? p[k] : HAND ? '' : (dv ? SYNC_DV[k] : DEF[k]); });
         if (p._auto) { b._auto = Object.assign({}, p._auto); b._autoV = p._autoV; }
         blocks.push(b);
       }
@@ -397,6 +399,7 @@
 
   /* ---------------- Word file (official ICP form) ---------------- */
   let OPT = { school: '', logo: '' };
+  let HAND = false;   // mainstream teacher page: criteria, procedures and method are typed by hand (no automatic text)
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = t[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }; })();
   const streamTo = async (bytes, S2) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(S2)).arrayBuffer());
   async function unzip(u8) {
@@ -705,7 +708,7 @@
     if (typeof el === 'string') el = document.querySelector(el);
     if (!el) throw new Error('ICP Kit: element not found');
     opt = Object.assign({ school: {}, teacher: {}, student: {} }, opt || {});
-    injectCss();
+    injectCss(); HAND = !!opt.handText;
     learn(opt.icp); let o = norm0(opt.icp || create(opt.student, opt), opt);
     if (o.goals.length && !o.outs.some(b => b.auto)) syncGoals(o, { person: opt.teacher.name });
     autoFill(o);
@@ -745,7 +748,7 @@
         ${F('info.regProg', 'Registered Inclusive Education Program', 'ރަޖިސްޓްރީ ކުރެވިފައިވާ އިންކްލޫސިވް އެޑިޔުކޭޝަން ޕްރޮގްރާމް')}${F('info.altProg', 'Alternative Inclusive Education Program / Inclusion Support Program')}${F('info.devDate', 'ICP developed date', 'އައިސީޕީ ހެދުނު ތާރީޚް', 'date')}`;
       const sec3 = `<div class="ick-note" style="margin-top:4px">Tap once for <b>Diagnosed</b>, again for <b>Suspected</b> (referral by inclusion committee), again to clear.</div><div class="ick-cats">${CATS.map((c, i) => { const v = o.cats[i] || ''; return `<button class="ick-cat ${v}" data-k="cat" data-v="${i}"><span><b>${E(c[0])}</b>${c[1] ? `<i class="dv">${E(c[1])}</i>` : ''}</span><em>${v === 'D' ? 'Diagnosed' : v === 'S' ? 'Suspected' : '—'}</em></button>`; }).join('')}</div>${F('catOther', 'Others (describe)', 'އެހެނިހެން')}`;
       const lockS = opt.subject ? String(opt.subject).toLowerCase() : '', mineOut = x => !lockS || String(x.subj || '').toLowerCase() === lockS, nOut = o.outs.filter(mineOut).length, nOther = o.outs.length - nOut;
-      const outs = o.outs.map((x, i) => !mineOut(x) ? '' : `<div class="ick-out"><div class="hd"><b>Goal ${i + 1} · ${E(x.subj || '')}<small>${E(String(x.o1 || 'No outcome yet').split('\n').pop().slice(0, 90))}</small></b><button class="ick-btn g sm ${U.arm === 'o' + i ? 'ick-arm' : ''}" data-k="outDel" data-v="${i}">${U.arm === 'o' + i ? 'Tap again to remove' : 'Remove goal'}</button></div>
+      const outs = o.outs.map((x, i) => !mineOut(x) ? '' : `<div class="ick-out"><div class="hd"><b>Goal ${i + 1} · ${E(x.subj || '')}<small>${E(String(x.o1 || 'No outcome yet').split('\n').pop().slice(0, 90))}</small></b><button class="ick-btn g sm ${U.arm === 'o' + i ? 'ick-arm' : ''}" data-k="outDel" data-v="${i}">${U.arm === 'o' + i ? 'Tap again to remove' : 'Remove goal'}</button></div>${opt.rowPick && (!x.subj || SUBJ4.includes(x.subj)) ? `<button class="ick-btn w" style="margin:4px 0 10px" data-k="pkRow" data-v="${i}">${String(x.i1 || '').trim() ? '＋ Choose more indicators' : '＋ Choose indicators'}</button>` : ''}
         <div class="ick-g3"><label class="ick-f"><span>Subject <i class="dv" style="display:inline">މާއްދާ</i></span><select data-f="outs.${i}.subj">${(lockS ? [opt.subject] : OSUBJ.concat(OSUBJ.includes(x.subj) || !x.subj ? [] : [x.subj])).map(s => `<option ${x.subj === s ? 'selected' : ''}>${E(s)}</option>`).join('')}</select></label>${F(`outs.${i}.grade`, 'Outcome derived grade')}${F(`outs.${i}.person`, 'Responsible person')}</div>
         ${OF.filter(([k]) => !(x.no2 && (k === 'o2' || k === 'i2'))).map(([k, l, d]) => F(`outs.${i}.${k}`, l, d, 'ta') + ((k === 'i1' || k === 'i2') ? chips(x, k) : '') + (k === 'i1' && !x.auto ? (x.no2 ? `<button class="ick-btn g w" style="margin:8px 0" data-k="o2Add" data-v="${i}">+ Add outcome 2 and indicators</button>` : '') : '')).join('')}</div>`).join('');
       const canPick = !opt.subject || SUBJ4.includes(opt.subject);
@@ -876,6 +879,7 @@
       indDel: d => { removeIndicator(o, d.v); changed(); draw(); },
       sign: d => sign(+d.v),
       sigDel: d => { if (!confirm('Remove this signature?')) return; delete o.team[+d.v].sig; delete o.team[+d.v].sigAt; changed(); draw(); },
+      pkRow: d => { const x = o.outs[+d.v] || {}; A.pk(); if (U.pk && SUBJ4.includes(x.subj) && (!opt.subject || x.subj === opt.subject)) { U.pk.subj = x.subj; draw(); } },
       pk: () => { if (opt.subject && !SUBJ4.includes(opt.subject)) return toast('There is no curriculum list for ' + opt.subject + '. Tap Add goal in part 7.'); const mx = maxG(); U.pk = { subj: opt.subject || 'English', g: mx == null ? '1' : mx === 0 ? 'Foundation' : String(Math.min(6, mx)), q: '', sel: [], open: {}, tab: 'cur' }; U.view = 'picker'; draw(); topOf(); },
       pkClose: () => { U.view = 'form'; U.pk = null; draw(); },
       pkSubj: d => { if (opt.subject && d.v !== opt.subject) return; U.pk.subj = d.v; U.pk.open = {}; draw(); }, pkTab: d => { U.pk.tab = d.v; draw(); },
