@@ -7747,13 +7747,17 @@ function ncStuGrade() {
 }
 function ncEnsure(key) {
   const id = 'nc:' + key; DB.custom = DB.custom || [];
+  { const o0 = (window.ICPKIT_CURRICULUM || []).find(x => x.id === key.split('#')[0]); if (o0 && !ncAllowed(o0.g) && !(S.draft && (S.draft.goals || []).includes(id))) { toast('Higher grades are locked for this student.'); return null; } }
   if (DB.custom.some(x => x.id === id)) return id;
   const [oid, i] = key.split('#'), o = (window.ICPKIT_CURRICULUM || []).find(x => x.id === oid);
   if (!o || !o.ind || o.ind[+i] == null) return null;
   DB.custom.push({ id, subj: o.s, text: ncClean(o.ind[+i]), outcome: ncClean(o.o), code: o.c || '', grade: o.g, nc: key });
   return id;
 }
+const ncRank = g => NC_GR.findIndex(x => x[0] === String(g));
+const ncAllowed = g => ncRank(g) >= 0 && ncRank(g) <= ncRank(ncStuGrade());   // the student's grade and lower; higher grades are locked
 function ncPicker(sub) {
+  if (S.ncG && !ncAllowed(S.ncG)) S.ncG = null;
   if (!window.ICPKIT_CURRICULUM) return '<div class="sub" style="padding:8px 0">The national curriculum is still loading…</div>';
   const g = S.ncG || ncStuGrade(), have = new Set((S.draft && S.draft.goals) || []), q = String(S.ncQ || '').toLowerCase().trim();
   const outs = ICPKIT_CURRICULUM.filter(o => o.g === g && o.s === sub && (o.ind || []).length && (!q || (o.o + ' ' + o.ind.join(' ')).toLowerCase().includes(q)));
@@ -7769,7 +7773,7 @@ function ncPicker(sub) {
         ? `<label class="gi" dir="rtl" lang="dv" style="flex-direction:row-reverse;text-align:right;justify-content:flex-start;padding:6px 10px"><input type="checkbox" data-a="ncTog" data-v="${esc(k)}" ${on ? 'checked' : ''}><span class="dv" style="text-align:right;font-family:'Noto Sans Thaana',Figtree,sans-serif;line-height:1.9">${esc(ncClean(t))}</span></label>`
         : `<label class="gi" style="padding:6px 10px"><input type="checkbox" data-a="ncTog" data-v="${esc(k)}" ${on ? 'checked' : ''}><span>${esc(ncClean(t))}</span></label>`; }).join('')}</div>`;
   }).join('') || `<div class="sub" style="padding:8px 0">No ${esc(sub)} outcomes for ${NC_GR.find(x => x[0] === g)[1]}${q ? ' match the search' : ''}.</div>`;
-  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px">${NC_GR.map(([v, l]) => `<button class="chip ${v === g ? 'on' : ''}" data-a="ncG" data-v="${v}">${l}${v === stG ? ' ★' : ''}</button>`).join('')}</div>
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px">${NC_GR.map(([v, l]) => ncAllowed(v) ? `<button class="chip ${v === g ? 'on' : ''}" data-a="ncG" data-v="${v}">${l}${v === stG ? ' ★' : ''}</button>` : `<button class="chip" disabled title="Higher than the student's grade" style="opacity:.45;cursor:not-allowed">🔒 ${l}</button>`).join('')}</div>
     <input id="ncQ" placeholder="Search outcome or indicator" value="${esc(S.ncQ || '')}" style="width:100%;margin-bottom:8px">
     <div class="sub" style="font-size:12px;margin-bottom:6px">★ the student's grade · ${outs.length} outcomes · ${outs.reduce((n, o) => n + o.ind.length, 0)} indicators</div>${body}`;
 }
@@ -7786,7 +7790,7 @@ function ncPicker(sub) {
   };
 })();
 ACT.gpSrc = d => { keepForm(); S.gpSrc = d.v; S.gpOpen = 1; render(); };
-ACT.ncG = d => { keepForm(); S.ncG = d.v; S.gpOpen = 1; render(); };
+ACT.ncG = d => { if (!ncAllowed(d.v)) { toast('Higher grades are locked for this student.'); return; } keepForm(); S.ncG = d.v; S.gpOpen = 1; render(); };
 ACT.ncTog = d => { const id = ncEnsure(d.v); if (!id) return; save(); S.gpOpen = 1; ACT.goalTog({ v: id }); };
 ACT.ncAll = d => {
   const o = (window.ICPKIT_CURRICULUM || []).find(x => x.id === d.v); if (!o || !S.draft) return;
@@ -14860,17 +14864,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217151500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217151500" defer></script>
-<script src="icp/icp-word-template.js?v=20261217151500" defer></script>
-<script src="icp/icp-texts.js?v=20261217151500" defer></script>
-<script src="icp/worksheets.js?v=20261217151500" defer></script>
-<script src="icp/icp-kit.js?v=20261217151500" defer></script>
-<script src="icp/icp-share.js?v=20261217151500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217152000" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217152000" defer></script>
+<script src="icp/icp-word-template.js?v=20261217152000" defer></script>
+<script src="icp/icp-texts.js?v=20261217152000" defer></script>
+<script src="icp/worksheets.js?v=20261217152000" defer></script>
+<script src="icp/icp-kit.js?v=20261217152000" defer></script>
+<script src="icp/icp-share.js?v=20261217152000" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261217151500';
+window.GEMS_VER = '20261217152000';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
