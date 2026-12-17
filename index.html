@@ -8,6 +8,7 @@
 <title>GEMS</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<script>/* light / dark mode, set before the page draws */(function(){try{var m=localStorage.getItem('gems_mode')||'light',d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('gm-dark');}catch(e){}})();</script>
 <style>
 :root{
   --navy:#0A2F72; --deep:#061A44; --blue:#1F5BC4; --sky:#3EC5F0; --cyan:#22B5DC;
@@ -14910,17 +14911,73 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261218001500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261218001500" defer></script>
-<script src="icp/icp-word-template.js?v=20261218001500" defer></script>
-<script src="icp/icp-texts.js?v=20261218001500" defer></script>
-<script src="icp/worksheets.js?v=20261218001500" defer></script>
-<script src="icp/icp-kit.js?v=20261218001500" defer></script>
-<script src="icp/icp-share.js?v=20261218001500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261218011500" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261218011500" defer></script>
+<script src="icp/icp-word-template.js?v=20261218011500" defer></script>
+<script src="icp/icp-texts.js?v=20261218011500" defer></script>
+<script src="icp/worksheets.js?v=20261218011500" defer></script>
+<script src="icp/icp-kit.js?v=20261218011500" defer></script>
+<script src="icp/icp-share.js?v=20261218011500" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
+/* ==================== Light and dark mode (More → Appearance), saved on this phone ==================== */
+(function () {
+  const css = `html.gm-dark{filter:invert(.93) hue-rotate(180deg);background:#fff}
+html.gm-dark img,html.gm-dark video,html.gm-dark canvas,html.gm-dark picture,html.gm-dark iframe,html.gm-dark [style*="background-image"],html.gm-dark .no-inv{filter:invert(1) hue-rotate(180deg)}
+html.gm-dark .hm-hero,html.gm-dark .sp-h3,html.gm-dark .at-sum,html.gm-dark #toast,html.gm-dark .gm-keep{filter:invert(1) hue-rotate(180deg) brightness(.92)}
+html.gm-dark .hm-hero img,html.gm-dark .sp-h3 img,html.gm-dark .at-sum img{filter:none}
+@media print{html.gm-dark{filter:none}html.gm-dark *{filter:none!important}}
+.gm-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#EEF1F6;border-radius:13px;padding:4px;margin:2px 14px 14px}
+.gm-seg button{border:0;background:transparent;border-radius:10px;padding:9px 0;font-size:13px;font-weight:700;color:#64748B;display:flex;align-items:center;justify-content:center;gap:6px}
+.gm-seg button.on{background:#fff;color:#0F172A;box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.gm-seg svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gm-note{font-size:12px;color:#64748B;padding:12px 14px 6px}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const mode = () => { try { return localStorage.getItem('gems_mode') || 'light'; } catch (e) { return 'light'; } };
+  const apply = () => {
+    const m = mode(), dark = m === 'dark' || (m === 'auto' && mq && mq.matches);
+    document.documentElement.classList.toggle('gm-dark', dark);
+  };
+  /* big navy cards stay navy in dark mode (they are already dark) */
+  const lum = c => { const m = String(c).match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/); if (!m || (m[4] !== undefined && +m[4] < .5)) return 999; return (+m[1] * 299 + +m[2] * 587 + +m[3] * 114) / 1000; };
+  let tk = 0;
+  const keep = () => {
+    tk = 0; if (!document.documentElement.classList.contains('gm-dark')) return;
+    const main = document.getElementById('main'); if (!main) return;
+    main.querySelectorAll('*').forEach(e => {
+      if (e.offsetWidth < 120 || e.offsetHeight < 40 || e.matches('.hm-hero,.sp-h3,.at-sum') || (e.parentElement && e.parentElement.closest('.gm-keep,.hm-hero,.sp-h3,.at-sum'))) return;
+      const c = getComputedStyle(e); let L = lum(c.backgroundColor);
+      if (L === 999 && c.backgroundImage.includes('gradient')) { const g = c.backgroundImage.match(/rgba?\([^)]+\)/); if (g) L = lum(g[0]); }
+      if (L < 90) e.classList.add('gm-keep');
+    });
+  };
+  const later = () => { if (!tk) tk = requestAnimationFrame(keep); };
+  if (typeof render === 'function') { const r0 = render; render = function () { const x = r0.apply(this, arguments); later(); return x; }; }
+  window.gemsApplyMode = apply;
+  if (mq && mq.addEventListener) mq.addEventListener('change', () => { apply(); later(); });
+  apply();
+  const IC = {
+    light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    dark: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    auto: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>'
+  };
+  ACT.gmMode = d => { try { localStorage.setItem('gems_mode', d.v); } catch (e) { } apply(); render(); later(); toast(d.v === 'dark' ? 'Dark mode on' : d.v === 'light' ? 'Light mode on' : 'Follows your phone setting'); };
+  const prevMore = vMore;
+  vMore = function () {
+    const h = prevMore.apply(this, arguments);
+    if (h.includes('class="gm-seg"')) return h;
+    const m = mode();
+    const b = (v, l) => `<button class="${m === v ? 'on' : ''}" data-a="gmMode" data-v="${v}"><svg viewBox="0 0 24 24">${IC[v]}</svg>${l}</button>`;
+    const card = `<div class="mo-sec">Appearance</div><div class="mo-card"><div class="gm-note">Choose how GEMS looks on this phone.</div><div class="gm-seg">${b('light', 'Light')}${b('dark', 'Dark')}${b('auto', 'Auto')}</div></div>`;
+    const i = h.indexOf('<div class="mo-sec">Settings</div>');
+    return i < 0 ? h + card : h.slice(0, i) + card + h.slice(i);
+  };
+})();
+</script>
+<script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261218001500';
+window.GEMS_VER = '20261218011500';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
