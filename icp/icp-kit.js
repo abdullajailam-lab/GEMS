@@ -374,7 +374,7 @@
         if (gi[key] == null) { gi[key] = groups.length; groups.push({ o: otext, gl, ind: [], who }); }
         groups[gi[key]].ind.push(x.text);
       });
-      const per = sj === 'Dhivehi' ? 1 : 2;
+      const per = (sj === 'Dhivehi' || HAND) ? 1 : 2;   // mainstream teacher page: one table per outcome
       groups.sort((a, b) => (a.who ? 1 : 0) - (b.who ? 1 : 0));
       for (let i = 0; i < groups.length; i += per) {
         const A = groups[i], B0 = per === 2 ? groups[i + 1] : null, B = B0 && B0.who === A.who ? B0 : null;
