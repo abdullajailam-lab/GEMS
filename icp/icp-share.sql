@@ -354,3 +354,5 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 -- 2026-12-15 icpkit_medical_class_teacher_section: mainstream teachers can fill part 2 again;
 --   their points go under the one heading "According to the class Teacher/s:" (put_ct_lines),
 --   replacing only that teacher's own earlier points. Parts 3 and 9 stay hidden/blocked.
+
+-- 2026-12-17 migrations icpkit_one_link_per_student + icpkit_share_list_link_of: shares.link_of; link_join(code, pin, name, subject) gives each teacher their own entry under the student's link; session_share also checks the link; share_create does not count teachers' entries; share_list returns link_of.
