@@ -14267,7 +14267,7 @@ ACT.rbSign = d => {
         studentId: sid,
         onLoad: () => pullRemote(),
         classTeacherPage: location.origin + '/icp/class-teacher.html',
-        ks: (() => { const st = DB.students.find(x => x.id === sid), m = st && /^\s*(?:grade\s*)?(\d{1,2})/i.exec(clsName(st.cls) || ''), g = m ? +m[1] : 0; return g >= 1 && g <= 3 ? 1 : g <= 6 && g >= 4 ? 2 : g <= 8 && g >= 7 ? 3 : g <= 10 && g >= 9 ? 4 : 0; })()
+        ks: (() => { const st = DB.students.find(x => x.id === sid), m = st && /^\s*(?:grade\s*)?(\d{1,2})/i.exec(clsName(st.cls) || ''), g = m ? +m[1] : 0; if (st && /^\s*(lkg|ukg|kg|nursery|pre|foundation)/i.test(clsName(st.cls) || '')) return 0; return g >= 1 && g <= 3 ? 1 : g <= 6 && g >= 4 ? 2 : g <= 8 && g >= 7 ? 3 : g <= 10 && g >= 9 ? 4 : null; })()
       });
     }
     const kitBox = host.querySelector('.gi-kit'); kitBox.innerHTML = '';
@@ -14332,14 +14332,16 @@ ACT.rbSign = d => {
   const qMatch = s => { const q = String(S.icpQ || '').toLowerCase().trim(); return !q || (s.name + ' ' + clsName(s.cls) + ' ' + ((tchOf(s.tch) || {}).name || '')).toLowerCase().includes(q); };
   const byCls = (x, y) => (clsName(x.cls) || '').localeCompare(clsName(y.cls) || '') || x.name.localeCompare(y.name);
   /* ---------- Key stage links for mainstream teachers (one link per key stage, not per student) ---------- */
-  const KSI = [[1, 'Grades 1–3'], [2, 'Grades 4–6'], [3, 'Grades 7–8'], [4, 'Grades 9–10']];
+  const KSI = [[0, 'LKG & UKG'], [1, 'Grades 1–3'], [2, 'Grades 4–6'], [3, 'Grades 7–8'], [4, 'Grades 9–10']];
+  const ksName = n => +n === 0 ? 'Foundation stage' : 'Key stage ' + n;
+  const ksIdx = n => KSI.findIndex(x => x[0] === +n);
   const KS = { list: null, busy: false, arm: '', t: 0 };
   async function ksLoad(force) {
     if (KS.busy || (!force && KS.list && Date.now() - KS.t < 60000) || !(typeof sbActive === 'function' && sbActive())) return;
     KS.busy = true;
     try {
       let r = await sbReq('/rest/v1/rpc/icpkit_ks_list', { method: 'POST', body: {} }); r = Array.isArray(r) ? r : [];
-      const miss = [1, 2, 3, 4].filter(n => !((r.find(x => x.ks === n) || {}).link));
+      const miss = [0, 1, 2, 3, 4].filter(n => !((r.find(x => x.ks === n) || {}).link));
       if (miss.length && !KS.made) { KS.made = 1; for (const n of miss) { try { await sbReq('/rest/v1/rpc/icpkit_ks_create', { method: 'POST', body: { ks: n, days: 180 } }); } catch (e) { } } r = await sbReq('/rest/v1/rpc/icpkit_ks_list', { method: 'POST', body: {} }); r = Array.isArray(r) ? r : []; }
       KS.list = r; KS.t = Date.now(); KS.err = '';
     }
@@ -14350,20 +14352,20 @@ ACT.rbSign = d => {
   function ksCard() {
     ksLoad();
     const rows = KSI.map(([n, g]) => { const r = (KS.list || []).find(x => x.ks === n) || {}, L = r.link;
-      return `<div style="padding:12px 0;border-top:1px solid #E2E8F0"><div><b>Key stage ${n}</b> <span class="sub" style="font-size:12.5px">· ${g}</span><div class="sub" style="font-size:12px">${r.students || 0} student${r.students === 1 ? '' : 's'} · ${r.icps || 0} ICP${r.icps === 1 ? '' : 's'}${L ? ` · ${r.teachers || 0} teacher${r.teachers === 1 ? '' : 's'} · opened ${L.uses || 0} times` : ''}</div></div>
+      return `<div style="padding:12px 0;border-top:1px solid #E2E8F0"><div><b>${ksName(n)}</b> <span class="sub" style="font-size:12.5px">· ${g}</span><div class="sub" style="font-size:12px">${r.students || 0} student${r.students === 1 ? '' : 's'} · ${r.icps || 0} ICP${r.icps === 1 ? '' : 's'}${L ? ` · ${r.teachers || 0} teacher${r.teachers === 1 ? '' : 's'} · opened ${L.uses || 0} times` : ''}</div></div>
         ${L ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="sd-btn" style="width:auto;padding:7px 14px;background:#229ED9;border-color:#229ED9" data-a="ksTg" data-v="${n}">Telegram</button><button class="sd-btn" style="width:auto;padding:7px 14px;background:#7360F2;border-color:#7360F2" data-a="ksVb" data-v="${n}">Viber</button><button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#1B3A7A;border:1px solid #1B3A7A" data-a="ksCopy" data-v="${n}">Copy link</button>${L.mine ? `<button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#64748B;border:1px solid #CBD5E1" data-a="ksNew" data-v="${n}">${KS.arm === 'n' + n ? 'Tap again: old link stops' : 'New link'}</button>` : ''}</div>` : `<div class="sub" style="margin-top:6px">${KS.busy ? 'Making the link…' : 'Link not ready. Tap Refresh.'}</div>`}</div>`; }).join('');
-    return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Links for mainstream teachers</b><button class="chip" data-a="ksRefresh">Refresh</button></div><div class="sub" style="font-size:12.5px;margin-top:2px">One link for each key stage. A teacher opens it, types their name and subject, chooses any student of those grades and fills that ICP. If the student has no ICP yet, it is started with the student's details.</div>
+    return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Links for mainstream teachers</b><button class="chip" data-a="ksRefresh">Refresh</button></div><div class="sub" style="font-size:12.5px;margin-top:2px">One link for each stage (Foundation and Key stages 1–4). A teacher opens it, types their name and subject, chooses any student of those grades and fills that ICP. If the student has no ICP yet, it is started with the student's details.</div>
       ${KS.err ? `<div class="sub" style="color:#B91C1C;margin-top:6px">${esc(KS.err)}</div>` : ''}${KS.list ? rows : '<div class="sub" style="margin-top:8px">Loading…</div>'}</div>`;
   }
   const ksL = n => ((KS.list || []).find(x => x.ks === +n) || {}).link;
   ACT.ksRefresh = () => { KS.made = 0; ksLoad(true); };
-  const ksMsg = n => 'ICPs for Key stage ' + n + ' (' + KSI[n - 1][1] + '). Open the link, type your name and subject, choose a student and fill the ICP.';
+  const ksMsg = n => 'ICPs for ' + ksName(n) + ' (' + KSI[ksIdx(n)][1] + '). Open the link, type your name and subject, choose a student and fill the ICP.';
   ACT.ksTg = d => { const L = ksL(d.v); if (!L) return; const u = 'https://t.me/share/url?url=' + encodeURIComponent(ksUrl(L)) + '&text=' + encodeURIComponent(ksMsg(+d.v)); if (!window.open(u, '_blank')) location.href = u; };
   ACT.ksVb = d => { const L = ksL(d.v); if (!L) return; const t = ksMsg(+d.v) + '\n' + ksUrl(L); try { navigator.clipboard && navigator.clipboard.writeText(t).catch(() => { }); } catch (e) { } location.href = 'viber://forward?text=' + encodeURIComponent(t); setTimeout(() => toast('If Viber did not open, the link is copied. Paste it in Viber.'), 1500); };
-  ACT.ksMake = async d => { try { await sbReq('/rest/v1/rpc/icpkit_ks_create', { method: 'POST', body: { ks: +d.v, days: 180 } }); toast('Key stage ' + d.v + ' link made'); } catch (e) { toast('Could not make the link. Check the internet.'); } ksLoad(true); };
+  ACT.ksMake = async d => { try { await sbReq('/rest/v1/rpc/icpkit_ks_create', { method: 'POST', body: { ks: +d.v, days: 180 } }); toast(ksName(d.v) + ' link made'); } catch (e) { toast('Could not make the link. Check the internet.'); } ksLoad(true); };
   ACT.ksCopy = async d => { const L = ksL(d.v); if (!L) return; const u = ksUrl(L); try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch (e) { prompt('Copy this link:', u); } };
-  ACT.ksSend = async d => { const L = ksL(d.v); if (!L) return; const u = ksUrl(L), t = 'ICPs for Key stage ' + d.v + ' (' + KSI[d.v - 1][1] + '). Open the link, type your name and subject, choose a student and fill the ICP.';
-    if (navigator.share) { try { await navigator.share({ title: 'ICPs · Key stage ' + d.v, text: t, url: u }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  ACT.ksSend = async d => { const L = ksL(d.v); if (!L) return; const u = ksUrl(L), t = 'ICPs for ' + ksName(d.v) + ' (' + KSI[ksIdx(d.v)][1] + '). Open the link, type your name and subject, choose a student and fill the ICP.';
+    if (navigator.share) { try { await navigator.share({ title: 'ICPs · ' + ksName(d.v), text: t, url: u }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(t + '\n' + u); toast('Link copied. Paste it in Viber or Telegram.'); } catch (e) { prompt('Copy this link:', u); } };
   const ksArm = (k, f) => { if (KS.arm !== k) { KS.arm = k; render(); setTimeout(() => { if (KS.arm === k) { KS.arm = ''; render(); } }, 3500); return false; } KS.arm = ''; return true; };
   ACT.ksNew = async d => { const L = ksL(d.v); if (!L || !ksArm('n' + d.v)) return; try { await sbReq('/rest/v1/rpc/icpkit_share_renew', { method: 'POST', body: { share_id: L.id } }); toast('New link made. Send it again; the old one stops working.'); } catch (e) { toast('Could not make a new link.'); } ksLoad(true); };
@@ -14388,8 +14390,12 @@ ACT.rbSign = d => {
     ['Quran', [1, 2, 3, 7], null, 'Fathimath Maziya'], ['Quran', [4, 5, 6], null, 'Mariyam Mazina'], ['Quran', [8, 9, 10], null, 'Ahmed Firaaq']];
   const PSUBJ = [['English', 'Eng'], ['Mathematics', 'Maths'], ['Dhivehi', 'Dhi'], ['Islam', 'Islam'], ['Quran', 'Quran']];
   const gradeSec = st => { const m = /^\s*(?:grade\s*)?(\d{1,2})\s*([A-Za-z]?)/i.exec(clsName(st.cls) || ''); return m ? [+m[1], (m[2] || '').toUpperCase()] : [0, '']; };
-  const ksOfG = g => g >= 1 && g <= 3 ? 1 : g >= 4 && g <= 6 ? 2 : g >= 7 && g <= 8 ? 3 : g >= 9 && g <= 10 ? 4 : 0;
-  const allocFor = (st, subj) => { const [g, sec] = gradeSec(st); const a = ALLOC.find(x => x[0] === subj && x[1].includes(g) && (!x[2] || x[2].includes(sec))); return a ? a[3] : ''; };
+  const isFdn = st => /^\s*(lkg|ukg|kg|nursery|pre|foundation)/i.test(clsName(st.cls) || '');
+  const ksOfG = g => g >= 1 && g <= 3 ? 1 : g >= 4 && g <= 6 ? 2 : g >= 7 && g <= 8 ? 3 : g >= 9 && g <= 10 ? 4 : -1;
+  const ksOfSt = st => isFdn(st) ? 0 : ksOfG(gradeSec(st)[0]);
+  // Foundation stage: the class teacher teaches all the subjects (Teachers Allocation 2027)
+  const FDN = { 'UKG A': 'Hawwa Zuha', 'UKG B': 'Hawwa Sama', 'UKG C': 'Aminath Wasma', 'UKG D': 'Khadheeja Hassan', 'LKG A': 'Aminath Farzana', 'LKG B': 'Aminath Inasha' };
+  const allocFor = (st, subj) => { if (isFdn(st)) { const c = String(clsName(st.cls) || '').toUpperCase().replace(/\s+/g, ' ').trim(); return FDN[c] || ''; } const [g, sec] = gradeSec(st); const a = ALLOC.find(x => x[0] === subj && x[1].includes(g) && (!x[2] || x[2].includes(sec))); return a ? a[3] : ''; };
   const normSubj = v => { const t = String(v || '').toLowerCase(); return /^eng/.test(t) ? 'English' : /^math/.test(t) ? 'Mathematics' : /^dhi/.test(t) ? 'Dhivehi' : /^islam/.test(t) ? 'Islam' : /^qur/.test(t) ? 'Quran' : ''; };
   const PG = { rows: null, t: 0, busy: false };
   async function pgLoad(force) {
@@ -14403,9 +14409,9 @@ ACT.rbSign = d => {
   const MK = c => c.done ? '<span style="color:#15803D;font-weight:800">✓</span>' : c.started ? '<span style="color:#B45309;font-weight:800">◐</span>' : '<span style="color:#CBD5E1;font-weight:800">○</span>';
   function progCard() {
     pgLoad();
-    const ks = S.pgKs || 1, view = S.pgView || 'stu';
-    const studs = DB.students.filter(x => !(x.leftIn && x.leftIn <= DB.yearCur) && ksOfG(gradeSec(x)[0]) === ks).sort((a, b) => (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '', undefined, { numeric: true }) || a.name.localeCompare(b.name));
-    const chips = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px">${[1, 2, 3, 4].map(n => `<button class="chip ${ks === n ? 'on' : ''}" data-a="pgKs" data-v="${n}">KS${n}</button>`).join('')}<span style="flex:1"></span><button class="chip ${view === 'stu' ? 'on' : ''}" data-a="pgView" data-v="stu">By student</button><button class="chip ${view === 'tch' ? 'on' : ''}" data-a="pgView" data-v="tch">By teacher</button></div>`;
+    const ks = S.pgKs == null ? 1 : S.pgKs, view = S.pgView || 'stu';
+    const studs = DB.students.filter(x => !(x.leftIn && x.leftIn <= DB.yearCur) && ksOfSt(x) === ks).sort((a, b) => (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '', undefined, { numeric: true }) || a.name.localeCompare(b.name));
+    const chips = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px">${[0, 1, 2, 3, 4].map(n => `<button class="chip ${ks === n ? 'on' : ''}" data-a="pgKs" data-v="${n}">${n === 0 ? 'Foundation' : 'KS' + n}</button>`).join('')}<span style="flex:1"></span><button class="chip ${view === 'stu' ? 'on' : ''}" data-a="pgView" data-v="stu">By student</button><button class="chip ${view === 'tch' ? 'on' : ''}" data-a="pgView" data-v="tch">By teacher</button></div>`;
     const legend = `<div class="sub" style="font-size:11.5px;margin-bottom:6px"><b style="color:#15803D">✓</b> complete (part 7 criteria, procedures and method filled) · <b style="color:#B45309">◐</b> started · <b style="color:#94A3B8">○</b> not yet</div>`;
     let body;
     if (!PG.rows) body = `<div class="sub">${PG.err ? esc(PG.err) : 'Loading…'}</div>`;
@@ -14847,17 +14853,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217121800" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217121800" defer></script>
-<script src="icp/icp-word-template.js?v=20261217121800" defer></script>
-<script src="icp/icp-texts.js?v=20261217121800" defer></script>
-<script src="icp/worksheets.js?v=20261217121800" defer></script>
-<script src="icp/icp-kit.js?v=20261217121800" defer></script>
-<script src="icp/icp-share.js?v=20261217121800" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217122500" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217122500" defer></script>
+<script src="icp/icp-word-template.js?v=20261217122500" defer></script>
+<script src="icp/icp-texts.js?v=20261217122500" defer></script>
+<script src="icp/worksheets.js?v=20261217122500" defer></script>
+<script src="icp/icp-kit.js?v=20261217122500" defer></script>
+<script src="icp/icp-share.js?v=20261217122500" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261217121800';
+window.GEMS_VER = '20261217122500';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;

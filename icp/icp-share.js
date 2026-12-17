@@ -147,8 +147,8 @@
       const row = s => `<div class="sh"><b>${E(s.teacher_label || 'Teacher')}${s.subject ? `<span class="st">${E(s.subject)}</span>` : ''}</b><div class="mu">Opened ${s.uses || 0} time${s.uses === 1 ? '' : 's'}${s.last_used_at ? ', last ' + E(fmt(s.last_used_at)) : ''}${s.new_items ? ` · <b style="display:inline;color:#1E3A8A">${s.new_items} new</b>` : ''}</div>
         <div class="btns"><button class="ick-btn g sm ${U.arm === s.id ? 'ick-arm' : ''}" data-s="revoke" data-v="${s.id}">${U.arm === s.id ? 'Tap again to remove' : 'Remove'}</button><button class="ick-btn g sm" data-s="log" data-v="${s.id}">Log</button></div><div id="icksLog${s.id}"></div></div>`;
       const byLink = U.list.filter(s => isAct(s) && s.link_of);
-      const KSN = { 1: 'Key stage 1 (Grades 1–3)', 2: 'Key stage 2 (Grades 4–6)', 3: 'Key stage 3 (Grades 7–8)', 4: 'Key stage 4 (Grades 9–10)' };
-      slot.innerHTML = `<div class="icks"><h3>Mainstream teachers</h3><div class="mu">${cfg.ks ? `Mainstream teachers open this ICP with the <b>${KSN[cfg.ks]}</b> link. Make and send the key stage links on the <b>ICP</b> page (More › ICP).` : 'This student is not in a key stage (Grades 1–10), so mainstream teachers cannot open this ICP with a key stage link. Check the class name.'} Their entries go straight into this ICP under their name.</div>
+      const KSN = { 0: 'Foundation stage (LKG & UKG)', 1: 'Key stage 1 (Grades 1–3)', 2: 'Key stage 2 (Grades 4–6)', 3: 'Key stage 3 (Grades 7–8)', 4: 'Key stage 4 (Grades 9–10)' };
+      slot.innerHTML = `<div class="icks"><h3>Mainstream teachers</h3><div class="mu">${cfg.ks != null ? `Mainstream teachers open this ICP with the <b>${KSN[cfg.ks]}</b> link. Make and send the key stage links on the <b>ICP</b> page (More › ICP).` : 'This student is not in the Foundation stage or a key stage (Grades 1–10), so mainstream teachers cannot open this ICP with a key stage link. Check the class name.'} Their entries go straight into this ICP under their name.</div>
         ${U.err ? `<div class="ick-note" style="background:#FDECEC;border-color:#F5C2C2;color:#991B1B">${E(U.err)}</div>` : ''}
         <h3 style="margin-top:16px">Teachers who opened this ICP (${byLink.length})</h3>${byLink.length ? byLink.map(row).join('') : '<div class="mu">Nobody yet.</div>'}
         ${others.length || LK ? `<details style="margin-top:10px"><summary class="mu">Older codes and links (${others.length + (LK ? 1 : 0)})</summary>${(LK ? [LK] : []).concat(others).map(row).join('')}</details>` : ''}
@@ -230,7 +230,8 @@
     const kh = /[#&]ks=([A-Za-z0-9]{10})\.(\d{4,8})/.exec(location.hash) || [];
     const KST = kh[1] ? 'icpkit-ks-' + kh[1] : '';
     const ksTok = () => { try { return KST ? sessionStorage.getItem(KST) : null; } catch (e) { return null; } };
-    const KSG = { 1: 'Grades 1–3', 2: 'Grades 4–6', 3: 'Grades 7–8', 4: 'Grades 9–10' };
+    const KSG = { 0: 'LKG & UKG', 1: 'Grades 1–3', 2: 'Grades 4–6', 3: 'Grades 7–8', 4: 'Grades 9–10' };
+    const KSN2 = n => +n === 0 ? 'Foundation stage' : 'Key stage ' + n;
     const TK = kh[1] ? 'icpkit-ct-token-ks-' + kh[1] : hk[1] ? 'icpkit-ct-token-' + hk[1] : 'icpkit-ct-token', NK = 'icpkit-ct-name', SK = 'icpkit-ct-subj';
     const mySubj = () => { try { return localStorage.getItem(SK) || ''; } catch (e) { return ''; } };
     rpc(cfg, 'icp_text_keys', {}).then(m => { if (m && K().setTextKeys) K().setTextKeys(m); }).catch(() => { });   // written texts for indicators
@@ -285,7 +286,7 @@
       const L = M.ks || {}, q = String(M.q || '').toLowerCase().trim(), all = L.students || [];
       const list = all.filter(s => !q || (s.name + ' ' + (s.cls || '')).toLowerCase().includes(q));
       let last = null;
-      return `<div class="ct-top"><div><small>ICPs · ${E(L.ks ? 'Key stage ' + L.ks + ' · ' + KSG[L.ks] : '')}</small><div class="nm">Choose a student</div><small>${E(L.teacher_label || '')} · ${E(L.subject || '')}</small></div><button class="ick-btn g sm" data-c="ksOut" style="background:#fff">Change</button></div>
+      return `<div class="ct-top"><div><small>ICPs · ${E(L.ks != null ? KSN2(L.ks) + ' · ' + KSG[L.ks] : '')}</small><div class="nm">Choose a student</div><small>${E(L.teacher_label || '')} · ${E(L.subject || '')}</small></div><button class="ick-btn g sm" data-c="ksOut" style="background:#fff">Change</button></div>
         ${M.err ? `<div class="ick-note" style="background:#FDECEC;border-color:#F5C2C2;color:#991B1B">${E(M.err)}</div>` : ''}
         <div class="icks">${all.length > 6 ? `<input id="ksQ" placeholder="Search student or class" value="${E(M.q || '')}" autocomplete="off" style="width:100%;margin-bottom:10px;padding:11px 12px;border:1px solid #CBD5E1;border-radius:12px;font:inherit;box-sizing:border-box">` : ''}
         ${M.busy ? '<div class="mu">Loading…</div>' : list.length ? list.map(s => { const h = s.cls !== last ? `<div class="mu" style="margin:12px 2px 6px;font-weight:700;color:#1E3A8A">${E(s.cls || 'No class')}</div>` : ''; last = s.cls;

@@ -362,3 +362,5 @@ alter table icpkit_private.shares add column if not exists code_show text, add c
 -- 2026-12-17 migrations icpkit_ks_all_students + icpkit_ks_open_fix_conflict: key stage lists show every current student of those grades; opening one without an ICP starts it with the student's details; ks_list also counts students.
 
 -- 2026-12-17 migration icpkit_fill_progress: fill_progress() for GEMS lists each mainstream teacher entry (student, subject, teacher, done = part 7 criteria/procedures/method filled).
+
+-- 2026-12-17 migration icpkit_foundation_stage: ks_of(student) gives 0 for LKG/UKG/KG classes, else key stage 1-4; key stage functions use it; ks_create allows 0 ('Foundation stage').
