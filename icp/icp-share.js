@@ -119,6 +119,8 @@
   /* ---------------- 1. the inclusive education teacher's panel, shown at the end of the ICP editor ---------------- */
   function teacherPanel(cfg) {
     css();
+    const LINK_LABEL = 'All mainstream teachers';
+    const linkOf = X => (cfg.classTeacherPage || (location.origin + '/icp/class-teacher.html')) + '#k=' + String(X.code || '').replace(/-/g, '') + '.' + (X.pin || '');
     const U = { list: [], items: [], err: '', busy: false, NEW: null, subj: '', arm: '', f: {} };
     let slot = null, api = null, putT = null;
     const auth = () => Promise.resolve(cfg.getToken());
@@ -136,9 +138,18 @@
     }
     function draw() {
       if (!slot) return;
-      const active = U.list.filter(s => s.status === 'active' || s.status === 'locked'), old = U.list.filter(s => !(s.status === 'active' || s.status === 'locked'));
+      const activeAll = U.list.filter(s => s.status === 'active' || s.status === 'locked'), old = U.list.filter(s => !(s.status === 'active' || s.status === 'locked') && s.teacher_label !== LINK_LABEL);
+      const active = activeAll;
       const waiting = U.items.filter(i => i.status === 'new');
-      slot.innerHTML = `<div class="icks"><h3>Share with a class teacher</h3><div class="mu">They need no account. Give them the code and the PIN separately. They can fill in any part of this student's ICP, and choose or edit indicators for their subject only. They see only what they fill themselves. Their entries go straight into this ICP under their name, and you see a list of what they changed below.</div>
+      const LK = active.find(s => s.teacher_label === LINK_LABEL && !s.subject && s.code && s.pin), lurl = LK ? linkOf(LK) : '';
+      const linkBox = `<div class="icks" style="border:2px solid #1E3A8A"><h3>One link for all mainstream teachers</h3>
+        <div class="mu">Send this one link to every mainstream teacher of ${E(st().name)}. They open it (no code, no PIN), type their name, choose their subject and fill part 7: assessment criteria, procedures and assessment method. The rest of the ICP they can only read.</div>
+        ${LK ? `<input readonly value="${E(lurl)}" onclick="this.select()" style="width:100%;margin-top:8px;font-size:12px;padding:8px;border:1px solid #CBD5E1;border-radius:10px;box-sizing:border-box">
+          <div class="mu" style="margin-top:4px">Valid until ${E(fmt(LK.expires_at))} · opened ${LK.uses || 0} times${LK.new_items ? ` · <b style="color:#1E3A8A">${LK.new_items} new</b>` : ''}</div>
+          <div class="btns"><button class="ick-btn sm" data-s="lcopy" data-v="${LK.id}">Copy link</button><button class="ick-btn sm" data-s="ltg" data-v="${LK.id}" style="background:#229ED9;border-color:#229ED9;color:#fff">Telegram</button><button class="ick-btn sm" data-s="lvb" data-v="${LK.id}" style="background:#7360F2;border-color:#7360F2;color:#fff">Viber</button></div>
+          <div class="btns"><button class="ick-btn g sm" data-s="renew" data-v="${LK.id}">${U.arm2 === LK.id ? 'Tap again: the old link stops working' : 'Make a new link'}</button><button class="ick-btn g sm" data-s="revoke" data-v="${LK.id}">${U.arm === LK.id ? 'Tap again to remove' : 'Remove link'}</button></div>`
+        : `<button class="ick-btn w" style="margin-top:10px" data-s="mklink" ${U.busy ? 'disabled' : ''}>${U.busy ? 'Making…' : 'Make the link'}</button>`}</div>`;
+      slot.innerHTML = linkBox + `<div class="icks"><h3>Or: a code and PIN for one class teacher</h3><div class="mu">They need no account. Give them the code and the PIN separately. They can fill in any part of this student's ICP, and choose or edit indicators for their subject only. They see only what they fill themselves. Their entries go straight into this ICP under their name, and you see a list of what they changed below.</div>
         ${U.err ? `<div class="ick-note" style="background:#FDECEC;border-color:#F5C2C2;color:#991B1B">${E(U.err)}</div>` : ''}
         ${U.NEW ? `<div class="new"><b>Code for ${E(U.NEW.label)}</b><div class="big">${E(U.NEW.code)}</div><div>PIN: <span class="big" style="font-size:22px">${E(U.NEW.pin)}</span></div><div class="mu">Shown only now. Valid until ${E(fmt(U.NEW.expires_at))}.${cfg.classTeacherPage ? ` Link: ${E(cfg.classTeacherPage)}?code=${E(U.NEW.code)}` : ''}</div><div class="btns"><button class="ick-btn sm" data-s="share">Share code and link</button><button class="ick-btn sm" data-s="sharepin">Share PIN</button></div><div class="btns"><span class="mu" style="align-self:center">Code and link:</span><button class="ick-btn sm" data-s="tg" style="background:#229ED9;border-color:#229ED9;color:#fff">Telegram</button><button class="ick-btn sm" data-s="vb" style="background:#7360F2;border-color:#7360F2;color:#fff">Viber</button></div><div class="btns"><span class="mu" style="align-self:center">PIN:</span><button class="ick-btn sm" data-s="tgpin" style="background:#229ED9;border-color:#229ED9;color:#fff">Telegram</button><button class="ick-btn sm" data-s="vbpin" style="background:#7360F2;border-color:#7360F2;color:#fff">Viber</button></div><div class="btns"><button class="ick-btn g sm" data-s="copy">Copy code and link</button><button class="ick-btn g sm" data-s="done">Done</button></div></div>` : ''}
         <div class="ick-g2" style="grid-template-columns:1fr 1fr;margin-top:6px"><label class="ick-f"><span>Class teacher's name</span><input id="icksL" value="${E(U.f.icksL||'')}" placeholder="e.g. Ms Lamha"></label>
@@ -168,6 +179,21 @@
           U.arm2 = null; U.busy = true; draw();
           try { const r = await rpc(cfg, 'icpkit_share_renew', { share_id: v }, auth); U.show = v; api.toast('New code and PIN made. The old code no longer works.'); await load(); }
           finally { U.busy = false; draw(); }
+          return;
+        }
+        if (a === 'mklink') {
+          U.busy = true; draw(); await put(api.get());
+          try { await rpc(cfg, 'icpkit_share_create', { student_id: cfg.studentId, student_name: st().name, teacher_label: LINK_LABEL, subject: null, days: 180, pin: null }, auth); api.toast('Link made. Send it to the mainstream teachers.'); }
+          finally { U.busy = false; }
+          return load();
+        }
+        if (a === 'lcopy' || a === 'ltg' || a === 'lvb') {
+          const X = U.list.find(z => z.id === v); if (!X) return; const url = linkOf(X), enc = encodeURIComponent;
+          const txt = `ICP for ${st().name}: mainstream teachers, please open this link, type your name, choose your subject and fill part 7 (assessment criteria, procedures and assessment method).`;
+          if (a === 'lcopy') { try { await navigator.clipboard.writeText(txt + '\n' + url); api.toast('Link copied'); } catch (x) { prompt('Copy this link:', url); } return; }
+          try { navigator.clipboard && navigator.clipboard.writeText(txt + '\n' + url).catch(() => { }); } catch (x) { }
+          if (a === 'ltg') { const u = 'https://t.me/share/url?url=' + enc(url) + '&text=' + enc(txt); if (!window.open(u, '_blank')) location.href = u; }
+          else { location.href = 'viber://forward?text=' + enc(txt + '\n' + url); setTimeout(() => api.toast('If Viber did not open, the link is copied. Paste it in Viber.'), 1500); }
           return;
         }
         if (a === 'tg' || a === 'vb' || a === 'tgpin' || a === 'vbpin') {
@@ -230,14 +256,14 @@
     const myName = () => { try { return localStorage.getItem(NK) || ''; } catch (e) { return ''; } };
     const call = (fn, body) => rpc(cfg, fn, body);
     let ed = null, saveT = null;
-    const who = () => myName() || (M.d && M.d.teacher_label) || 'Class teacher';
+    const who = () => myName() || (M.d && M.d.teacher_label !== 'All mainstream teachers' && M.d.teacher_label) || 'Class teacher';
     const tm = d => { try { return new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
     function status() {
       const b = el.querySelector('#ctStatus'); if (!b) return;
       b.className = 'ct-st ' + (M.saving ? 'busy' : M.err ? 'bad' : M.dirty ? 'wait' : 'ok');
       b.textContent = M.saving ? 'Saving to GEMS…' : M.err ? M.err : M.dirty ? 'Changes not saved yet…' : M.savedAt ? '✓ Saved to GEMS at ' + tm(M.savedAt) : '✓ Up to date with GEMS';
     }
-    function expired(r) { try { sessionStorage.removeItem(TK); } catch (e) { } if (ed) { try { ed.destroy(); } catch (e) { } ed = null; } M.view = 'form'; M.err = (r && r.error) || 'Your access has ended. Enter the code and PIN again.'; draw(); }
+    function expired(r) { try { sessionStorage.removeItem(TK); } catch (e) { } if (/[#&]k=/.test(location.hash) && !M._re) { M._re = 1; try { sessionStorage.removeItem('icpkit-ct-link'); } catch (e) { } return location.reload(); } if (ed) { try { ed.destroy(); } catch (e) { } ed = null; } M.view = 'form'; M.err = (r && r.error) || 'Your access has ended. Enter the code and PIN again.'; draw(); }
     async function save(tries) {
       clearTimeout(saveT); if (!ed || M.saving) { if (M.saving) saveT = setTimeout(() => save(), 1500); return; }
       const data = clone(ed.get()); if (!M.dirty) { status(); return; }
@@ -255,18 +281,33 @@
         }
         if (!r.ok) throw new Error(r.error || 'Could not save.');
         M.version = r.version; M.savedAt = new Date(); M.dirty = !same(clone(ed.get()), data);
-        if (r.icp) { M.base = clone(r.icp); }
+        if (r.icp) { M.base = clone(r.icp); M.d.icp = clone(r.icp); }
         status(); if (M.dirty) saveT = setTimeout(() => save(), 1500);
       } catch (e) { M.saving = false; M.err = e.message || 'Could not save.'; status(); }
     }
     /* the class teacher fills only part 7 (Assessment criteria, Procedures, Assessment method) of their subject's outcomes; the rest of the ICP is shown to read */
     const P7 = [['crit', 'Assessment criteria', 'ވަޒަންކުރާ މިންގަނޑު'], ['proc', 'Procedures / method / teaching strategy', 'ލަނޑުދަނޑި ހާސިލުކުރުމަށް ރޭވިފައިވާ ގޮތް'], ['meth', 'Assessment method & schedule', 'ވަޒަންކުރާ ގޮތް އަދި ތާވަލު']];
     const isDvT = t => /[ހ-޿]/.test(t || '');
-    const mineOut = o => !M.d.subject || String(o.subj || '').toLowerCase() === String(M.d.subject).toLowerCase();
+    const isLink = () => M.d && M.d.teacher_label === 'All mainstream teachers' && !M.d.subject;
+    const subjNow = () => M.d.subject || (isLink() ? M.pick : null) || null;
+    const mineOut = o => !subjNow() || String(o.subj || '').toLowerCase() === String(subjNow()).toLowerCase();
     function vP7() {
-      const ic = M.cur || {}, outs = (ic.outs || []).map((o, i) => [o, i]).filter(([o]) => o && mineOut(o));
-      if (!outs.length) return `<div class="icks"><h3>Part 7 · ${E(M.d.subject || 'your subject')}</h3><div class="mu">There are no ${E(M.d.subject || '')} outcomes in this ICP yet. The inclusive education teacher adds them; then they show here for you to fill.</div></div>`;
-      return `<div class="icks"><h3>Part 7 · fill for ${E(M.d.subject || 'your outcomes')}</h3><div class="mu">For each outcome, write the assessment criteria, the procedures / teaching strategy and the assessment method. It saves to GEMS by itself.</div>
+      const ic = M.cur || {};
+      if (isLink()) {
+        const subs = [...new Set((ic.outs || []).map(o => o && o.subj).filter(Boolean))];
+        if (!M.pick && subs.length === 1) M.pick = subs[0];
+        const named = !!myName();
+        const head = `<div class="icks"><h3>Before you start</h3>
+          <label class="ick-f"><span>Your name</span><input id="ctName" value="${E(myName())}" placeholder="e.g. Ms Lamha"></label>
+          <div class="mu" style="margin-top:8px">Your subject</div><div class="btns">${subs.map(x => `<button class="ick-btn sm ${M.pick === x ? '' : 'g'}" data-c="pick" data-v="${E(x)}">${E(x)}</button>`).join('') || '<span class="mu">No outcomes yet.</span>'}</div>
+          ${!named ? '<div class="ick-note">Type your name first. It is saved with what you write.</div>' : !M.pick ? '<div class="ick-note">Choose your subject.</div>' : ''}</div>`;
+        if (!named || !M.pick) return head;
+        M.d._head = head;
+      }
+      const outs = (ic.outs || []).map((o, i) => [o, i]).filter(([o]) => o && mineOut(o));
+      const pre = isLink() ? (M.d._head || '') : '';
+      if (!outs.length) return pre + `<div class="icks"><h3>Part 7 · ${E(subjNow() || 'your subject')}</h3><div class="mu">There are no ${E(M.d.subject || '')} outcomes in this ICP yet. The inclusive education teacher adds them; then they show here for you to fill.</div></div>`;
+      return pre + `<div class="icks"><h3>Part 7 · fill for ${E(subjNow() || 'your outcomes')}</h3><div class="mu">For each outcome, write the assessment criteria, the procedures / teaching strategy and the assessment method. It saves to GEMS by itself.</div>
         ${outs.map(([o, i], n) => { const dv = isDvT((o.o1 || '') + (o.i1 || '')); return `<div style="border:1px solid #E2E8F0;border-radius:14px;padding:12px;margin-top:12px;background:#fff">
           <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="background:#1E3A8A;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px">${n + 1}</b><span class="mu">${E(o.subj || '')}${o.grade ? ' · ' + E(o.grade) : ''}${o.person ? ' · ' + E(o.person) : ''}</span></div>
           <div ${dv ? 'dir="rtl" class="dv"' : ''} style="white-space:pre-wrap;font-size:13.5px;line-height:1.5"><b>${E(o.o1 || '')}</b>${o.i1 ? '\n' + E(o.i1) : ''}${o.o2 ? '\n\n<b>' + E(o.o2) + '</b>' : ''}${o.i2 ? '\n' + E(o.i2) : ''}</div>
@@ -284,6 +325,7 @@
       M.cur = clone(M.d.icp || {}); M.base = clone(M.cur); M.dirty = false;
       box.innerHTML = `<div class="ick">${vP7()}${vRead()}</div>`;
       const det = box.querySelector('details'); if (det) det.addEventListener('toggle', fitRead);
+      const nm = box.querySelector('#ctName'); if (nm) nm.addEventListener('change', () => { try { localStorage.setItem(NK, nm.value.trim()); } catch (e) { } const w = el.querySelector('#ctWho'); if (w) w.value = nm.value.trim(); mountEditor(); });
       box.addEventListener('input', e => {
         const t = e.target; if (!t.dataset || t.dataset.p7 == null) return;
         const o = (M.cur.outs || [])[+t.dataset.p7]; if (!o) return; o[t.dataset.f] = t.value;
@@ -308,7 +350,7 @@
     function vTop() {
       const d = M.d, sj = d.subject, ic = d.icp || {};
       return `<div class="ct-top"><div><small>Shared ICP · shared by ${E(d.owner_name || 'the inclusive education teacher')}</small><div class="nm">${E((d.student || {}).name || '')}</div><small>${E((d.student || {}).grade || '')}</small></div>
-          <div class="ct-sj">${sj ? E(sj) : 'All subjects'}</div></div>
+          <div class="ct-sj">${sj ? E(sj) : (M.pick ? E(M.pick) : 'Mainstream teachers')}</div></div>
         <div class="ct-help"><b>What you can do</b><ul>
           <li>In <b>part 7</b>, fill the <b>Assessment criteria</b>, <b>Procedures / teaching strategy</b> and <b>Assessment method</b> for each ${sj ? `<b>${E(sj)}</b> ` : ''}outcome.</li>
           <li>The rest of the ICP is filled by the inclusive education teacher. You can read it below.</li>
@@ -326,6 +368,7 @@
       const b = e.target.closest('[data-c]'); if (!b || !el.contains(b)) return; e.preventDefault();
       const c = b.dataset.c, val = id => ((el.querySelector('#' + id) || {}).value || '').trim();
       if (c === 'saveNow') { M.dirty = true; return save(); }
+      if (c === 'pick') { if (M.dirty) await save(); M.pick = b.dataset.v; return mountEditor(); }
       if (c === 'go') {
         const code = val('ctC'), pin = val('ctP'); if (!code || !pin) { M.err = 'Type the code and the PIN.'; return draw(); }
         M.busy = true; M.err = ''; M.code = code; draw();
@@ -336,7 +379,18 @@
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && M.view === 'form' && e.target.id === 'ctP') { const g = el.querySelector('[data-c=go]'); if (g) g.click(); } });
     window.addEventListener('beforeunload', e => { if (M.dirty || M.saving) { e.preventDefault(); e.returnValue = ''; } });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && M.dirty) save(); });
-    (async () => { if (tok()) { try { const r = await call('icpkit_share_get', { token: tok() }); if (r && r.ok) return open(r); } catch (e) { } try { sessionStorage.removeItem(TK); } catch (e) { } } draw(); })();
+    const LK_KEY = 'icpkit-ct-link', hk = (/[#&]k=([A-Za-z0-9]+)\.(\d{4,8})/.exec(location.hash) || []);
+    (async () => {
+      let lastK = ''; try { lastK = sessionStorage.getItem(LK_KEY) || ''; } catch (e) { }
+      if (hk[1] && lastK !== hk[1]) { try { sessionStorage.removeItem(TK); } catch (e) { } }
+      if (tok()) { try { const r = await call('icpkit_share_get', { token: tok() }); if (r && r.ok) return open(r); } catch (e) { } try { sessionStorage.removeItem(TK); } catch (e) { } }
+      if (hk[1]) {
+        M.busy = true; el.innerHTML = '<div class="ick"><div class="icks" style="max-width:460px;margin:20px auto">Opening the ICP…</div></div>';
+        try { const r = await call('icpkit_share_open', { code: hk[1], pin: hk[2] }); M.busy = false; if (r && r.ok) { try { sessionStorage.setItem(TK, r.token); sessionStorage.setItem(LK_KEY, hk[1]); } catch (x) { } return open(r); } M.err = (r && r.error) || 'This link does not work any more. Ask the inclusive education teacher for the new link.'; }
+        catch (x) { M.busy = false; M.err = x.message; }
+      }
+      draw();
+    })();
   }
 
   root.IcpShare = { teacherPanel, classTeacherPage, applyItem, msPart, setMsPart, merge3, mergeIcp, changeSummary, _rpc: rpc };

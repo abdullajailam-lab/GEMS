@@ -408,3 +408,5 @@ begin
   insert into icpkit_private.log (share_id, owner, event, detail) values (s.id, s.owner, 'filled part 7', who);
   return jsonb_build_object('ok', true, 'version', nowv, 'icp', icpkit_private.teacher_view(s, m));
 end $$;
+
+-- 2026-12-17 migration icpkit_part7_save_teacher_name: share_save records the teacher's own name (msBy = author). One link per student for all mainstream teachers = a share with teacher_label 'All mainstream teachers', no subject, 180 days; the link carries code.PIN after '#'.
