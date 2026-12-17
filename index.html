@@ -14355,13 +14355,24 @@ ACT.rbSign = d => {
   const ksUrl = L => location.origin + '/icp/class-teacher.html#ks=' + String(L.code || '').replace(/-/g, '') + '.' + (L.pin || '');
   function ksCard() {
     ksLoad();
-    const rows = KSI.map(([n, g]) => { const r = (KS.list || []).find(x => x.ks === n) || {}, L = r.link;
-      return `<div style="padding:12px 0;border-top:1px solid #E2E8F0"><div><b>${ksName(n)}</b> <span class="sub" style="font-size:12.5px">· ${g}</span><div class="sub" style="font-size:12px">${r.students || 0} student${r.students === 1 ? '' : 's'} · ${r.icps || 0} ICP${r.icps === 1 ? '' : 's'}${L ? ` · ${r.teachers || 0} teacher${r.teachers === 1 ? '' : 's'} · opened ${L.uses || 0} times` : ''}</div></div>
-        ${L ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="sd-btn" style="width:auto;padding:7px 14px;background:#229ED9;border-color:#229ED9" data-a="ksTg" data-v="${n}">Telegram</button><button class="sd-btn" style="width:auto;padding:7px 14px;background:#7360F2;border-color:#7360F2" data-a="ksVb" data-v="${n}">Viber</button><button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#1B3A7A;border:1px solid #1B3A7A" data-a="ksCopy" data-v="${n}">Copy link</button>${L.mine ? `<button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#64748B;border:1px solid #CBD5E1" data-a="ksNew" data-v="${n}">${KS.arm === 'n' + n ? 'Tap again: old link stops' : 'New link'}</button>` : ''}</div>` : `<div class="sub" style="margin-top:6px">${KS.busy ? 'Making the link…' : 'Link not ready. Tap Refresh.'}</div>`}</div>`; }).join('');
-    return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Links for mainstream teachers</b><button class="chip" data-a="ksRefresh">Refresh</button></div><div class="sub" style="font-size:12.5px;margin-top:2px">One link for each stage (Foundation and Key stages 1–4). A teacher opens it, types their name and subject, chooses any student of those grades and fills that ICP. If the student has no ICP yet, it is started with the student's details.</div>
+    const rows = KSI.map(([n, g]) => { const r = (KS.list || []).find(x => x.ks === n) || {}, L = r.link, open = S.ksOpen === n;
+      const studs = open ? DB.students.filter(x => !(x.leftIn && x.leftIn <= DB.yearCur) && ksOfSt(x) === n).sort((a, b) => (clsName(a.cls) || '').localeCompare(clsName(b.cls) || '', undefined, { numeric: true }) || a.name.localeCompare(b.name)) : [];
+      const nMade = open ? studs.filter(x => madeAt(x.id)).length : 0;
+      let last = null;
+      const list = !open ? '' : !studs.length ? '<div class="sub" style="padding:10px 2px">No students in this stage.</div>' : studs.map(st => {
+        const c = clsName(st.cls) || 'No class', h = c !== last ? `<div class="ks-cls">${esc(c)}</div>` : ''; last = c;
+        const ini = esc(String(st.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase()), made = !!madeAt(st.id);
+        return h + `<button class="ks-row" data-a="icpOpen" data-v="${esc(st.id)}"><span class="ks-av${made ? ' on' : ''}">${ini}</span><span class="ks-nm">${esc(st.name)}</span><span class="ks-tag ${made ? 'ks-ed' : 'ks-mk'}">${made ? 'Edit ICP' : 'Make ICP'}</span><span class="ks-ch">›</span></button>`; }).join('');
+      return `<div class="ks-st${open ? ' open' : ''}">
+        <button class="ks-hd" data-a="ksTog" data-v="${n}"><span class="ks-ttl"><b>${ksName(n)}</b><span>${g}</span><small>${r.students || 0} student${r.students === 1 ? '' : 's'} · ${r.icps || 0} ICP${r.icps === 1 ? '' : 's'}${L ? ` · ${r.teachers || 0} teacher${r.teachers === 1 ? '' : 's'}` : ''}</small></span><span class="ks-arr">${open ? '▾' : '›'}</span></button>
+        ${L ? `<div class="ks-share"><span>Share link</span><button data-a="ksTg" data-v="${n}" style="background:#229ED9;color:#fff">Telegram</button><button data-a="ksVb" data-v="${n}" style="background:#7360F2;color:#fff">Viber</button><button data-a="ksCopy" data-v="${n}">Copy</button>${L.mine && open ? `<button data-a="ksNew" data-v="${n}" style="color:#64748B">${KS.arm === 'n' + n ? 'Tap again: old link stops' : 'New link'}</button>` : ''}</div>` : `<div class="sub" style="font-size:12px;margin:2px 0 8px">${KS.busy ? 'Making the link…' : 'Link not ready. Tap Refresh.'}</div>`}
+        ${open ? `<div class="ks-list"><div class="sub" style="font-size:12px;margin:0 2px 6px">${nMade} of ${studs.length} have an ICP. Tap a student to edit or make their ICP.</div>${list}</div>` : ''}</div>`; }).join('');
+    return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">ICPs by stage</b><button class="chip" data-a="ksRefresh">Refresh</button></div><div class="sub" style="font-size:12.5px;margin-top:2px">Tap a stage to see its students and edit or make their ICP. Send the stage link to mainstream teachers so they can fill their part.</div>
       ${KS.err ? `<div class="sub" style="color:#B91C1C;margin-top:6px">${esc(KS.err)}</div>` : ''}${KS.list ? rows : '<div class="sub" style="margin-top:8px">Loading…</div>'}</div>`;
   }
   const ksL = n => ((KS.list || []).find(x => x.ks === +n) || {}).link;
+  ACT.ksTog = d => { S.ksOpen = S.ksOpen === +d.v ? null : +d.v; loadList(); render(); };
+  (function () { const st = document.createElement('style'); st.textContent = `.ks-st{border-top:1px solid #E2E8F0;padding:2px 0 6px}.ks-hd{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:12px 2px 6px;text-align:left;cursor:pointer;font-family:inherit;font-size:14px;color:inherit;min-height:0}.ks-ttl{flex:1;min-width:0}.ks-ttl b{font-size:15px;color:#0F172A}.ks-ttl span{font-size:12.5px;color:#64748B;margin-left:6px}.ks-ttl small{display:block;font-size:12px;color:#64748B;margin-top:2px}.ks-arr{flex:0 0 auto;width:30px;height:30px;border-radius:9px;background:#F1F5F9;color:#1E3A8A;display:flex;align-items:center;justify-content:center;font-size:16px}.ks-st.open .ks-arr{background:#1E3A8A;color:#fff}.ks-share{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 8px}.ks-share span{font-size:11.5px;color:#94A3B8;margin-right:2px}.ks-share button{border:1px solid #E2E8F0;background:#fff;color:#1E3A8A;border-radius:99px;padding:5px 12px;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;cursor:pointer;width:auto;min-height:0}.ks-share button[style*='#229ED9'],.ks-share button[style*='#7360F2']{border-color:transparent}.ks-list{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:10px;margin:4px 0 8px}.ks-cls{margin:10px 2px 6px;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#64748B}.ks-cls:nth-child(2){margin-top:4px}.ks-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid #E2E8F0;border-radius:11px;padding:8px 10px;margin-bottom:6px;cursor:pointer;font-family:inherit;font-size:14px;color:#0F172A;min-height:0}.ks-row:hover{border-color:#C7D2FE}.ks-av{flex:0 0 auto;width:32px;height:32px;border-radius:9px;background:#EEF2FF;color:#3730A3;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}.ks-av.on{background:#1E3A8A;color:#fff}.ks-nm{flex:1;min-width:0;font-weight:600;font-size:13.5px;line-height:1.3}.ks-tag{flex:0 0 auto;display:inline-block;white-space:nowrap;font-size:11.5px;font-weight:600;line-height:1.3;border-radius:99px;padding:4px 10px}.ks-tag.ks-ed{background:#EFF6FF;color:#1E40AF}.ks-tag.ks-mk{background:#FFF7ED;color:#C2410C;width:auto;height:auto;border:0}.ks-ch{color:#94A3B8;font-size:17px}`; document.head.appendChild(st); })();
   ACT.ksRefresh = () => { KS.made = 0; ksLoad(true); };
   const ksMsg = n => 'ICPs for ' + ksName(n) + ' (' + KSI[ksIdx(n)][1] + '). Open the link, type your name and subject, choose a student and fill the ICP.';
   ACT.ksTg = d => { const L = ksL(d.v); if (!L) return; const u = 'https://t.me/share/url?url=' + encodeURIComponent(ksUrl(L)) + '&text=' + encodeURIComponent(ksMsg(+d.v)); if (!window.open(u, '_blank')) location.href = u; };
@@ -14864,17 +14875,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217235800" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217235800" defer></script>
-<script src="icp/icp-word-template.js?v=20261217235800" defer></script>
-<script src="icp/icp-texts.js?v=20261217235800" defer></script>
-<script src="icp/worksheets.js?v=20261217235800" defer></script>
-<script src="icp/icp-kit.js?v=20261217235800" defer></script>
-<script src="icp/icp-share.js?v=20261217235800" defer></script>
+<script src="icp/icp-curriculum.js?v=20261218001000" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261218001000" defer></script>
+<script src="icp/icp-word-template.js?v=20261218001000" defer></script>
+<script src="icp/icp-texts.js?v=20261218001000" defer></script>
+<script src="icp/worksheets.js?v=20261218001000" defer></script>
+<script src="icp/icp-kit.js?v=20261218001000" defer></script>
+<script src="icp/icp-share.js?v=20261218001000" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261217235800';
+window.GEMS_VER = '20261218001000';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
