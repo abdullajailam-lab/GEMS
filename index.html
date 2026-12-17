@@ -14337,7 +14337,12 @@ ACT.rbSign = d => {
   async function ksLoad(force) {
     if (KS.busy || (!force && KS.list && Date.now() - KS.t < 60000) || !(typeof sbActive === 'function' && sbActive())) return;
     KS.busy = true;
-    try { const r = await sbReq('/rest/v1/rpc/icpkit_ks_list', { method: 'POST', body: {} }); KS.list = Array.isArray(r) ? r : []; KS.t = Date.now(); KS.err = ''; }
+    try {
+      let r = await sbReq('/rest/v1/rpc/icpkit_ks_list', { method: 'POST', body: {} }); r = Array.isArray(r) ? r : [];
+      const miss = [1, 2, 3, 4].filter(n => !((r.find(x => x.ks === n) || {}).link));
+      if (miss.length && !KS.made) { KS.made = 1; for (const n of miss) { try { await sbReq('/rest/v1/rpc/icpkit_ks_create', { method: 'POST', body: { ks: n, days: 180 } }); } catch (e) { } } r = await sbReq('/rest/v1/rpc/icpkit_ks_list', { method: 'POST', body: {} }); r = Array.isArray(r) ? r : []; }
+      KS.list = r; KS.t = Date.now(); KS.err = '';
+    }
     catch (e) { KS.err = 'Could not load the key stage links. Check the internet.'; }
     KS.busy = false; if ((cur() || '') === 'icpList') render();
   }
@@ -14345,13 +14350,16 @@ ACT.rbSign = d => {
   function ksCard() {
     ksLoad();
     const rows = KSI.map(([n, g]) => { const r = (KS.list || []).find(x => x.ks === n) || {}, L = r.link;
-      return `<div style="padding:12px 0;border-top:1px solid #E2E8F0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b>Key stage ${n}</b> <span class="sub" style="font-size:12.5px">· ${g}</span><div class="sub" style="font-size:12px">${r.students || 0} student${r.students === 1 ? '' : 's'} · ${r.icps || 0} ICP${r.icps === 1 ? '' : 's'}${L ? ` · ${r.teachers || 0} teacher${r.teachers === 1 ? '' : 's'} · opened ${L.uses || 0} times` : ''}</div></div>
-        ${L ? '' : `<button class="sd-btn" style="width:auto;padding:8px 14px" data-a="ksMake" data-v="${n}">Make link</button>`}</div>
-        ${L ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="sd-btn" style="width:auto;padding:7px 12px" data-a="ksSend" data-v="${n}">Send link</button><button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#1B3A7A;border:1px solid #1B3A7A" data-a="ksCopy" data-v="${n}">Copy link</button>${L.mine ? `<button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#1B3A7A;border:1px solid #CBD5E1" data-a="ksNew" data-v="${n}">${KS.arm === 'n' + n ? 'Tap again: old link stops' : 'New link'}</button><button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#B91C1C;border:1px solid #CBD5E1" data-a="ksDel" data-v="${n}">${KS.arm === 'd' + n ? 'Tap again to remove' : 'Remove'}</button>` : ''}</div>` : ''}</div>`; }).join('');
-    return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><b style="font-size:15px">Links for mainstream teachers</b><div class="sub" style="font-size:12.5px;margin-top:2px">One link for each key stage. A teacher opens it, types their name and subject, chooses any student of those grades and fills that ICP. If the student has no ICP yet, it is started with the student's details.</div>
+      return `<div style="padding:12px 0;border-top:1px solid #E2E8F0"><div><b>Key stage ${n}</b> <span class="sub" style="font-size:12.5px">· ${g}</span><div class="sub" style="font-size:12px">${r.students || 0} student${r.students === 1 ? '' : 's'} · ${r.icps || 0} ICP${r.icps === 1 ? '' : 's'}${L ? ` · ${r.teachers || 0} teacher${r.teachers === 1 ? '' : 's'} · opened ${L.uses || 0} times` : ''}</div></div>
+        ${L ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="sd-btn" style="width:auto;padding:7px 14px;background:#229ED9;border-color:#229ED9" data-a="ksTg" data-v="${n}">Telegram</button><button class="sd-btn" style="width:auto;padding:7px 14px;background:#7360F2;border-color:#7360F2" data-a="ksVb" data-v="${n}">Viber</button><button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#1B3A7A;border:1px solid #1B3A7A" data-a="ksCopy" data-v="${n}">Copy link</button>${L.mine ? `<button class="sd-btn" style="width:auto;padding:7px 12px;background:#fff;color:#64748B;border:1px solid #CBD5E1" data-a="ksNew" data-v="${n}">${KS.arm === 'n' + n ? 'Tap again: old link stops' : 'New link'}</button>` : ''}</div>` : `<div class="sub" style="margin-top:6px">${KS.busy ? 'Making the link…' : 'Link not ready. Tap Refresh.'}</div>`}</div>`; }).join('');
+    return `<div class="mo-card" style="padding:14px 16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Links for mainstream teachers</b><button class="chip" data-a="ksRefresh">Refresh</button></div><div class="sub" style="font-size:12.5px;margin-top:2px">One link for each key stage. A teacher opens it, types their name and subject, chooses any student of those grades and fills that ICP. If the student has no ICP yet, it is started with the student's details.</div>
       ${KS.err ? `<div class="sub" style="color:#B91C1C;margin-top:6px">${esc(KS.err)}</div>` : ''}${KS.list ? rows : '<div class="sub" style="margin-top:8px">Loading…</div>'}</div>`;
   }
   const ksL = n => ((KS.list || []).find(x => x.ks === +n) || {}).link;
+  ACT.ksRefresh = () => { KS.made = 0; ksLoad(true); };
+  const ksMsg = n => 'ICPs for Key stage ' + n + ' (' + KSI[n - 1][1] + '). Open the link, type your name and subject, choose a student and fill the ICP.';
+  ACT.ksTg = d => { const L = ksL(d.v); if (!L) return; const u = 'https://t.me/share/url?url=' + encodeURIComponent(ksUrl(L)) + '&text=' + encodeURIComponent(ksMsg(+d.v)); if (!window.open(u, '_blank')) location.href = u; };
+  ACT.ksVb = d => { const L = ksL(d.v); if (!L) return; const t = ksMsg(+d.v) + '\n' + ksUrl(L); try { navigator.clipboard && navigator.clipboard.writeText(t).catch(() => { }); } catch (e) { } location.href = 'viber://forward?text=' + encodeURIComponent(t); setTimeout(() => toast('If Viber did not open, the link is copied. Paste it in Viber.'), 1500); };
   ACT.ksMake = async d => { try { await sbReq('/rest/v1/rpc/icpkit_ks_create', { method: 'POST', body: { ks: +d.v, days: 180 } }); toast('Key stage ' + d.v + ' link made'); } catch (e) { toast('Could not make the link. Check the internet.'); } ksLoad(true); };
   ACT.ksCopy = async d => { const L = ksL(d.v); if (!L) return; const u = ksUrl(L); try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch (e) { prompt('Copy this link:', u); } };
   ACT.ksSend = async d => { const L = ksL(d.v); if (!L) return; const u = ksUrl(L), t = 'ICPs for Key stage ' + d.v + ' (' + KSI[d.v - 1][1] + '). Open the link, type your name and subject, choose a student and fill the ICP.';
@@ -14839,17 +14847,17 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217121500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217121500" defer></script>
-<script src="icp/icp-word-template.js?v=20261217121500" defer></script>
-<script src="icp/icp-texts.js?v=20261217121500" defer></script>
-<script src="icp/worksheets.js?v=20261217121500" defer></script>
-<script src="icp/icp-kit.js?v=20261217121500" defer></script>
-<script src="icp/icp-share.js?v=20261217121500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217121800" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217121800" defer></script>
+<script src="icp/icp-word-template.js?v=20261217121800" defer></script>
+<script src="icp/icp-texts.js?v=20261217121800" defer></script>
+<script src="icp/worksheets.js?v=20261217121800" defer></script>
+<script src="icp/icp-kit.js?v=20261217121800" defer></script>
+<script src="icp/icp-share.js?v=20261217121800" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
-window.GEMS_VER = '20261217121500';
+window.GEMS_VER = '20261217121800';
 (function () {
   const page = location.pathname.endsWith('/') ? location.pathname + 'index.html' : location.pathname;
   let busy = false, waiting = false;
