@@ -14823,13 +14823,13 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217064800" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217064800" defer></script>
-<script src="icp/icp-word-template.js?v=20261217064800" defer></script>
-<script src="icp/icp-texts.js?v=20261217064800" defer></script>
-<script src="icp/worksheets.js?v=20261217064800" defer></script>
-<script src="icp/icp-kit.js?v=20261217064800" defer></script>
-<script src="icp/icp-share.js?v=20261217064800" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217065500" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217065500" defer></script>
+<script src="icp/icp-word-template.js?v=20261217065500" defer></script>
+<script src="icp/icp-texts.js?v=20261217065500" defer></script>
+<script src="icp/worksheets.js?v=20261217065500" defer></script>
+<script src="icp/icp-kit.js?v=20261217065500" defer></script>
+<script src="icp/icp-share.js?v=20261217065500" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
@@ -14857,6 +14857,23 @@ window.GEMS_VER = '20261216184224';
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   window.addEventListener('online', check);
   setInterval(check, 10 * 60 * 1000);
+})();
+</script>
+<script>
+/* ==================== Search boxes: the browser must not fill them with a saved email (it hid every student) ==================== */
+(function () {
+  const isSearch = el => el && el.tagName === 'INPUT' && /^search/i.test(el.getAttribute('placeholder') || '') && !/password|email/i.test(el.type);
+  const looksEmail = v => /\S+@\S+\.\S+/.test(v || '');
+  function fix(el) {
+    if (!isSearch(el)) return;
+    if (el.getAttribute('autocomplete') !== 'off') { el.setAttribute('autocomplete', 'off'); el.setAttribute('autocorrect', 'off'); el.setAttribute('spellcheck', 'false'); el.setAttribute('name', 'gems-find-' + Math.random().toString(36).slice(2, 8)); el.setAttribute('data-lpignore', 'true'); el.setAttribute('data-1p-ignore', ''); }
+    if (looksEmail(el.value)) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
+  document.addEventListener('input', e => { const el = e.target; if (isSearch(el) && looksEmail(el.value)) { e.stopImmediatePropagation(); el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); } }, true);
+  const scan = () => document.querySelectorAll('input[placeholder]').forEach(fix);
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+  ['icpQ', 'wsQ', 'wsSQ', 'stQ', 'q'].forEach(k => { try { if (typeof S === 'object' && looksEmail(S[k])) S[k] = ''; } catch (e) { } });
+  setInterval(scan, 1500); scan();
 })();
 </script>
 </body>
