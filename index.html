@@ -7736,6 +7736,68 @@ ACT.gpAdd = d => {
   save(); toast('Indicator added to ' + d.v); render();
 };
 
+/* ==================== Learning goals: every national curriculum outcome and indicator (by grade and subject) can be chosen for a student.
+   A chosen curriculum indicator is kept in this year's indicator list (id 'nc:<outcome>#<i>'), so the ICP, report book and worksheets use it. ==================== */
+const NC_GR = [['Foundation', 'KG'], ['1', 'G1'], ['2', 'G2'], ['3', 'G3'], ['4', 'G4'], ['5', 'G5'], ['6', 'G6']];
+const ncClean = t => String(t || '').replace(/^\s*[a-zހ-ޥ][.)]\s*/i, '').trim();
+function ncStuGrade() {
+  const st = S.draft && DB.students.find(x => x.id === S.draft.id);
+  const n = st && window.IcpKit ? IcpKit.gradeNum(clsName(st.cls) || '') : null;
+  return n == null ? '1' : n === 0 ? 'Foundation' : String(Math.min(6, n));
+}
+function ncEnsure(key) {
+  const id = 'nc:' + key; DB.custom = DB.custom || [];
+  if (DB.custom.some(x => x.id === id)) return id;
+  const [oid, i] = key.split('#'), o = (window.ICPKIT_CURRICULUM || []).find(x => x.id === oid);
+  if (!o || !o.ind || o.ind[+i] == null) return null;
+  DB.custom.push({ id, subj: o.s, text: ncClean(o.ind[+i]), outcome: ncClean(o.o), code: o.c || '', grade: o.g, nc: key });
+  return id;
+}
+function ncPicker(sub) {
+  if (!window.ICPKIT_CURRICULUM) return '<div class="sub" style="padding:8px 0">The national curriculum is still loading…</div>';
+  const g = S.ncG || ncStuGrade(), have = new Set((S.draft && S.draft.goals) || []), q = String(S.ncQ || '').toLowerCase().trim();
+  const outs = ICPKIT_CURRICULUM.filter(o => o.g === g && o.s === sub && (o.ind || []).length && (!q || (o.o + ' ' + o.ind.join(' ')).toLowerCase().includes(q)));
+  const rtl = sub === 'Dhivehi', stG = ncStuGrade();
+  let lastSt = null;
+  const body = outs.map(o => {
+    const keys = o.ind.map((_, i) => o.id + '#' + i), nOn = keys.filter(k => have.has('nc:' + k)).length;
+    const h = o.st !== lastSt ? `<div style="font-size:12px;font-weight:700;color:#1B3A7A;margin:12px 0 4px;${rtl ? 'direction:rtl;text-align:right' : ''}">${esc(o.st || '')}</div>` : ''; lastSt = o.st;
+    return h + `<div style="border:1px solid #E2E8F0;border-radius:12px;margin-bottom:8px;overflow:hidden">
+      <div style="background:#F1F5FB;padding:8px 10px;display:flex;gap:8px;align-items:flex-start;${rtl ? 'flex-direction:row-reverse;text-align:right' : ''}">${o.c ? `<span style="flex:0 0 auto;background:#1B3A7A;color:#fff;border-radius:6px;font-size:10.5px;padding:2px 6px">${esc(o.c)}</span>` : ''}<span style="flex:1;font-size:13px;font-weight:600${rtl ? ';font-family:\'Noto Sans Thaana\',Faruma,sans-serif;line-height:1.9' : ''}">${esc(ncClean(o.o))}</span>
+        <button class="chip ${nOn === keys.length ? 'on' : ''}" data-a="ncAll" data-v="${esc(o.id)}" style="flex:0 0 auto;font-size:11px;padding:4px 8px">${nOn === keys.length ? 'All ✓' : nOn ? nOn + '/' + keys.length : 'Tick all'}</button></div>
+      ${o.ind.map((t, i) => { const k = o.id + '#' + i, on = have.has('nc:' + k); return rtl
+        ? `<label class="gi" dir="rtl" lang="dv" style="flex-direction:row-reverse;text-align:right;justify-content:flex-start;padding:6px 10px"><input type="checkbox" data-a="ncTog" data-v="${esc(k)}" ${on ? 'checked' : ''}><span class="dv" style="text-align:right;font-family:'Noto Sans Thaana',Figtree,sans-serif;line-height:1.9">${esc(ncClean(t))}</span></label>`
+        : `<label class="gi" style="padding:6px 10px"><input type="checkbox" data-a="ncTog" data-v="${esc(k)}" ${on ? 'checked' : ''}><span>${esc(ncClean(t))}</span></label>`; }).join('')}</div>`;
+  }).join('') || `<div class="sub" style="padding:8px 0">No ${esc(sub)} outcomes for ${NC_GR.find(x => x[0] === g)[1]}${q ? ' match the search' : ''}.</div>`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px">${NC_GR.map(([v, l]) => `<button class="chip ${v === g ? 'on' : ''}" data-a="ncG" data-v="${v}">${l}${v === stG ? ' ★' : ''}</button>`).join('')}</div>
+    <input id="ncQ" placeholder="Search outcome or indicator" value="${esc(S.ncQ || '')}" style="width:100%;margin-bottom:8px">
+    <div class="sub" style="font-size:12px;margin-bottom:6px">★ the student's grade · ${outs.length} outcomes · ${outs.reduce((n, o) => n + o.ind.length, 0)} indicators</div>${body}`;
+}
+(function () {
+  const prev = transformGoalPicker;
+  transformGoalPicker = function (html) {
+    const out = prev(html);
+    const re = /<div class="gl">([\s\S]*?)<\/div><\/details>/, m = out.match(re); if (!m) return out;
+    const sub = S.gpSub && GOAL_SUBJECTS.includes(S.gpSub) ? S.gpSub : 'English', src = S.gpSrc === 'gems' ? 'gems' : 'nc';
+    const chips = `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px">${GOAL_SUBJECTS.map(x => `<button class="chip ${x === sub ? 'on' : ''}" data-a="gpSub" data-v="${x}">${x}</button>`).join('')}</div>`;
+    const tabs = `<div class="seg" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px">${[['nc', 'National curriculum'], ['gems', 'School list']].map(([v, l]) => `<button class="chip ${src === v ? 'on' : ''}" data-a="gpSrc" data-v="${v}" style="justify-content:center">${l}</button>`).join('')}</div>`;
+    const inner = src === 'nc' ? tabs + chips + ncPicker(sub) : tabs + m[1];
+    return out.replace(m[0], `<div class="gl">${inner}</div></details>`).replace('<details class="gp">', S.gpOpen ? '<details class="gp" open>' : '<details class="gp">').replace('Choose goals from all indicators', 'Choose goals: national curriculum or school list');
+  };
+})();
+ACT.gpSrc = d => { keepForm(); S.gpSrc = d.v; S.gpOpen = 1; render(); };
+ACT.ncG = d => { keepForm(); S.ncG = d.v; S.gpOpen = 1; render(); };
+ACT.ncTog = d => { const id = ncEnsure(d.v); if (!id) return; save(); S.gpOpen = 1; ACT.goalTog({ v: id }); };
+ACT.ncAll = d => {
+  const o = (window.ICPKIT_CURRICULUM || []).find(x => x.id === d.v); if (!o || !S.draft) return;
+  const ids = o.ind.map((_, i) => ncEnsure(o.id + '#' + i)).filter(Boolean); save(); S.gpOpen = 1;
+  const all = ids.every(id => S.draft.goals.includes(id));
+  ids.forEach(id => { if (all === S.draft.goals.includes(id)) ACT.goalTog({ v: id }); });
+};
+(function () { const prevSub = ACT.gpSub; ACT.gpSub = d => { S.gpOpen = 1; prevSub(d); }; })();
+document.addEventListener('input', e => { if (e.target && e.target.id === 'ncQ') { S.ncQ = e.target.value; clearTimeout(window._ncT); window._ncT = setTimeout(() => { keepForm(); render(); const i = document.getElementById('ncQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 400); } });
+document.addEventListener('change', e => { if (e.target && e.target.dataset && e.target.dataset.a === 'ncTog' && e.target.type === 'checkbox') { e.stopImmediatePropagation(); ACT.ncTog({ v: e.target.dataset.v }); } }, true);
+
 /* ==================== Marking: uses a free Gemini key when Claude is not available on this page ==================== */
 const GEMINI_MODEL = 'gemini-2.0-flash';
 async function fileToDataUrl(f) {
@@ -14183,6 +14245,7 @@ ACT.rbSign = d => {
     (s.goals || []).forEach(gid => {
       const g = all.find(x => x.id === gid); if (!g) return;
       const nt = nrm(g.text); if (!nt || seen.has(nt)) return; seen.add(nt);
+      if (g.nc && window.IcpKit && IcpKit.indicator(g.nc)) { keys.push(g.nc); return; }
       const m = matchInd(subjOf(g), g.text);
       if (m && m.i >= 0) keys.push(m.id + '#' + m.i);
       else if (m) { const o = (window.ICPKIT_CURRICULUM || []).find(x => x.id === m.id); (o && o.ind || []).forEach((_, i) => keys.push(m.id + '#' + i)); }
@@ -14823,13 +14886,13 @@ ACT.rbSign = d => {
 })();
 </script>
 <!-- ICP Kit (from IncluMV): curriculum, Thaana font, Word template, the ICP editor and class teacher sharing -->
-<script src="icp/icp-curriculum.js?v=20261217065500" defer></script>
-<script src="icp/icp-thaana-font.js?v=20261217065500" defer></script>
-<script src="icp/icp-word-template.js?v=20261217065500" defer></script>
-<script src="icp/icp-texts.js?v=20261217065500" defer></script>
-<script src="icp/worksheets.js?v=20261217065500" defer></script>
-<script src="icp/icp-kit.js?v=20261217065500" defer></script>
-<script src="icp/icp-share.js?v=20261217065500" defer></script>
+<script src="icp/icp-curriculum.js?v=20261217071500" defer></script>
+<script src="icp/icp-thaana-font.js?v=20261217071500" defer></script>
+<script src="icp/icp-word-template.js?v=20261217071500" defer></script>
+<script src="icp/icp-texts.js?v=20261217071500" defer></script>
+<script src="icp/worksheets.js?v=20261217071500" defer></script>
+<script src="icp/icp-kit.js?v=20261217071500" defer></script>
+<script src="icp/icp-share.js?v=20261217071500" defer></script>
 <script>document.addEventListener('DOMContentLoaded', () => { if (window.gemsIcpKitLoaded && window.IcpKit) window.gemsIcpKitLoaded(); });</script>
 <script>
 /* Auto update: every phone checks for a new GEMS version when it is opened or comes back, and reloads by itself */
